@@ -170,7 +170,7 @@ struct SetupView: View {
         } else if flow.agents.isEmpty {
             Screen {
                 title("Install Claude Code or Codex")
-                text("Yawn works with either one. Setup continues as soon as it’s installed.")
+                text(Self.either(AgentKind.betas.filter { flow.controller.betas[$0] != nil }))
                 buttons(gap: 10) {
                     get("Get Claude Code", "https://claude.com/product/claude-code")
                     get("Get Codex", "https://openai.com/codex")
@@ -196,6 +196,12 @@ struct SetupView: View {
             }
             .animation(still ? .easeInOut(duration: 0.2) : .spring(duration: 0.45, bounce: 0.25), value: flow.isSlow)
         }
+    }
+
+    /// Setup isn't about the betas. But whoever only has one would think that Yawn can't do anything for them.
+    static func either(_ betas: [AgentKind]) -> String {
+        "Yawn works with either one. " + (betas.isEmpty ? "Setup continues as soon as it’s installed."
+            : "For \(betas.map(\.name).joined(separator: " or ")), click “Not now”, then turn on the beta in Settings.")
     }
 
     @ViewBuilder private var phone: some View {
@@ -224,7 +230,7 @@ struct SetupView: View {
             Screen {
                 title(flow.movesOn && !isAboutSwitch ? PhoneWords.works : PhoneWords.long(flow.phonePart, flow.phoneApp),
                       width: flow.phonePart == .send ? PhoneWords.wide : 296)       // the laptop is close
-                if flow.phonePart == .automate { text(PhoneWords.automation(flow.present)) }
+                if flow.phonePart == .automate { text(PhoneWords.automation(flow.onPhone)) }
                 if flow.movesOn, !isAboutSwitch, flow.tapsEachTime { text(PhoneWords.eachTime(flow.phoneApp)) }
                 if let help = flow.help {
                     Lines(help, 14, 600, line: 18, width: Self.column).padding(.top, 12).transition(.opacity)

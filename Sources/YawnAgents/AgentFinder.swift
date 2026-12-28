@@ -68,6 +68,8 @@ public struct AgentFinder: Sendable {
         Self.known[agent].flatMap { apps($0.bundleID).first(where: isUsable) }
     }
 
+    func has(app bundleID: String) -> Bool { apps(bundleID).contains(where: isUsable) }
+
     /// Every folder that may hold commands.
     func folders() -> [URL] {
         // macOS lets people and installers add folders to everyone's PATH here.

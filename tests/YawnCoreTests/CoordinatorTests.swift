@@ -158,6 +158,9 @@ private struct FakeSensors: MacSensing {
         w.agents.input.yield([one("claude-a", .claude, .waitingForUser, commands: 3), one(AgentSession.guess(.codex), .codex, .working)])
         await w.settle()
         #expect(w.log.count == 3, "a command more is no news")
+        w.agents.input.yield([one("claude-a", .claude, .working), one("opencode-a", .opencode, .working)])
+        await w.settle()
+        #expect(w.log.last == "stays awake (agentsWorking), claude works, opencode works, lid open, 100% plugged in")
     }
 
     @Test func theLogSaysWhatWentWrong() async {
@@ -177,7 +180,7 @@ private struct FakeSensors: MacSensing {
     /// Somebody may put these lines into a public report without reading them.
     @Test func nothingPrivateIsInTheLog() async throws {
         let w = await World(), secret = "/Volumes/anna/secret-project"
-        let words = Set(["opened", "quits", "macOS", "wanted", "that", "stays", "may", "sleep", "awake", "claude", "codex", "works", "left", "a",
+        let words = Set(["opened", "quits", "macOS", "wanted", "that", "stays", "may", "sleep", "awake", "claude", "codex", "opencode", "works", "left", "a",
             "command", "running", "seems", "busy", "but", "says", "nothing", "lid", "open", "closed", "at", "display", "unknown", "hot", "on", "battery", "plugged",
             "in", "slept", "of", "the", "last", "minutes", "problem", "none", "any", "more", "asks", "for", "asking", "failed"])
         let sentences = ["Yawn can't keep your Mac awake, so it sleeps as usual.", "Yawn couldn't let your Mac sleep. It should be able to again in about 15 seconds.",
@@ -188,7 +191,7 @@ private struct FakeSensors: MacSensing {
         for _ in 0..<400 {
             switch Int.random(in: 0..<8, using: &random) {
             case 0...2:
-                w.agents.input.yield(AgentKind.allCases.filter { _ in Bool.random() }.map { agent in
+                w.agents.input.yield(AgentKind.withBetas.filter { _ in Bool.random() }.map { agent in
                     AgentSession(id: Bool.random() ? AgentSession.guess(agent) : "\(agent.rawValue)-\(secret)", agent: agent, state: Bool.random() ? .working : .waitingForUser,
                                  since: w.clock.now, runningCommands: Int.random(in: 0...2),
                                  question: Bool.random() ? AgentQuestion(session: secret, agent: agent, asked: w.clock.steady, pid: 4242) : nil)
@@ -289,7 +292,7 @@ private struct FakeSensors: MacSensing {
 // MARK: - The normal day
 
 @MainActor struct CoordinatorTests {
-    @Test(arguments: AgentKind.allCases) func holdsRenewsAndSleepsOnce(kind: AgentKind) async {
+    @Test(arguments: AgentKind.withBetas) func holdsRenewsAndSleepsOnce(kind: AgentKind) async {
         let w = await World()
         #expect(w.blocker.calls.isEmpty && w.clock.waiting == 0)
         await w.agent(kind, .working)
@@ -334,6 +337,20 @@ private struct FakeSensors: MacSensing {
     }
 
     // MARK: - Waking from the iPhone
+
+    /// An older Wake Mac has a sentence for each of the others. Without one it says nothing, but "none is working" would be wrong.
+    @Test func onlyTellsTheIPhoneAboutABetaThatIsAlone() async {
+        let w = await World()
+        func told() async -> [AgentKind]? { await w.phone.ask?(.wake(w.clock.now)).agents }
+        for beta in AgentKind.betas {
+            await w.agent(beta, .working)
+            #expect(await told() == [beta])
+        }
+        w.agents.input.yield([AgentKind.opencode, .claude].map { AgentSession(id: "\($0)", agent: $0, state: .working, since: w.clock.now) })
+        await w.settle()
+        #expect(w.yawn.status.workingAgents == [.claude, .opencode])
+        #expect(await told() == [.claude])
+    }
 
     @Test func wakeHoldsAtOnceEvenAfterANightAsleep() async {
         let w = await World()

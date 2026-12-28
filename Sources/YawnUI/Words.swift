@@ -11,10 +11,6 @@ import YawnCore
 
 // Some of the texts on Yawn's screens. Short, plain, and never claiming more than has been checked.
 
-extension AgentKind {
-    var name: String { self == .claude ? "Claude Code" : "Codex" }
-}
-
 extension Array where Element == AgentKind {
     /// "Claude Code and Codex are working."
     var working: String {
@@ -23,7 +19,7 @@ extension Array where Element == AgentKind {
         return switch names.count {
         case 0: "An agent is working."
         case 1: "\(names[0]) is working."
-        default: "\(names.joined(separator: " and ")) are working."
+        default: "\(names.dropLast().joined(separator: ", ")) and \(names.last!) are working."
         }
     }
 }

@@ -6,12 +6,14 @@ public struct AgentPaths: Sendable, Equatable {
     public var claude, codex, yawn: URL
     /// Where Yawn looks for more folders of Claude Code, such as `~/.claude-work`. Nil if only `claude` counts.
     var home: URL?
+    /// The folder of each beta. Yawn has nothing to do with one that is missing here.
+    var betas: [AgentKind: URL]
 
-    public init(claude: URL, codex: URL, yawn: URL, home: URL? = nil) {
-        self.claude = claude; self.codex = codex; self.yawn = yawn; self.home = home
+    public init(claude: URL, codex: URL, yawn: URL, home: URL? = nil, betas: [AgentKind: URL] = [:]) {
+        self.claude = claude; self.codex = codex; self.yawn = yawn; self.home = home; self.betas = betas
     }
 
-    /// Uses the folders set in CLAUDE_CONFIG_DIR and CODEX_HOME. Yawn doesn't see these variables if they are only set in a shell
+    /// Uses the folders set in CLAUDE_CONFIG_DIR, CODEX_HOME and XDG_CONFIG_HOME. Yawn doesn't see these variables if they are only set in a shell
     /// profile and Yawn was opened from Finder. Then this returns the usual folders.
     public static func standard(environment: [String: String] = ProcessInfo.processInfo.environment) -> AgentPaths {
         let home = FileManager.default.homeDirectoryForCurrentUser
@@ -19,7 +21,8 @@ public struct AgentPaths: Sendable, Equatable {
             guard let custom = environment[variable], custom.hasPrefix("/") else { return home.appending(path: usual) }
             return URL(fileURLWithPath: custom, isDirectory: true)
         }
-        return AgentPaths(claude: folder("CLAUDE_CONFIG_DIR", ".claude"), codex: folder("CODEX_HOME", ".codex"), yawn: usualYawn, home: home)
+        return AgentPaths(claude: folder("CLAUDE_CONFIG_DIR", ".claude"), codex: folder("CODEX_HOME", ".codex"), yawn: usualYawn, home: home,
+                          betas: [.opencode: folder("XDG_CONFIG_HOME", ".config").appending(path: "opencode")])
     }
 
     /// Yawn's folder. YawnHook writes to `events` in it, unless the hook's command names another folder.

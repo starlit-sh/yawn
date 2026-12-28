@@ -113,6 +113,58 @@ enum ProcessSnapshot {
         return session > 1 && session != pid && !living.contains(session)
     }
 
+    /// Whether a command runs that a beta has started since then. `hard` is for one that has run for very long, see `isWorking`.
+    static func runsCommand(_ pid: pid_t, since: TimeInterval, hard: Bool = false) -> Bool {
+        let children = children()
+        func hasCommand(_ pid: pid_t) -> Bool {
+            (children[pid] ?? []).contains { child in
+                guard let started = started(child), started > since else { return hasCommand(child) }
+                return isWorking(child, since: started, children, hard: hard)
+            }
+        }
+        return hasCommand(pid)
+    }
+
+    /// Whether a command that OpenCode told about still works. It started before that, so a later one is another with the same
+    /// number. One that is over counts too, because OpenCode says so in a moment and goes on with what came out. Any that runs
+    /// counts, and only a server has to be busy. At the start nobody can tell yet whether it is one.
+    static func isWorking(_ pid: pid_t, toldAt: TimeInterval, hard: Bool = false, isNew: TimeInterval = 60) -> Bool {
+        guard let started = started(pid), started < toldAt + 1 else { return !hard }
+        return Clock.read().now.awake - started < isNew || isWorking(pid, since: started, children(), hard: hard, isCommand: true)
+    }
+
+    /// Everybody's children, as far as they are this user's.
+    private static func children() -> [pid_t: [pid_t]] {
+        var pids = [pid_t](repeating: 0, count: Int(proc_listallpids(nil, 0)) + 64), children: [pid_t: [pid_t]] = [:]
+        let count = proc_listallpids(&pids, Int32(pids.count * MemoryLayout<pid_t>.size))
+        for pid in pids.prefix(Int(max(0, count))) {
+            var info = proc_bsdinfo()
+            let size = Int32(MemoryLayout<proc_bsdinfo>.size)
+            if proc_pidinfo(pid, PROC_PIDTBSDINFO, 0, &info, size) == size, info.pbi_uid == getuid() { children[pid_t(info.pbi_ppid), default: []].append(pid) }
+        }
+        return children
+    }
+
+    /// Whether a program and everything it started do something, judged by all the time since it started. One that waits for
+    /// connections is a server, which has to be busy. So does one that should be `hard` at work. For any other it is enough that
+    /// it has a connection, as a download does, or that it is a shell, which waits for its commands. What is left are helpers that
+    /// only wait to be asked, unless it surely `isCommand`.
+    private static func isWorking(_ pid: pid_t, since started: TimeInterval, _ children: [pid_t: [pid_t]], hard: Bool, isCommand: Bool = false) -> Bool {
+        var family = [pid], next = 0
+        while next < family.count { family += children[family[next]] ?? []; next += 1 }
+        let share = family.reduce(0) { $0 + cpu(of: $1, withEnded: true) } / max(1, Clock.read().now.awake - started)
+        if hard || family.contains(where: listens) { return share > 0.1 }
+        return isCommand || share > 0.01 || family.contains { isConnected($0) || ["/sh", "/bash", "/zsh", "/dash", "/fish"].contains(where: path(of: $0).hasSuffix) }
+    }
+
+    /// Whether that process is still there, and not a later one with the same number.
+    static func isRunning(_ pid: pid_t, _ started: TimeInterval) -> Bool {
+        var info = proc_bsdinfo()
+        let size = Int32(MemoryLayout<proc_bsdinfo>.size)
+        return proc_pidinfo(pid, PROC_PIDTBSDINFO, 0, &info, size) == size
+            && abs(Double(info.pbi_start_tvsec) + Double(info.pbi_start_tvusec) / 1e6 - started) < 0.001
+    }
+
     /// Whether a program is inside the same app as an agent. An app may contain others, so the outermost one counts.
     static func isPart(_ program: String, ofAppWith agent: String) -> Bool {
         agent.range(of: ".app/").map { program.hasPrefix(agent[..<$0.upperBound]) } ?? false

@@ -232,8 +232,14 @@ import YawnCore
         return found.isEmpty ? AgentKind.allCases : found
     }
 
+    /// Whose apps to open on the iPhone. That is about the betas only if the user has nothing else.
+    var onPhone: [AgentKind] {
+        let betas = AgentKind.betas.filter { controller.betas[$0] != nil }
+        return betas.isEmpty || controller.steps[.claude] != .notNeeded || controller.steps[.codex] != .notNeeded ? present : betas
+    }
+
     /// The app to open on the iPhone. Someone who only has Codex uses it in ChatGPT.
-    var phoneApp: String { RemoteStart.app(present[0]) }
+    var phoneApp: String { RemoteStart.app(onPhone[0]) }
 
     /// Yawn may not notice that the shortcut was added, or can't know that a part is done.
     var hasNext: Bool {
@@ -407,7 +413,7 @@ import YawnCore
         // The iPhone may not have been there, or this Mac can't send anything. So say at once what is needed.
         isSlow = part == .press && (airDrop == .closed || airDrop == .notPossible)
         // VoiceOver goes to the new title by itself, and would read it twice.
-        let words = [news, PhoneWords.all(part, phoneApp, present), help].compactMap { $0 }.joined(separator: ". ")
+        let words = [news, PhoneWords.all(part, phoneApp, onPhone), help].compactMap { $0 }.joined(separator: ". ")
         if words != PhoneWords.long(part, phoneApp) { announce(words) }
         guard !isSlow else { return }
         listening = Task { [weak self, pace, usesCode, airDrop] in

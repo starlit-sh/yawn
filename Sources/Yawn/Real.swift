@@ -37,6 +37,7 @@ extension Pieces {
         return Pieces(
             agents: AgentMonitor(hooks: hooks),
             hooks: hooks,
+            betas: hooks.betas,
             installedAgents: {
                 Dictionary(AgentFinder().installed().map { ($0.agent, $0.app == nil ? .command : .app) }, uniquingKeysWith: { $1 })
             },
@@ -126,6 +127,7 @@ extension Pieces {
         let (page, help) = switch agent {
         case .claude: ("claude://claude.ai/settings/claude-code", "https://code.claude.com/docs/en/remote-control")
         case .codex: ("codex://settings/connections/computer", "https://learn.chatgpt.com/docs/remote-connections")
+        default: ("", "")       // a beta, which nobody asks for
         }
         return (app.map { [Place(app: $0, page: URL(string: page)), Place(app: $0)] } ?? []) + [Place(page: URL(string: help))]
     }

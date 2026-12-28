@@ -5,13 +5,14 @@ import YawnCore
 @testable import YawnAgents
 @testable import YawnLink
 
-/// Removing takes back everything in the home folder, byte for byte: connected to both agents, with the iPhone, and used.
+/// Removing takes back everything in the home folder, byte for byte: connected to all agents, with the iPhone, and used.
 /// Everything that writes there is the real thing, except Codex's own program and the helper.
 @MainActor @Test func removingLeavesTheHomeFolderAsItWas() async throws {
     let files = FileManager.default, home = files.temporaryDirectory.appending(path: "yawn-remove-test-\(UUID())").resolvingSymlinksInPath()
     defer { try? files.removeItem(at: home) }
     let paths = AgentPaths(claude: home.appending(path: ".claude"), codex: home.appending(path: ".codex"),
-                           yawn: home.appending(path: "Library/Application Support/Yawn"), home: home)
+                           yawn: home.appending(path: "Library/Application Support/Yawn"), home: home,
+                           betas: [.opencode: home.appending(path: ".config/opencode")])
     let shortcuts = home.appending(path: "Shortcuts"), program = home.appending(path: "YawnHook"), config = paths.codex.appending(path: "config.toml")
     func write(_ text: String, _ file: URL) throws {
         try files.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
@@ -19,6 +20,7 @@ import YawnCore
     }
     try write("program", program)
     try write("{\n  \"model\": \"opus\",\n  \"hooks\": { \"Stop\": [ { \"hooks\": [ { \"type\": \"command\", \"command\": \"say done\" } ] } ] }\n}\n", paths.settings(.claude))
+    try write("{ \"model\": \"a\" }", home.appending(path: ".config/opencode/opencode.json"))
     try write("{}", home.appending(path: ".claude-work/settings.json"))      // a second account
     try write("{}", home.appending(path: ".claude-work/.claude.json"))
     try write("{}", home.appending(path: ".claude-work/projects/a.json"))
@@ -52,10 +54,11 @@ import YawnCore
     hooks.claudeCode = { AgentVersion(3, 0, 0) }
     let link = try PhoneLink(relay: URL(string: "http://127.0.0.1:9")!, pairingFolder: shortcuts, supportFolder: paths.yawn)
     var forgot = false, trashed = false, quit = false
-    let app = Controller(Pieces(agents: QuietMac(), hooks: hooks, installedAgents: { [.claude: .app, .codex: .app] }, sensors: QuietMac(), blocker: WorkingHelper(),
+    let app = Controller(Pieces(agents: QuietMac(), hooks: hooks, betas: hooks.betas, installedAgents: { [.claude: .app, .codex: .app] }, sensors: QuietMac(), blocker: WorkingHelper(),
                                 phone: (link, URL(filePath: "/")), login: PretendLogin(), folder: paths.yawn, sleepIsOff: { false }, open: { _ in },
                                 forgetPreferences: { forgot = true }, trashYawn: { trashed = true }, quit: { quit = true }))
     await app.run(.claude)
+    for beta in hooks.betas.values { try beta.turnOn() }
     try await link.pair()       // through setup, the keys would go again without a press
     let codex = Task { await app.run(.codex) }      // waits for the user
     let codexNote = paths.codex.appending(path: ".hook-trust/" + CodexPlugin.note(for: config.path))
@@ -73,7 +76,7 @@ import YawnCore
     let during = try everything()
     for path in [".claude/settings.json", ".claude-work/settings.json", ".codex/config.toml"] { #expect(during[path] != before[path], "\(path)") }
     let added = ["state.json", "iphone.json", "app", "bin/yawn-hook", "events/claude_1_Stop.json"].map { "Library/Application Support/Yawn/" + $0 }
-    for path in added + ["Shortcuts/yawn-pairing.json"] { #expect(during[path] != nil, "\(path)") }
+    for path in added + ["Shortcuts/yawn-pairing.json", ".config/opencode/plugins/yawn.js"] { #expect(during[path] != nil, "\(path)") }
 
     await app.remove()
     #expect(app.removal == .done("Now delete the Wake Mac shortcut on your iPhone.") && forgot && trashed && !quit)

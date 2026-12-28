@@ -382,6 +382,25 @@ import YawnCore
         }
     }
 
+    /// They may not have Claude on the iPhone. Opening their own app ends this page just as well.
+    @Test func whoOnlyHasABetaOpensThatOne() async throws {
+        for beta in AgentKind.betas {
+            let fake = FakeController(steps: [.keepAwake: .done, .claude: .notNeeded, .codex: .notNeeded])
+            (fake.delay, fake.betas, fake.results[.phone]) = (.zero, [beta: .init(isOn: false)], [.needsYou("")])
+            let flow = SetupFlow(controller: fake, pace: quick)
+            flow.start()
+            #expect(flow.page == .agents)
+            flow.skip()
+            try await wait { flow.page == .phone && fake.steps[.phone] == .needsYou("") }
+            fake.steps[.phone] = .done
+            try await wait { flow.phonePart == .automate }
+            #expect(words(flow).contains("Turn on Wake Mac, then open \(beta.name)") && words(flow).contains("Opening \(beta.name) will then wake your Mac too."))
+            fake.steps[.claude] = .done
+            #expect(flow.phoneApp == "Claude")
+            flow.close()
+        }
+    }
+
     /// iPhones before iOS 27 have no such switch. Their owners must not get stuck here.
     @Test(arguments: [1, 1.3]) func withoutTheSwitchThePageSaysSo(scale: Double) {
         let page = Accessible.elements(Self.view(.automate, isSlow: true, scale: scale))

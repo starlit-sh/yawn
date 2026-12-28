@@ -10,6 +10,8 @@ import YawnCore
     var updatesItself: Bool?
     var accountCannotUpdate = false
     var countsThisMac: Bool?
+    var betas: [AgentKind: BetaState] = [:]
+    func turn(_ beta: AgentKind, on: Bool) { betas[beta] = BetaState(isOn: on) }
     var steps: [SetupStep: StepState]
     var helperIsOutdated = false
     var phoneLink: URL?

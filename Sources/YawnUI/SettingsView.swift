@@ -13,6 +13,7 @@ struct SettingsView: View {
     static let oldHelper = "\(MenuWords.update). Until then, your Mac sleeps when it gets hot."
 
     static let wakes = "Let my iPhone wake this Mac"
+    static let beta = "Yawn may miss some of a beta’s work, and can’t show when it needs you."
     static let taken = "Your iPhone already wakes another Mac."
     static let cannotUpdate = "Yawn can’t update itself from this account."
 
@@ -155,6 +156,17 @@ struct SettingsView: View {
             switched("Keep my Mac awake while agents work", bind(\.enabled))
             wait(.agent).modifier(Off(!on))
             switched("Show when an agent needs you", bind(\.popsUp))
+            betaRows
+        }
+    }
+
+    /// Only on a Mac that has one. One sentence is about all of them.
+    @ViewBuilder private var betaRows: some View {
+        let betas = AgentKind.betas.filter { controller.betas[$0] != nil }
+        ForEach(betas, id: \.self) { beta in
+            with(controller.betas[beta]?.problem?.curly, beta == betas.last ? Self.beta : nil) {
+                switched("\(beta.name) (beta)", Binding { controller.betas[beta]?.isOn == true } set: { controller.turn(beta, on: $0) })
+            }
         }
     }
 

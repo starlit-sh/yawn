@@ -1,8 +1,9 @@
 import Foundation
 
 // Claude Code and Codex run this program from their hooks: `yawn-hook <agent> [events folder]`, with the hook's JSON on
-// stdin. It saves the latest event of each kind in each session to a small file, which Yawn reads. It never prints
-// anything and always exits with 0, because both agents act on a hook's output and exit code.
+// stdin. OpenCode runs it from Yawn's own plugin, which says "Works" or "Waits" for all of its chats
+// together. It saves the latest event of each kind in each session to a small file, which Yawn reads. It never
+// prints anything and always exits with 0, because the agents act on a hook's output and exit code.
 //
 // The JSON can contain prompts, code, commands and output. None of that is saved or sent anywhere: `saved` below has
 // everything that goes into the file.
@@ -75,13 +76,14 @@ func info(_ pid: pid_t) -> (parent: pid_t, started: Double)? {
 }
 
 /// The agent that ran this hook, usually with a shell in between.
-func findAgent() -> (pid: pid_t, started: Double, file: String)? {
+func findAgent(_ agent: String) -> (pid: pid_t, started: Double, file: String)? {
     var pid = getppid()
     for _ in 0..<6 where pid > 1 {
         var path = [UInt8](repeating: 0, count: 4 * Int(MAXPATHLEN))
         guard let info = info(pid) else { return nil }
         let length = Int(proc_pidpath(pid, &path, UInt32(path.count)))
         let file = length > 0 ? String(decoding: path.prefix(length), as: UTF8.self) : startedPath(pid)
+        if agent == "opencode" { return (pid, info.started, file) }     // no shell in between
         // The same test as ProcessSnapshot.agent(at:).
         if ["/claude", "/claude.exe", "/.claude-wrapped", "/codex", "/.codex-wrapped"].contains(where: file.hasSuffix) || file.contains("/claude/versions/") {
             return (pid, info.started, file)
@@ -156,8 +158,14 @@ let folder = args.count > 2 ? URL(fileURLWithPath: args[2])
 guard let app = try? String(contentsOf: folder.deletingLastPathComponent().appending(path: "app"), encoding: .utf8),
       access(app, F_OK) == 0 else { exit(0) }
 
-guard args.count > 1, let agent = clean(args[1]), let hook = parse(input),
-      let session = clean(hook["session_id"]), var event = clean(hook["hook_event_name"]) else { exit(0) }
+guard args.count > 1, let agent = clean(args[1]), var hook = parse(input) else { exit(0) }
+if agent == "opencode" {
+    // By the program, because it runs all of its chats. If that is gone by now, there is nothing to say.
+    guard getppid() > 1 else { exit(0) }
+    hook["session_id"] = "\(getppid())"; hook["hook_event_name"] = hook["event"]
+}
+let onlyLast = agent == "opencode"        // of all its events, only the last one counts
+guard let session = clean(hook["session_id"]), var event = clean(hook["hook_event_name"]) else { exit(0) }
 // Codex sometimes shortens a chat ahead of time, in the background. That is no step of a turn and nobody waits for it.
 if hook["kind"] as? String == "background_compaction" { exit(0) }
 if event == "PostModelRequest" {
@@ -188,7 +196,7 @@ if isGrok, ["Notification", "RequestReminder"].contains(event) {
 // saved. The only path is that of the chat's folder (`chat` below), and its name shows where the project is.
 var saved: [String: Any] = ["agent": agent, "session": session, "event": event,
                             "time": time, "awake": awake, "total": total, "boot": bootID()]
-let owner = findAgent()
+let owner = findAgent(agent)
 if let owner { saved["pid"] = Int(owner.pid); saved["started"] = owner.started }
 if agent == "claude", !isGrok, !isGrokApp { saved["version"] = claudeVersion(owner?.file) }
 // Subagents have the same session as their chat. The latest events of each subagent get files of their own until it
@@ -224,6 +232,7 @@ if let tasks = background as? [[String: Any]] {
 if event == "Stop", let planned = hook["session_crons"] as? [Any], let background {
     saved["goesOn"] = !planned.isEmpty || !background.isEmpty
 }
+if agent == "opencode" { saved["commands"] = (hook["commands"] as? [Int])?.filter { (2...Int(pid_t.max)).contains($0) }.prefix(20).map { $0 } }
 if event == "StopFailure", hook["error"] as? String == "rate_limit" {
     saved["limitEnds"] = limitEnds(hook["last_assistant_message"], now: Date(timeIntervalSince1970: time))?.timeIntervalSince1970
 }
@@ -364,7 +373,7 @@ if event == "SessionEnd" {
 }
 
 try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
-let name = "\(prefix)\(event)\(own).json"
+let name = onlyLast ? "\(prefix)last.json" : "\(prefix)\(event)\(own).json"
 let temporary = folder.appending(path: ".\(getpid()).tmp").path
 if let data = try? JSONSerialization.data(withJSONObject: saved) {
     let written = FileManager.default.createFile(atPath: temporary, contents: data, attributes: [.posixPermissions: 0o600])
@@ -375,5 +384,5 @@ if event == "SubagentStop", let subagent {
         unlink(folder.appending(path: file).path)
     }
 }
-if event == "SessionEnd" || event == "UserPromptSubmit" { tidy(folder, after: event, prefix: prefix, keeping: name) }
+if ["SessionEnd", "UserPromptSubmit"].contains(event) || onlyLast && event == "Waits" { tidy(folder, after: event, prefix: prefix, keeping: name) }
 exit(0)

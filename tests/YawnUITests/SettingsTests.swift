@@ -49,6 +49,24 @@ import YawnCore
         #expect(!Self.read(fake).contains(row) && Self.read(fake).contains(SettingsView.cannotUpdate), "says why instead")
     }
 
+    /// Everybody else sees Settings as before.
+    @Test func aBetaShowsOnlyWhereItIs() {
+        let fake = FakeController(), without = Self.read(fake)
+        #expect(!without.contains { $0.contains("beta)") || $0 == SettingsView.beta })
+        for beta in AgentKind.betas {
+            for isOn in [true, false] {
+                fake.betas = [beta: BetaState(isOn: isOn)]
+                #expect(Set(Self.read(fake)).subtracting(without) == ["\(beta.name) (beta)", SettingsView.beta])
+            }
+            fake.betas[beta]?.problem = "Yawn couldn't read it."
+            #expect(Self.read(fake).contains("Yawn couldn’t read it."))
+        }
+        fake.betas = Dictionary(uniqueKeysWithValues: AgentKind.betas.map { ($0, BetaState(isOn: true)) })
+        let all = Self.read(fake)
+        #expect(all.filter { $0.contains("(beta)") } == AgentKind.betas.map { "\($0.name) (beta)" })
+        #expect(all.filter { $0 == SettingsView.beta }.count == 1, "one sentence is enough")
+    }
+
     @Test func theTelemetrySwitchIsHiddenIfNothingIsEverSent() {
         let fake = FakeController()
         #expect(!Self.read(fake).contains(SettingsView.counting))
@@ -107,11 +125,14 @@ import YawnCore
             ("old helper", view { $0.helperIsOutdated = true }),
             ("cannot update", view { ($0.updatesItself, $0.accountCannotUpdate) = (nil, true) }),
             ("everything is wrong", view(trouble: true) { ($0.helperIsOutdated, $0.updatesItself, $0.accountCannotUpdate) = (true, nil, true) }),
+            ("a beta", view { $0.betas = [.opencode: .init(isOn: true)] }),
+            ("all betas", view { $0.betas = Dictionary(uniqueKeysWithValues: AgentKind.betas.map { ($0, .init(isOn: false, problem: unreadable)) }) }),
             ("empty field", server(nil)), ("typed", server(mine)),
             ("question", SettingsView(controller: full(true), asking: true)),
         ] + troubles + problems + ends
     }
 
+    static let unreadable = "Yawn couldn't read a file that OpenCode uses (yawn.js), so nothing was changed. Fix that file, then try again."
     static let longServer = "https://a-very-long-name-for-a-server.that-someone-made.example.workers.dev/and-more"
     /// All that can go wrong during the removal.
     static let manyLeft = ["Sleep may still be turned off. If no other app does that, run this in Terminal: sudo pmset -a disablesleep 0",

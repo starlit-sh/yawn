@@ -7,6 +7,7 @@ import YawnCore
 struct Pieces {
     var agents: any AgentMonitoring
     var hooks: any HookInstalling
+    var betas: [AgentKind: any BetaConnecting] = [:]
     var installedAgents: @MainActor () -> [AgentKind: AgentForm]
     var sensors: any MacSensing
     var blocker: any RemovableBlocking
@@ -194,6 +195,10 @@ struct NoPhone: PhoneLinking {
         get { pieces.sendCount == nil ? nil : settings.countsThisMac }
         set { if let newValue, pieces.sendCount != nil { settings.countsThisMac = newValue } }
     }
+    private let betaSwitches: [AgentKind: BetaSwitch]
+    var betas: [AgentKind: BetaState] { betaSwitches.compactMapValues(\.state) }
+    func turn(_ beta: AgentKind, on: Bool) { if !removed { betaSwitches[beta]?.turn(on, after: refreshing) } }
+    private func lookAtBetas() { if !removed { betaSwitches.values.forEach { $0.look(after: refreshing) } } }
     let accountCannotUpdate: Bool
     private(set) var removal = Removal.no
     var removingNeedsPassword: Bool { pieces.blocker.asksBeforeUninstall }
@@ -285,6 +290,7 @@ struct NoPhone: PhoneLinking {
 
     init(_ pieces: Pieces) {
         self.pieces = pieces
+        betaSwitches = pieces.betas.mapValues { BetaSwitch($0) }
         popUps = pieces.surroundings.map { PopUpKeeper(mac: $0, clock: pieces.clock) }
         steps = Dictionary(uniqueKeysWithValues: SetupStep.allCases.map { ($0, .waiting) })
         accountCannotUpdate = pieces.updates?.canInstall == false
@@ -305,6 +311,7 @@ struct NoPhone: PhoneLinking {
             if !removed { await checkSteps() }
             updatePopUp()
         }
+        lookAtBetas()
         watching = Task { await watchAgents() }
         sleepLook = Task { await watchSleep() }
         popUps?.needWasSeen = { [weak self] in self?.wasSeen($0) }
@@ -463,6 +470,7 @@ struct NoPhone: PhoneLinking {
         readLoginItem()
         if sleepTrouble != nil, !sleepIsOffElsewhere { sleepTrouble = nil }
         if removal == .no { Task { await checkSteps() } }     // also finds an agent that was installed later
+        lookAtBetas()
         checkPhone()
         Task { await checkShortcut() }      // the user may be back from Shortcuts, after a break too
     }
@@ -1207,6 +1215,12 @@ struct NoPhone: PhoneLinking {
             do { try await Task.detached { [hooks = pieces.hooks] in try hooks.uninstall(for: agent) }.value } catch {
                 hooksGone = false
                 left.append("Yawn is still in \(agent == .claude ? "Claude Code" : "Codex")'s settings. That does nothing once the app is gone.")
+            }
+        }
+        for beta in AgentKind.betas {
+            do { try await betaSwitches[beta]?.remove() } catch {
+                hooksGone = false
+                left.append("Yawn is still in \(beta.name)'s settings. That does nothing once the app is gone.")
             }
         }
 

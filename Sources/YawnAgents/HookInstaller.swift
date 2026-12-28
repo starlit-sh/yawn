@@ -26,7 +26,7 @@ public enum HookError: LocalizedError, Equatable {
     /// Shown to people, who needn't know what a hook is.
     public var errorDescription: String? {
         switch self {
-        case .agentMissing(let agent): "Open \(agent == .claude ? "Claude Code" : "Codex") once so it can set itself up, then try again."
+        case .agentMissing(let agent): "Open \(agent.name) once so it can set itself up, then try again."
         case .unreadable(let file): "Yawn couldn't read \(Self.name(file)), so nothing was changed. Fix that file, then try again."
         case .readOnly(let file): "Yawn isn't allowed to change \(Self.name(file)). Unlock that file, then try again."
         case .changedMeanwhile(let file): "Another program changed \(Self.name(file)) at the same time, so Yawn left it alone. Try again."
@@ -42,6 +42,7 @@ public enum HookError: LocalizedError, Equatable {
         switch file {
         case "settings.json": "Claude Code's settings (settings.json)"
         case "config.toml": "Codex's settings (config.toml)"
+        case OpenCode.file: "a file that OpenCode uses (yawn.js)"
         default: "a Codex settings file"
         }
     }
@@ -124,10 +125,24 @@ public struct HookInstaller: HookInstalling {
                     codex: codex, codexVersion: codexVersion, save: { try save($0, to: $1, replacing: $2) })
     }
 
+    /// The rest of this file isn't about the betas. They only run the same YawnHook.
+    public var betas: [AgentKind: any BetaConnecting] {
+        var all: [AgentKind: any BetaConnecting] = [:]
+        all[.opencode] = opencode
+        return all
+    }
+    var opencode: OpenCode? { paths.betas[.opencode].map { OpenCode(home: $0, tools: betaTools) } }
+
+    private var betaTools: BetaTools {
+        BetaTools(paths: paths, finder: AgentFinder(), installProgram: { try installProgram(); paths.noteApp(program) }, removeProgram: removeProgram,
+                  save: { try save($0, to: $1, replacing: $2) })
+    }
+
     // MARK: Status
 
     /// An agent that works without sending events doesn't count as connected, whatever its settings say.
     public func status(of agent: AgentKind) -> HookStatus {
+        if AgentKind.betas.contains(agent) { return betas[agent]?.isOn == true ? .installed : .notInstalled }
         let status = settingsStatus(of: agent)
         return status == .installed && heard(agent) == false ? .silent : status
     }
@@ -206,6 +221,10 @@ public struct HookInstaller: HookInstalling {
     // MARK: Install and uninstall
 
     public func install(for agent: AgentKind) throws {
+        if AgentKind.betas.contains(agent) {
+            guard let beta = betas[agent] else { throw HookError.agentMissing(agent) }
+            return try beta.turnOn()
+        }
         do {
             if heard(agent) == false {      // the user tries again
                 if agent == .codex { try plugin.forgetApproval() }
@@ -268,8 +287,9 @@ public struct HookInstaller: HookInstalling {
     /// different entries and the ones Yawn added before are all still there. Entries the user removed are never put back.
     public func refresh() {
         if plugin.isInstalled { try? add(to: .codex) }
-        guard ([self] + others).contains(where: \.hasEntries) else { return }
+        guard ([self] + others).contains(where: \.hasEntries) || hasBeta else { return }
         try? installProgram()
+        betas.values.forEach { $0.refresh() }
         followClaudeCode()
     }
 
@@ -300,8 +320,9 @@ public struct HookInstaller: HookInstalling {
     }
 
     public func uninstall(for agent: AgentKind) throws {
+        if AgentKind.betas.contains(agent) { return try betas[agent]?.turnOff() ?? () }
         try? FileManager.default.removeItem(at: paths.heard(agent))
-        defer { if !isUsed { for file in [paths.hook, paths.app, paths.events] { try? FileManager.default.removeItem(at: file) } } }
+        defer { removeProgram() }
         if agent == .codex { return exists(paths.codex) ? try plugin.uninstall() : () }
         try lock.withLock {
             // If the settings in one folder can't be changed, the entries in the others are still removed. The records of all
@@ -326,6 +347,12 @@ public struct HookInstaller: HookInstalling {
             } else { try save(text.data, to: file, replacing: original.source) }
         }
     }
+
+    private func removeProgram() {
+        if !isUsed, !hasBeta { for file in [paths.hook, paths.app, paths.events] { try? FileManager.default.removeItem(at: file) } }
+    }
+
+    private var hasBeta: Bool { betas.values.contains(where: \.isThere) }
 
     private var isUsed: Bool {
         plugin.isInstalled || hasEntries || exists(paths.settings(.claude)) && (try? read(.claude, allowingExtraComma: true)) == nil || others.contains { $0.hasEntries || $0.isKnown }

@@ -17,6 +17,19 @@ import YawnCore
         #expect(agents(.done, .done) == .agents(claude: true, codex: true) && agents(.notNeeded, .notNeeded) == .noAgents)
     }
 
+    /// Setup is only about the other two, but it says where the betas are.
+    @Test func whoOnlyHasABetaHearsWhereItIs() {
+        func said(_ betas: [AgentKind] = []) -> [String] {
+            let fake = FakeController(steps: [.keepAwake: .done, .claude: .notNeeded, .codex: .notNeeded])
+            fake.betas = Dictionary(uniqueKeysWithValues: betas.map { ($0, .init(isOn: false)) })
+            return Accessible.elements(SetupView(flow: SetupFlow(controller: fake, page: .agents), settled: true) {}).map(\.label)
+        }
+        #expect(said().contains("Yawn works with either one. Setup continues as soon as it’s installed."))
+        #expect(said([.opencode]).contains("Yawn works with either one. For OpenCode, click “Not now”, then turn on the beta in Settings."))
+        let all = AgentKind.betas.map(\.name).joined(separator: " or ")
+        #expect(said(AgentKind.betas).contains("Yawn works with either one. For \(all), click “Not now”, then turn on the beta in Settings."))
+    }
+
     @Test func namesStayOnOneLine() {
         func lines(_ text: String, _ width: Double, _ size: Double = 34) -> [String] {
             Lines.lines(text, .fat(size, 900), NSFont.fatTracking(size) - 0.4, width, keepingNames: true)

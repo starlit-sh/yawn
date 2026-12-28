@@ -2,7 +2,36 @@ import Foundation
 
 // The types and protocols that Yawn's modules share.
 
-public enum AgentKind: String, Codable, CaseIterable, Sendable { case claude, codex }
+public enum AgentKind: String, Codable, CaseIterable, Sendable {
+    case claude, codex
+    /// Betas, see `betas`.
+    case opencode
+
+    public static let allCases: [AgentKind] = [.claude, .codex]
+    /// Only Settings offers these. They never ask for anything. Setup and the pop-ups go through `allCases`, so they leave
+    /// them out.
+    public static let betas: [AgentKind] = [.opencode]
+    /// Everyone who may keep the Mac awake.
+    public static let withBetas = allCases + betas
+
+    public var name: String {
+        switch self {
+        case .claude: "Claude Code"
+        case .codex: "Codex"
+        case .opencode: "OpenCode"
+        }
+    }
+}
+
+/// A beta that is on this Mac.
+public struct BetaState: Equatable, Sendable {
+    /// Whether Yawn is connected to it.
+    public var isOn: Bool
+    /// Why the last change of that didn't work.
+    public var problem: String?
+
+    public init(isOn: Bool, problem: String? = nil) { self.isOn = isOn; self.problem = problem }
+}
 
 /// One Claude Code or Codex conversation on this Mac.
 public struct AgentSession: Codable, Equatable, Sendable, Identifiable {
@@ -361,6 +390,9 @@ public enum PhoneTrouble: Sendable {
     var accountCannotUpdate: Bool { get }
     /// Whether Yawn sends its version once a day, so that this Mac is counted. Nil if this copy never does.
     var countsThisMac: Bool? { get set }
+    /// The betas on this Mac.
+    var betas: [AgentKind: BetaState] { get }
+    func turn(_ beta: AgentKind, on: Bool)
     var steps: [SetupStep: StepState] { get }
     /// Yawn was updated and needs a new helper, which takes the password again. Until then
     /// the old helper does the work.

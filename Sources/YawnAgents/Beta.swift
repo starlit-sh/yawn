@@ -1,0 +1,44 @@
+import Foundation
+
+/// An agent that is a beta in Yawn: only connected when somebody turns it on in Settings. Everything here reads or changes files.
+///
+/// To add one, write a type like `OpenCode`. Then add it to `AgentKind`, to `AgentPaths.standard`, to `HookInstaller.betas`, and
+/// its sessions to `AgentMonitor`. YawnHook has to understand what it sends.
+public protocol BetaConnecting: Sendable {
+    /// Whether it's on this Mac, or something of Yawn's is left from when it was.
+    var isFound: Bool { get }
+    /// Whether Yawn is connected to it.
+    var isOn: Bool { get }
+    /// Whether anything of Yawn's is in its settings, even if that doesn't work.
+    var isThere: Bool { get }
+    func turnOn() throws
+    func turnOff() throws
+    /// Brings what an earlier Yawn wrote up to date. Changes nothing if it isn't on.
+    func refresh()
+}
+
+/// How long a beta counts as working if nothing says that it's done.
+enum BetaLimits {
+    /// A chat without news. The agent may hang, or the last event got lost. Nothing tells that apart from a long answer.
+    static let patience: TimeInterval = 900
+    /// A command that the chat waits for, and what goes on in the background after a reply. Longer only if it keeps the
+    /// processor busy, because a forgotten server can look just the same.
+    static let longest: TimeInterval = 3600
+}
+
+/// What the betas share with the other agents.
+struct BetaTools: Sendable {
+    let paths: AgentPaths
+    let finder: AgentFinder
+    let installProgram: @Sendable () throws -> Void
+    /// Deletes YawnHook if no agent needs it any more.
+    let removeProgram: @Sendable () -> Void
+    let save: @Sendable (_ new: Data, _ file: URL, _ old: Data) throws -> Void
+
+    /// What it did last no longer counts.
+    func forgetEvents(of agent: String) {
+        for name in (try? FileManager.default.contentsOfDirectory(atPath: paths.events.path)) ?? [] where name.hasPrefix("\(agent)_") {
+            try? FileManager.default.removeItem(at: paths.events.appending(path: name))
+        }
+    }
+}
