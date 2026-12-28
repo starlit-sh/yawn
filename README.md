@@ -21,6 +21,8 @@ To wake up your Mac from your iPhone:
 
 Waking up your Mac by opening Claude/ChatGPT requires iOS 27 and macOS 27 or newer.
 
+To keep vibe coding from your iPhone, turn on Remote Control in Claude or ChatGPT. The setup shows you how.
+
 ## Install
 1. Download the Yawn zip from [releases](https://github.com/starlit-sh/yawn/releases/latest), open it, and move Yawn to your Applications folder
 2. Open Yawn. macOS will block it the first time because I don't have a paid developer account
