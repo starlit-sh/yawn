@@ -276,7 +276,11 @@ class WakeTests(unittest.TestCase):
         self.assertEqual(self.press().shown, [("alert", "Your Mac is awake", "Battery 82%, plugged in. Claude Code and Codex are working.")])
 
     def test_every_status(self):
-        for agents, words in [([], "No agents are working."), (["claude"], "Claude Code is working."), (["codex"], "Codex is working.")]:
+        for agents, words in [([], "No agents are working."), (["claude"], "Claude Code is working."), (["codex"], "Codex is working."),
+                              (["opencode"], "OpenCode is working."), (["antigravity"], "Antigravity is working."),
+                              (["antigravity", "opencode"], "Antigravity and OpenCode are working."), (["grok"], "Grok Build is working."),
+                              (["antigravity", "grok"], "Antigravity and Grok Build are working."), (["grok", "opencode"], "Grok Build and OpenCode are working."),
+                              (["antigravity", "grok", "opencode"], "Antigravity, Grok Build and OpenCode are working.")]:
             for reason in ["agentsDone", "batteryFloor", "heat", "turnedOff", "yawnFailed", "choseSleep", None]:
                 body = {"awake": True, "battery": 7, "charging": False, "agents": agents}
                 if reason:
@@ -284,6 +288,11 @@ class WakeTests(unittest.TestCase):
                 (_, title, shown), = self.press(Relay(body)).shown
                 self.assertEqual(title, "Your Mac is awake")
                 self.assertEqual(shown, f"Battery 7%. {words}{make.STATUS.get(f'slept={reason}', '')}")
+
+    def test_an_agent_without_words_is_not_shown(self):
+        """A later Yawn may know more agents than this Wake Mac. None of the sentences would be true then."""
+        for agents in (["another"], ["opencode", "another"]):
+            self.assertEqual(self.press(Relay({**AWAKE, "agents": agents})).shown, [("alert", "Your Mac is awake", "Battery 82%, plugged in. ")])
 
     def test_an_unknown_reason_is_not_shown(self):
         self.assertEqual(self.press(Relay({**AWAKE, "lastSleep": "somethingNew"})).shown,

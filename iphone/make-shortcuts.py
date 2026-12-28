@@ -68,6 +68,14 @@ STATUS = {
     'agents="codex"': "Codex is working.",
     'agents="claude","codex"': "Claude Code and Codex are working.",
     'agents="codex","claude"': "Claude Code and Codex are working.",
+    # The Mac only sends these three without the others, because an older Wake Mac has no words for them.
+    'agents="opencode"': "OpenCode is working.",
+    'agents="antigravity"': "Antigravity is working.",
+    'agents="grok"': "Grok Build is working.",
+    'agents="antigravity","opencode"': "Antigravity and OpenCode are working.",
+    'agents="antigravity","grok"': "Antigravity and Grok Build are working.",
+    'agents="grok","opencode"': "Grok Build and OpenCode are working.",
+    'agents="antigravity","grok","opencode"': "Antigravity, Grok Build and OpenCode are working.",
     # Only the reasons that may have cut an agent off. The others would just be noise.
     "slept=batteryFloor": " It last slept because the battery was low.",
     "slept=heat": " It last slept because it got too hot.",
