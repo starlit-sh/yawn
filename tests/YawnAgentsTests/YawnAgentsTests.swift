@@ -655,6 +655,43 @@ extension SessionTracker {
         }
     }
 
+    /// It runs the hooks in Claude Code's settings. The fields are from its source (xai-grok-hooks/src/event.rs).
+    @Test func grokBuildCountsAsWorkButNotAsClaudeCode() throws {
+        let box = try Sandbox(); defer { box.remove() }
+        box.paths.noteApp(box.program)
+        func say(_ name: String, _ more: String = "") throws {
+            try fire(box, #"{"hookEventName":"x","sessionId":"g","session_id":"g","hook_event_name":"\#(name)"\#(more)}"#)
+        }
+        func look() -> AgentSession? {
+            // If the tests themselves were started by an agent, the hook finds that one, and otherwise none.
+            let events = AgentEvent.read(from: box.paths.events).map { var e = $0.event; e.pid = nil; e.started = nil; return e }
+            #expect(events.allSatisfy { $0.version == nil }, "it would be taken for a very old Claude Code")
+            var tracker = SessionTracker()
+            return tracker.sessions(events: events, processes: [], hooked: [.claude], clock: Clock.read()).first
+        }
+        try say("UserPromptSubmit", #","prompt":"SECRET""#)
+        #expect(look()?.state == .working)
+        try say("Notification", #","notificationType":"permission_prompt","message":"SECRET""#)
+        #expect(look()?.state == .working && look()?.question == nil, "nothing says when the user has answered")
+        try say("Notification", #","notificationType":"permission_prompt","notification_type":"permission_prompt""#)
+        #expect(look()?.state == .working && look()?.question == nil, "it gives most of its fields both names, and maybe this one some day")
+        try say("Notification", #","notificationType":"idle_prompt","message":"SECRET""#)
+        #expect(look()?.state == .waitingForUser && look()?.question == nil, "after a stopped turn")
+        try say("UserPromptSubmit"); try say("Stop", #","reason":"end_turn""#)
+        #expect(look()?.state == .waitingForUser)
+        let since = look()?.since
+        try say("SessionEnd", #","reason":"shutdown""#); try say("Stop", #","reason":"shutdown""#)
+        #expect(look()?.hasEnded == true)
+        #expect(try abs(#require(look()).since.timeIntervalSince(#require(since))) < 0.1, "closing it starts no new wait")
+        try say("UserPromptSubmit"); try say("Stop")
+        #expect(look()?.state == .waitingForUser && look()?.hasEnded == false, "opened again")
+
+        // The app, if it sends Claude Code's names. By its guide it has its own.
+        try fire(box, #"{"session_id":"g","hook_event_name":"UserPromptSubmit","cursor_version":"3.24.9"}"#)
+        #expect(look()?.state == .working)
+        for (file, _) in AgentEvent.read(from: box.paths.events) { #expect(try !String(contentsOf: file, encoding: .utf8).contains("SECRET")) }
+    }
+
     @Test func whetherClaudeGoesOnIsKeptAndNothingAboutIt() throws {
         let box = try Sandbox(); defer { box.remove() }
         box.paths.noteApp(box.program)

@@ -175,6 +175,14 @@ if event == "PostToolUse" { event = "PostToolBatch" }    // only sent by a Claud
 if event == "Notification", hook["notification_type"] as? String == "permission_prompt" { event = "RequestReminder" }
 
 if event == "Notification", hook["notification_type"] as? String == "idle_prompt" { event = "IdleReminder" }   // Claude Code only says that it is idle, this is not a question
+// Grok Build also runs the hooks in Claude Code's settings, `grok` in Terminal with fields of its own beside Claude Code's.
+// It counts as work too. But it never says that a question was answered, so one would stay open until the end of the turn.
+// It doesn't tell Yawn about a stopped turn either, only that it has been idle for a minute.
+let isGrok = hook["hookEventName"] != nil, isGrokApp = hook["cursor_version"] != nil
+if isGrok, ["Notification", "RequestReminder"].contains(event) {
+    guard hook["notificationType"] as? String == "idle_prompt" else { exit(0) }
+    event = "IdleReminder"
+}
 
 // Only these fields and those added below are saved, and nothing is sent. Prompts, code, commands and output are never
 // saved. The only path is that of the chat's folder (`chat` below), and its name shows where the project is.
@@ -182,7 +190,7 @@ var saved: [String: Any] = ["agent": agent, "session": session, "event": event,
                             "time": time, "awake": awake, "total": total, "boot": bootID()]
 let owner = findAgent()
 if let owner { saved["pid"] = Int(owner.pid); saved["started"] = owner.started }
-if agent == "claude" { saved["version"] = claudeVersion(owner?.file) }
+if agent == "claude", !isGrok, !isGrokApp { saved["version"] = claudeVersion(owner?.file) }
 // Subagents have the same session as their chat. The latest events of each subagent get files of their own until it
 // stops.
 let subagent = clean(hook["agent_id"]), own = event != "SubagentStop" ? subagent.map { "_\($0)" } ?? "" : ""
@@ -253,6 +261,8 @@ func before(_ event: String) -> [String: Any]? {
 }
 /// When the last of these events was, in seconds awake.
 func last(_ events: String...) -> Double { events.compactMap { before($0)?["awake"] as? Double }.max() ?? 0 }
+// When it is closed, Grok Build sends one more Stop after SessionEnd. The usual wait would start again.
+if isGrok, event == "Stop", last("SessionEnd") > last("UserPromptSubmit") { exit(0) }
 // Claude Code doesn't list a program that a command started with `&`. So Yawn looks for programs that started between
 // the step before and this one. Only these two times are saved, and never the command. A command in Claude Code's own
 // background may start its programs a moment after this event, so the time ends 5 seconds later. The events of a subagent
