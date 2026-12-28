@@ -155,7 +155,7 @@ public struct YawnSettings: Codable, Equatable, Sendable {
     /// How long a tap on Wake Mac keeps the Mac awake by itself. Somebody may read or write on the iPhone the whole time, and
     /// nothing tells Yawn.
     public var tapMinutes = 15.0
-    /// The same for opening Claude or ChatGPT on the iPhone. Shorter by default, because people also open them for
+    /// The same for opening Claude, ChatGPT or another agent app on the iPhone. Shorter by default, because people also open them for
     /// other things.
     public var openMinutes = 5.0
     /// Whether Yawn pops up when an agent needs an answer or Yawn itself has something to say.
@@ -197,7 +197,7 @@ extension YawnSettings {
     }
 }
 
-/// How the iPhone woke this Mac: somebody tapped Wake Mac, or opened Claude or ChatGPT.
+/// How the iPhone woke this Mac: somebody tapped Wake Mac, or opened Claude, ChatGPT or another agent app.
 public enum PhoneWay: String, Codable, CaseIterable, Sendable { case tap, open }
 
 extension YawnSettings {

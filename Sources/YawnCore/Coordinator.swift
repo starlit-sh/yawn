@@ -63,7 +63,7 @@ public struct SystemClock: TimeKeeping {
     /// Call this when the iPhone may have another Wake Mac from now on, which perhaps
     /// doesn't say when the user taps it.
     public func addedWakeMac() { saved.saysTaps = false }
-    /// Whether opening Claude or ChatGPT on the iPhone can wake this Mac. A Wake Mac made
+    /// Whether opening an agent app on the iPhone can wake this Mac. A Wake Mac made
     /// on a macOS before 27 can't do that.
     @ObservationIgnored public var appsWakeIt = true
     /// Whether the last tap was the first one on a new Wake Mac.
@@ -959,7 +959,7 @@ public struct SystemClock: TimeKeeping {
         var awaitsFirstPress = false
         /// The iPhone was told that this Mac can't stay awake, and nothing has changed that since.
         var saidNoStay = false
-        /// When Wake Mac was last tapped, and when Claude or ChatGPT was last opened on the iPhone.
+        /// When Wake Mac was last tapped, and when an agent app was last opened on the iPhone.
         var pressed: Date?, opened: Date?
         /// How the iPhone was used since the closed Mac was last released or slept. Empty while the lid is open.
         var wokenBy: Set<PhoneWay> = []

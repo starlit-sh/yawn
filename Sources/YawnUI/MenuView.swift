@@ -250,7 +250,7 @@ extension YawnStatus {
     /// The minutes count from when the iPhone was used, not from when the user looks at the menu.
     private func phone(_ settings: YawnSettings) -> String {
         let way = phoneWay ?? .tap
-        return "\(minutes(settings.minutes(after: way))) after you \(way == .tap ? "tap Wake Mac" : "open Claude or ChatGPT")"
+        return "\(minutes(settings.minutes(after: way))) after you \(way == .tap ? "tap Wake Mac" : "open an agent app")"
     }
 
     private func words(_ settings: YawnSettings) -> MenuWords {

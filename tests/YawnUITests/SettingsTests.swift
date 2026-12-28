@@ -268,7 +268,7 @@ import YawnCore
         #expect(row(tap) == nil)
     }
 
-    /// The end would be missing, and with it what the row is for. "Awake after opening Claude or ChatGPT" only just fits.
+    /// The end would be missing, and with it what the row is for.
     @Test(arguments: [1, 1.3]) func everyRowFitsBesideItsSwitch(scale: Double) {
         func width(_ words: String) -> Double { NSHostingView(rootView: RowTitle(words).environment(\.textScale, scale)).fittingSize.width }
         let room = (436 - 150 - 10) * scale

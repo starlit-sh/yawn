@@ -201,7 +201,7 @@ import YawnCore
         status.phoneWay = .tap
         #expect(status.menuWords(settings) == .init(title: "Your Mac is staying awake", text: "For up to 15 minutes after you tap Wake Mac on your iPhone."))
         (status.phoneWay, settings.openMinutes) = (.open, 7)
-        #expect(status.menuWords(settings).text == "For up to 7 minutes after you open Claude or ChatGPT on your iPhone.")
+        #expect(status.menuWords(settings).text == "For up to 7 minutes after you open an agent app on your iPhone.")
         status.questions = [question(.claude)]
         #expect(status.menuWords(settings) == .init(title: "Claude Code is waiting for you", text: "Your Mac is staying awake."))
     }

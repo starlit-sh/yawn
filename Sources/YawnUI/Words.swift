@@ -40,7 +40,7 @@ enum Wait: CaseIterable {
         switch self {
         case .agent: "After an agent stops, stay awake for"
         case .tap: "Awake after tapping Wake Mac"
-        case .open: "Awake after opening Claude or ChatGPT"
+        case .open: "Awake after opening an agent app"
         }
     }
     var choices: [Double] { self == .agent ? [0, 5, 10, 15, 30] : [5, 10, 15, 30] }
