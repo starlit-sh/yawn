@@ -622,14 +622,24 @@ import YawnCore
     }
 
     /// The sentence goes away with the next letter, while the user looks at the field.
-    @Test(arguments: [1, 1.3], [true, false]) func theFieldStaysInPlace(scale: Double, phone: Bool) {
+    ///
+    /// SwiftUI sometimes gives the text inside the field the height that it had in an earlier view with another text size. The field
+    /// around it stays the same, and so does its middle. So this compares the middle, and the buttons right below.
+    @Test(arguments: [1, 1.3], [true, false]) func theFieldStaysInPlace(scale: Double, phone: Bool) throws {
         let fake = SettingsTests.full(false)
         fake.phoneIsPaired = phone
-        func field(_ problem: ServerProblem?) -> CGRect? {
+        func look(_ problem: ServerProblem?) throws -> (field: CGRect, buttons: [CGRect]) {
             let view = SettingsView(controller: fake, room: .init(width: 1430, height: 800), opensServer: true, newServer: Self.mine, serverProblem: problem)
-            return Accessible.elements(view.environment(\.textScale, scale)).last { $0.label == Self.field }?.frame
+            let all = Accessible.elements(view.environment(\.textScale, scale))
+            return (try #require(all.last { $0.label == Self.field }).frame, all.filter { ["Use it", "Cancel"].contains($0.label) }.map(\.frame))
         }
-        for problem in [ServerProblem.notAnAddress, .noAnswer, .offline, .setupIsOpen, .notSaved, .diskFull] { #expect(field(problem) == field(nil), "\(problem)") }
+        let before = try look(nil)
+        #expect(before.buttons.count == 2)
+        for problem in [ServerProblem.notAnAddress, .noAnswer, .offline, .setupIsOpen, .notSaved, .diskFull] {
+            let now = try look(problem)
+            #expect(now.buttons == before.buttons && now.field.minX == before.field.minX && now.field.width == before.field.width, "\(problem)")
+            #expect(abs(now.field.midY - before.field.midY) <= 0.5, "\(problem)")     // half a point may be rounded away
+        }
     }
 
     /// Only the server is on this page, and the way back.
