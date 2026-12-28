@@ -22,7 +22,7 @@ public struct AgentPaths: Sendable, Equatable {
             return URL(fileURLWithPath: custom, isDirectory: true)
         }
         return AgentPaths(claude: folder("CLAUDE_CONFIG_DIR", ".claude"), codex: folder("CODEX_HOME", ".codex"), yawn: usualYawn, home: home,
-                          betas: [.opencode: folder("XDG_CONFIG_HOME", ".config").appending(path: "opencode")])
+                          betas: [.antigravity: home.appending(path: ".gemini"), .opencode: folder("XDG_CONFIG_HOME", ".config").appending(path: "opencode")])
     }
 
     /// Yawn's folder. YawnHook writes to `events` in it, unless the hook's command names another folder.

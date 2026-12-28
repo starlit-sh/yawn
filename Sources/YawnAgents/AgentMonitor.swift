@@ -156,7 +156,7 @@ private final class Watch: @unchecked Sendable {
         // An agent that was started before its update still runs the old version, so its events say nothing about the new one.
         let telling = events.filter { ($0.started ?? $0.time) > updated[$0.agent]?.timeIntervalSince1970 ?? 0 }
         for agent in Set(telling.map(\.agent)) where monitor.note(agent, true, updated[agent]) && monitor.hooksWork(agent) { hooked.insert(agent) }
-        let current = tracker.sessions(events: events, processes: running, hooked: hooked, clock: clock) + OpenCode.sessions(all, clock)
+        let current = tracker.sessions(events: events, processes: running, hooked: hooked, clock: clock) + Antigravity.sessions(all, clock) + OpenCode.sessions(all, clock)
         for agent in tracker.unheard where monitor.note(agent, false, updated[agent]) { hooked.remove(agent) }
         if current != previous || clock.now.awake - reported >= pace.report {
             report(current); previous = current; reported = clock.now.awake

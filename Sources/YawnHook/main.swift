@@ -1,7 +1,8 @@
 import Foundation
 
 // Claude Code and Codex run this program from their hooks: `yawn-hook <agent> [events folder]`, with the hook's JSON on
-// stdin. OpenCode runs it from Yawn's own plugin, which says "Works" or "Waits" for all of its chats
+// stdin. Antigravity runs `yawn-hook antigravity <event> [events folder]`, because its editor may not say in the JSON
+// which event it is. OpenCode runs it from Yawn's own plugin, which says "Works" or "Waits" for all of its chats
 // together. It saves the latest event of each kind in each session to a small file, which Yawn reads. It never
 // prints anything and always exits with 0, because the agents act on a hook's output and exit code.
 //
@@ -75,22 +76,26 @@ func info(_ pid: pid_t) -> (parent: pid_t, started: Double)? {
     return (pid_t(info.pbi_ppid), Double(info.pbi_start_tvsec) + Double(info.pbi_start_tvusec) / 1e6)
 }
 
-/// The agent that ran this hook, usually with a shell in between.
+/// The agent that ran this hook, usually with a shell in between. Antigravity's app has programs of its own for parts of
+/// the work, and nobody knows how long those stay, so there it is the last one on the way up.
 func findAgent(_ agent: String) -> (pid: pid_t, started: Double, file: String)? {
-    var pid = getppid()
+    var pid = getppid(), found: (pid: pid_t, started: Double, file: String)?
     for _ in 0..<6 where pid > 1 {
         var path = [UInt8](repeating: 0, count: 4 * Int(MAXPATHLEN))
-        guard let info = info(pid) else { return nil }
+        guard let info = info(pid) else { return found }
         let length = Int(proc_pidpath(pid, &path, UInt32(path.count)))
         let file = length > 0 ? String(decoding: path.prefix(length), as: UTF8.self) : startedPath(pid)
         if agent == "opencode" { return (pid, info.started, file) }     // no shell in between
+        if agent == "antigravity" {     // its app and editor have its name in their path
+            if file.hasSuffix("/agy") || file.lowercased().contains("antigravity") { found = (pid, info.started, file) }
+        }
         // The same test as ProcessSnapshot.agent(at:).
-        if ["/claude", "/claude.exe", "/.claude-wrapped", "/codex", "/.codex-wrapped"].contains(where: file.hasSuffix) || file.contains("/claude/versions/") {
+        else if ["/claude", "/claude.exe", "/.claude-wrapped", "/codex", "/.codex-wrapped"].contains(where: file.hasSuffix) || file.contains("/claude/versions/") {
             return (pid, info.started, file)
         }
         pid = info.parent
     }
-    return nil
+    return found
 }
 
 /// The version of a Claude Code in Terminal, as it says itself: "claude-code_2-1-355_harness". Commands that a chat
@@ -150,7 +155,8 @@ let awake = Double(clock_gettime_nsec_np(CLOCK_UPTIME_RAW)) / 1e9       // stand
 let total = Double(clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW)) / 1e9    // includes the time asleep. Neither follows clock changes
 let input = FileHandle.standardInput.readDataToEndOfFile()
 
-let folder = args.count > 2 ? URL(fileURLWithPath: args[2])
+let isAntigravity = args.count > 2 && args[1] == "antigravity", place = isAntigravity ? 3 : 2     // for that one, the event's name comes first
+let folder = args.count > place ? URL(fileURLWithPath: args[place])
     : FileManager.default.homeDirectoryForCurrentUser.appending(path: "Library/Application Support/Yawn/events")
 
 // Yawn writes down where its app is. If there is no app at that place any more, Yawn was removed and nothing may be
@@ -159,12 +165,19 @@ guard let app = try? String(contentsOf: folder.deletingLastPathComponent().appen
       access(app, F_OK) == 0 else { exit(0) }
 
 guard args.count > 1, let agent = clean(args[1]), var hook = parse(input) else { exit(0) }
+var stillRuns = false
+if isAntigravity {
+    // Google's names for the same. After a turn its commands or subagents may still run.
+    guard let chat = hook["conversationId"] as? String else { exit(0) }
+    if args[2] == "Stop" { stillRuns = hook["fullyIdle"] as? Bool == false }
+    hook = ["session_id": chat, "hook_event_name": args[2]]
+}
 if agent == "opencode" {
     // By the program, because it runs all of its chats. If that is gone by now, there is nothing to say.
     guard getppid() > 1 else { exit(0) }
     hook["session_id"] = "\(getppid())"; hook["hook_event_name"] = hook["event"]
 }
-let onlyLast = agent == "opencode"        // of all its events, only the last one counts
+let onlyLast = isAntigravity || agent == "opencode"        // of all their events, only the last one counts
 guard let session = clean(hook["session_id"]), var event = clean(hook["hook_event_name"]) else { exit(0) }
 // Codex sometimes shortens a chat ahead of time, in the background. That is no step of a turn and nobody waits for it.
 if hook["kind"] as? String == "background_compaction" { exit(0) }
@@ -329,6 +342,20 @@ if event == "StopFailure", subagent == nil, ["server_error", "overloaded", "unkn
     saved["runs"] = [time + wait]
 }
 
+// While something runs in the background, Antigravity wakes the chat every half hour. That alone must not keep a closed
+// Mac awake for good. So a turn that begins just then counts like what runs in the background, for its first 5 minutes.
+// One that goes on for longer is real work, and so is any other turn. After it, what runs in the background counts anew.
+if isAntigravity, event != "Stop" || stillRuns {
+    let last = before("last"), gap = awake - (last?["awake"] as? Double ?? 0)
+    if let last, last["goesOn"] as? Bool == true {
+        let hasReplied = last["event"] as? String == "Stop", woken = hasReplied ? awake : last["woken"] as? Double ?? 0
+        if hasReplied ? event == "Stop" || (1700..<2100).contains(gap) : awake - woken < 300 {
+            saved["goesOn"] = true; saved["goesOnSince"] = last["goesOnSince"]; saved["woken"] = woken
+        }
+    }
+    if event == "Stop" { saved["goesOn"] = true; saved["goesOnSince"] = saved["goesOnSince"] ?? awake; saved["woken"] = nil }
+}
+
 if event == "SessionEnd" {
     let files = (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []
     // A chat can be open twice, for example after `claude --continue` in a second window. If one of them is closed
@@ -384,5 +411,5 @@ if event == "SubagentStop", let subagent {
         unlink(folder.appending(path: file).path)
     }
 }
-if ["SessionEnd", "UserPromptSubmit"].contains(event) || onlyLast && event == "Waits" { tidy(folder, after: event, prefix: prefix, keeping: name) }
+if ["SessionEnd", "UserPromptSubmit"].contains(event) || onlyLast && ["Stop", "Waits"].contains(event) { tidy(folder, after: event, prefix: prefix, keeping: name) }
 exit(0)

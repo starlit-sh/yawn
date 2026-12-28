@@ -113,12 +113,14 @@ enum ProcessSnapshot {
         return session > 1 && session != pid && !living.contains(session)
     }
 
-    /// Whether a command runs that a beta has started since then. `hard` is for one that has run for very long, see `isWorking`.
+    /// Whether a command runs that a beta has started since then. Nobody knows which programs below it are commands, so this
+    /// leaves out Antigravity's own parts. `hard` is for one that has run for very long, see `isWorking`.
     static func runsCommand(_ pid: pid_t, since: TimeInterval, hard: Bool = false) -> Bool {
         let children = children()
         func hasCommand(_ pid: pid_t) -> Bool {
             (children[pid] ?? []).contains { child in
-                guard let started = started(child), started > since else { return hasCommand(child) }
+                let path = path(of: child)
+                guard let started = started(child), started > since, !path.hasSuffix("/agy"), !path.lowercased().contains("antigravity") else { return hasCommand(child) }
                 return isWorking(child, since: started, children, hard: hard)
             }
         }
@@ -147,14 +149,15 @@ enum ProcessSnapshot {
 
     /// Whether a program and everything it started do something, judged by all the time since it started. One that waits for
     /// connections is a server, which has to be busy. So does one that should be `hard` at work. For any other it is enough that
-    /// it has a connection, as a download does, or that it is a shell, which waits for its commands. What is left are helpers that
-    /// only wait to be asked, unless it surely `isCommand`.
+    /// it has a connection, as a download does, or that it is a shell with a command, for which it waits. What is left are helpers
+    /// that only wait to be asked and empty terminals, unless it surely `isCommand`.
     private static func isWorking(_ pid: pid_t, since started: TimeInterval, _ children: [pid_t: [pid_t]], hard: Bool, isCommand: Bool = false) -> Bool {
         var family = [pid], next = 0
         while next < family.count { family += children[family[next]] ?? []; next += 1 }
         let share = family.reduce(0) { $0 + cpu(of: $1, withEnded: true) } / max(1, Clock.read().now.awake - started)
         if hard || family.contains(where: listens) { return share > 0.1 }
-        return isCommand || share > 0.01 || family.contains { isConnected($0) || ["/sh", "/bash", "/zsh", "/dash", "/fish"].contains(where: path(of: $0).hasSuffix) }
+        func waits(_ pid: pid_t) -> Bool { children[pid] != nil && ["/sh", "/bash", "/zsh", "/dash", "/fish"].contains(where: path(of: pid).hasSuffix) }
+        return isCommand || share > 0.01 || family.contains { isConnected($0) || waits($0) }
     }
 
     /// Whether that process is still there, and not a later one with the same number.

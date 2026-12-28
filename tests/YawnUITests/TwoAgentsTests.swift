@@ -64,7 +64,7 @@ import YawnCore
         #expect(words(.hold(.agentsWorking), waiting: [.claude], working: [.claude, .codex]) == ["Claude Code is waiting for you", "Codex is working."])
         #expect(words(.hold(.agentsWorking), waiting: [.claude], working: [.claude]) == ["Claude Code is waiting for you", "Your Mac is staying awake."])
         #expect(words(.hold(.agentsWorking), waiting: [], working: [.opencode])[1] == "OpenCode is working.")
-        #expect(words(.hold(.agentsWorking), waiting: [], working: AgentKind.withBetas)[1] == "Claude Code, Codex and OpenCode are working.")
+        #expect(words(.hold(.agentsWorking), waiting: [], working: AgentKind.withBetas)[1] == "Claude Code, Codex, Antigravity and OpenCode are working.")
         #expect(words(.hold(.waitingForYou), waiting: [.codex, .claude])[0] == "Claude Code and Codex are waiting for you")
         #expect(words(.hold(.waitingForYou), waiting: [.claude, .claude])[0] == "Claude Code is waiting for 2 answers")
         #expect(words(.hold(.phoneInUse), waiting: [.codex]) == ["Codex is waiting for you", "Your Mac is staying awake."])

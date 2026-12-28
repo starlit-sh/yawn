@@ -42,6 +42,7 @@ public enum HookError: LocalizedError, Equatable {
         switch file {
         case "settings.json": "Claude Code's settings (settings.json)"
         case "config.toml": "Codex's settings (config.toml)"
+        case Antigravity.file: "Antigravity's settings (hooks.json)"
         case OpenCode.file: "a file that OpenCode uses (yawn.js)"
         default: "a Codex settings file"
         }
@@ -128,9 +129,12 @@ public struct HookInstaller: HookInstalling {
     /// The rest of this file isn't about the betas. They only run the same YawnHook.
     public var betas: [AgentKind: any BetaConnecting] {
         var all: [AgentKind: any BetaConnecting] = [:]
+        all[.antigravity] = antigravity
         all[.opencode] = opencode
         return all
     }
+    var antigravity: Antigravity? { paths.betas[.antigravity].map { Antigravity(home: $0, tools: betaTools) } }
+
     var opencode: OpenCode? { paths.betas[.opencode].map { OpenCode(home: $0, tools: betaTools) } }
 
     private var betaTools: BetaTools {
