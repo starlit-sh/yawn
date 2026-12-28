@@ -5,7 +5,7 @@
     python3 make-shortcuts.py --sign     also signs them, which a phone needs before it can add them
     python3 make-shortcuts.py --template FILE
 
-    Wake Mac             the button. On iOS 27 it also runs by itself when Claude or ChatGPT is opened
+    Wake Mac             the button. On iOS 27 it also runs by itself when one of APPS is opened
     Yawn Phone Check     tests the steps on a real iPhone, without a server or a Mac
 
 No address or key is built into those two: they are read from yawn-pairing.json when the shortcut runs.
@@ -83,7 +83,19 @@ REGIONS = ["wnam", "enam", "sam", "weur", "eeur", "apac", "apac-ne", "apac-se", 
 ZEROS = "٠۰०০੦૦୦௦౦೦൦๐໐༠၀០᱐꯰"
 DIGITS = ["".join(chr(ord(zero) + digit) for zero in ZEROS) for digit in range(10)]
 
-APPS = [("Claude", "com.anthropic.claude", "Q6L2SF6YDW"), ("ChatGPT", "com.openai.chat", "2DC432GLL2")]
+# Opening one of these wakes the Mac. Everybody gets all of them: one that isn't on the iPhone stays in the list and does
+# nothing until it is installed. Each needs its name and its maker's team. In macOS's Shortcuts, an app that is missing is
+# replaced by another one of the same team if at most 5 letters of the name differ. So "Grok Build" would become
+# "Grok Bot", and "T3 Code" would become "T3 Chat". The iPhone shows the real name of an app that it has.
+APPS = [
+    ("Claude", "com.anthropic.claude", "Q6L2SF6YDW"),
+    ("ChatGPT", "com.openai.chat", "2DC432GLL2"),
+    ("T3 Code for iPhone", "com.t3tools.t3code", "ARK85ZXQ4Z"),
+    ("Orca", "com.stably.orca.mobile", "6CX3WHS9HZ"),
+    ("OpenCode", "ai.opencode.mobilecode", "5NZ4Q7NXJ4"),
+    ("Google Antigravity", "com.google.Antigravity", "EQHXZ8M8AV"),
+    ("Grok Build for iPhone", "co.anysphere.cursor", "N66CZ3Y3BX"),
+]
 
 # --- Variables, and how Shortcuts writes them down ---
 
@@ -293,7 +305,7 @@ def wake_mac(name, inside=None):
     """Whatever can wait comes after the request, because every step before it keeps the Mac asleep a little longer.
     `inside` holds url, key and pass. With them nothing is read from iCloud Drive."""
     s = Shortcut(name)
-    s.note("Press it to wake your Mac. If its automation is on, opening Claude or ChatGPT wakes your Mac too.\n\n" +
+    s.note("Press it to wake your Mac. If its automation is on, opening Claude, ChatGPT or another app in its list wakes your Mac too.\n\n" +
            ("The key to your Mac is in here, so don't share this shortcut.\n\n" if inside else
             "It reads yawn-pairing.json, which Yawn on your Mac saved in the Shortcuts folder in iCloud Drive.\n\n") +
            "If it has no automation, you can make one yourself: have it run Wake Mac with any text as input, "

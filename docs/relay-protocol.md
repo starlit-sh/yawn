@@ -94,7 +94,7 @@ Before a request reaches a Mac's object, the relay refuses it with `unauthorized
 
 ### Told once
 
-A Mac that is off should only be reported once, and not each time Claude or ChatGPT is opened. So `mac_not_connected` and `mac_timeout` also have `"again":true` if the iPhone was already told one of the two. Wake Mac's automation then shows nothing. A press by hand always shows the reason. It also counts as told, because the relay doesn't know whether the user or the automation sent the request.
+A Mac that is off should only be reported once, and not each time Claude or another of its apps is opened. So `mac_not_connected` and `mac_timeout` also have `"again":true` if the iPhone was already told one of the two. Wake Mac's automation then shows nothing. A press by hand always shows the reason. It also counts as told, because the relay doesn't know whether the user or the automation sent the request.
 
 The iPhone is told again after one of these:
 

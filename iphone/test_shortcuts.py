@@ -655,7 +655,34 @@ class FileTests(unittest.TestCase):
             trigger, = workflow["WFWorkflowTriggers"]
             settings = trigger["WFTriggerSerializedParameters"]
             self.assertEqual(settings["WFAppState"], "opened")  # closing an app must never wake the Mac
-            self.assertEqual([a["Name"] for a in settings["WFSelectedApps"]], ["Claude", "ChatGPT"])
+            apps = [(a["Name"], a["BundleIdentifier"], a["TeamIdentifier"]) for a in settings["WFSelectedApps"]]
+            self.assertEqual(apps, make.APPS)
+            self.assertEqual([bundle for _, bundle, _ in apps], [
+                "com.anthropic.claude", "com.openai.chat", "com.t3tools.t3code", "com.stably.orca.mobile",
+                "ai.opencode.mobilecode", "com.google.Antigravity", "co.anysphere.cursor"])
+
+    def test_the_picture_in_setup_says_how_many_apps(self):
+        scene = (HERE.parent / "Sources/YawnUI/SetupScene.swift").read_text()
+        self.assertEqual(re.findall(r'"When any of (\d+)"', scene), [str(len(make.APPS))])
+
+    def test_no_other_app_takes_the_place_of_a_missing_one(self):
+        """Shortcuts replaces a missing app by one of the same team if at most 5 letters of the name differ. Without a
+        team it takes any app."""
+        def differ(a, b):
+            row = list(range(len(b) + 1))
+            for i, x in enumerate(a, 1):
+                last, row = row, [i]
+                for j, y in enumerate(b, 1):
+                    row.append(min(last[j] + 1, row[-1] + 1, last[j - 1] + (x != y)))
+            return row[-1]
+        self.assertEqual((differ("Grok Build", "Grok Bot"), differ("T3 Code", "T3 Chat")), (4, 3))
+        near = {"ARK85ZXQ4Z": ["T3 Chat"], "N66CZ3Y3BX": ["Grok", "Grok Bot", "X"],
+                "EQHXZ8M8AV": ["Google", "Google Chat", "Google Chrome", "Google Gemini", "Google One", "Gemini", "Chrome"],
+                "2DC432GLL2": ["ChatGPT Atlas", "Codex", "Sora"]}
+        for name, _, team in make.APPS:
+            self.assertRegex(team, "^[A-Z0-9]{10}$")
+            for other in near.get(team, []) + [n for n, _, t in make.APPS if t == team and n != name]:
+                self.assertGreater(differ(name, other), 5, f"{name} and {other}")
 
     def test_the_template_only_needs_other_words(self):
         """The app replaces text and knows nothing about shortcuts."""

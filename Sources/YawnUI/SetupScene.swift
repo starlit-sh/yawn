@@ -739,7 +739,7 @@ struct BigPhone {
         case .automation:
             c.label("Automation", 17, y: -128)
             c.box(.init(x: -88, y: -110, width: 176, height: 114), radius: 24, fill: .white, edge: 5)
-            c.label("When any of 2", 12.5, y: -77, .black.opacity(0.6), from: -74)
+            c.label("When any of 7", 12.5, y: -77, .black.opacity(0.6), from: -74)
             c.label("apps are opened", 12.5, y: -61, .black.opacity(0.6), from: -74)
             c.label("Wake Mac", 17, y: -25, from: -74)
             let knob = c.at(51, -31, scale: 1.2 * pressed), x = -10 + 20 * isOn
