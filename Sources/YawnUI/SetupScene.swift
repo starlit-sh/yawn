@@ -56,6 +56,8 @@ struct SetupScene: View {
     var link: URL?
     /// The pointer is on the welcome button, so one eye opens.
     var peek = false
+    /// The pointer is on this card, which can be clicked.
+    var picked: AgentKind?
     /// For pictures: everything is in its place and nothing moves.
     var settled = false
 
@@ -115,6 +117,7 @@ struct SetupScene: View {
         }
         .onChange(of: scheme) { stage.dark = scheme == .dark }
         .onChange(of: peek) { stage.peek(peek) }
+        .onChange(of: picked) { stage.pick(picked) }
         .onChange(of: moment) { old, new in
             // The iPhone's star has to reach the Mac before it wakes up.
             if new.picture.isAnswer, old.picture.hasPhone { stage.send() } else { move() }
@@ -318,14 +321,14 @@ struct SetupScene: View {
         return places
     }
 
-    /// The two that Yawn offers to get.
+    /// Those that setup offers to get.
     private static func missing(_ winks: Bool) -> [Part: Double] {
-        agents(AgentKind.main.map { .init(kind: $0, isOn: false) }).merging([.right: winks ? 1 : 0, .lookX: -0.3, .lookY: 1]) { $1 }
+        agents(AgentKind.suggested.map { .init(kind: $0, isOn: false) }).merging([.right: winks ? 1 : 0, .lookX: -0.3, .lookY: 1]) { $1 }
     }
 
     /// The agents of a picture, in the order of their places.
     private static func kinds(_ scene: SetupPicture) -> [AgentKind] {
-        if case .agents(let agents) = scene { agents.map(\.kind) } else { isAgents(scene) ? AgentKind.main : [] }
+        if case .agents(let agents) = scene { agents.map(\.kind) } else { isAgents(scene) ? AgentKind.suggested : [] }
     }
 
     private static func isAgents(_ scene: SetupPicture) -> Bool { if case .agents = scene { true } else { scene == .noAgents || scene == .notConnected } }
@@ -480,6 +483,13 @@ struct SetupScene: View {
     }
 
     /// Opens one eye while the pointer is over the welcome button.
+    /// One of the cards without a cord gets bigger. The spring of its cord is free for that.
+    func pick(_ picked: AgentKind?) {
+        guard scene == .noAgents else { return }
+        for agent in Self.kinds(scene) { change(Self.parts(agent).cord) { $0.target = agent == picked ? 1 : 0 } }
+        isLively = true
+    }
+
     func peek(_ on: Bool) {
         guard scene == .welcome else { return }
         change(.right) { $0.target = on ? 1 : 0; if still { $0.settle() } }
@@ -639,7 +649,7 @@ struct SetupScene: View {
         for card in onCards {
             let side: Double = abs(card.place.x - cards.x) < 9 ? 0 : card.place.x < cards.x ? -1 : 1
             AgentCard(agent: card.agent, x: card.now.x, y: card.now.y, tilt: side * (cards.places.count > 3 && card.place.y < cards.y ? -4 : 4),
-                      width: self[.cardWidth], missing: missing ? ink : nil).draw(in: c)
+                      width: self[.cardWidth] * (missing ? 1 + 0.08 * card.cord : 1), missing: missing ? ink : nil).draw(in: c)
         }
     }
 
@@ -712,12 +722,14 @@ struct AgentCard {
         let c = context.at(x, y, turn: tilt), edge = width > 120 ? 14.0 : 11.5
         func square(_ width: Double) -> CGRect { .init(x: -width / 2, y: -width / 2, width: width, height: width) }
         if let missing {
-            c.fill(Path(roundedRect: square(width - 26), cornerRadius: 26), with: .color(.white))
-            c.line(Path(roundedRect: square(width), cornerRadius: 36, style: .circular), 8, missing, dash: [17, 17])
+            let u = width / 138
+            c.fill(Path(roundedRect: square(width - 24 * u), cornerRadius: 26 * u), with: .color(.white))
+            // Sixteen dashes around it, whatever its size.
+            c.line(Path(roundedRect: square(width), cornerRadius: 36 * u, style: .circular), 7, missing, dash: [15.2 * u, 15.2 * u])
         } else {
             c.box(square(width), radius: width * 0.26, fill: .white, edge: edge)
         }
-        AgentLogo.draw(agent, in: c, size: missing == nil ? (width - edge) * 0.76 : 86)
+        AgentLogo.draw(agent, in: c, size: missing == nil ? (width - edge) * 0.76 : width * 0.62)
     }
 }
 

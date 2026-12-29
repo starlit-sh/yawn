@@ -269,7 +269,7 @@ import YawnCore
         var cameBack = 0
         flow.cameBack = { cameBack += 1 }
         flow.start()
-        flow.getsAgent()
+        flow.gets(.codex)
         try await wait("comes back") { cameBack == 1 && flow.request == "Allow Yawn." }
         #expect(flow.page == .agents && flow.sentTo == nil)
         try await Task.sleep(for: .milliseconds(30))
@@ -389,10 +389,38 @@ import YawnCore
         #expect(try labels("noadmin").contains(Account.setup(isAdmin: false)) && labels("password").contains(Account.setup(isAdmin: true)))
     }
 
+    /// The cards in the picture are the buttons.
+    @Test(arguments: [1.0, 1.3]) func withoutAnAgentItOffersFour(scale: Double) throws {
+        let page = Accessible.elements(Shots.setup(.agents, [.claude: .notNeeded, .codex: .notNeeded], scale: scale)).map(\.label)
+        #expect(["Install an agent", "Get Claude Code", "Get Codex", "Get Grok Build", "Get Antigravity", "Not now"].allSatisfy(page.contains) && !page.contains("Get OpenCode"))
+        #expect(!Accessible.elements(Shots.setup(.agents, [.claude: .notNeeded, .codex: .notNeeded, .grok: .done], scale: scale)).contains { $0.label.hasPrefix("Get ") })
+        #expect(AgentKind.allCases.allSatisfy { SetupView.download($0).scheme == "https" } && Set(AgentKind.allCases.map(SetupView.download)).count == AgentKind.allCases.count)
+    }
+
+    @Test func theCardUnderThePointerGrows() {
+        let stage = Stage()
+        stage.show(.noAgents, atOnce: true)
+        func settled() -> [Double] { for _ in 0..<130 { stage.advance(by: 1 / 60) }; return AgentKind.suggested.map { (stage.card($0).cord * 100).rounded() / 100 } }
+        stage.pick(.grok); #expect(settled() == [0, 0, 1, 0])
+        stage.pick(.codex); #expect(settled() == [0, 1, 0, 0])
+        stage.show(.agents([.init(kind: .codex, isOn: false)])); #expect(settled()[1] == 0, "its cord isn't plugged in")
+        stage.pick(.codex); #expect(settled()[1] == 0, "nothing to click there")
+    }
+
+    /// The first page names what is on this Mac.
+    @Test func theFirstPageNamesTheAgents() throws {
+        func text(_ steps: [SetupStep: StepState]) -> String? {
+            Accessible.elements(Shots.setup(.welcome, steps)).map(\.label).first { $0.hasPrefix("Yawn keeps") }
+        }
+        func says(_ who: String) -> String { "Yawn keeps your Mac awake with the lid closed while \(who) is working." }
+        #expect(text([:]) == says("Claude Code or Codex") && text([.grok: .waiting]) == says("an agent"))
+        #expect(text([.claude: .notNeeded, .codex: .notNeeded]) == says("an agent") && text([.claude: .notNeeded, .codex: .notNeeded, .antigravity: .waiting]) == says("Antigravity"))
+    }
+
     /// Reads the text in the pictures, so a button that is there but can't be seen counts as missing.
     @Test(arguments: [
         ("welcome", ["Set up Yawn"]), ("password", ["Enter password", "Not now"]), ("wrong", ["Try again", "Not now"]),
-        ("both", ["Open ChatGPT", "Not now"]), ("codex", ["Open Terminal", "Not now"]), ("none", ["Get Codex", "Not now"]),
+        ("both", ["Open ChatGPT", "Not now"]), ("codex", ["Open Terminal", "Not now"]), ("none", ["Install an agent", "Not now"]),
         ("phone", ["Not now"]), ("taken", ["Use this Mac", "Not now"]), ("ready", ["Done"]), ("readyskipped", ["Set up", "Done"]), ("notconnected", ["Go back", "Done"]), ("noperm", ["Enter password", "Done"]),
     ]) func everyScreenHasItsButtons(picture: String, buttons: [String]) throws {
         let moment = try #require(Shots.moments().first { $0.picture == picture })

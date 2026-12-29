@@ -17,6 +17,8 @@ public enum AgentKind: String, Codable, CaseIterable, Sendable {
         .antigravity,
         .opencode,
     ]
+    /// Setup offers these if there is none yet.
+    public static let suggested = offered.filter { $0 != .opencode }
     public var name: String {
         switch self {
         case .claude: "Claude Code"

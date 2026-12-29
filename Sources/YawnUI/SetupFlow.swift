@@ -85,7 +85,9 @@ import YawnCore
     @ObservationIgnored var end: () -> Void = {}
     /// The step goes on in another app, and the window stands small beside it.
     enum Elsewhere: Equatable {
-        case shortcuts, agent, browser
+        case shortcuts, agent
+        /// The page where this agent can be downloaded.
+        case browser(AgentKind)
         /// In the settings of an agent's app, from the last page.
         case remoteControl(AgentKind)
         /// In macOS's window for AirDrop, which belongs to Yawn itself.
@@ -226,16 +228,13 @@ import YawnCore
     /// Only the user said that it was added. There may just be an older one, so the button adds it again first and sends it after that.
     var addsAgain: Bool { canSend && !controller.sawShortcut && !addedAgain && airDrop == nil }
 
-    /// The agents that are on this Mac, or Claude Code and Codex if none is. Nobody needs to hear about the others.
-    var present: [AgentKind] {
-        let found = AgentKind.offered.filter { controller.steps[SetupStep($0)] != .notNeeded }
-        return found.isEmpty ? AgentKind.main : found
-    }
+    /// The agents that are on this Mac. Nobody needs to hear about the others.
+    var present: [AgentKind] { AgentKind.offered.filter { controller.steps[SetupStep($0)] != .notNeeded } }
 
     /// Whose apps to open on the iPhone. That is about the newer agents only if the user has nothing else.
     var onPhone: [AgentKind] {
         let first = present.filter(AgentKind.main.contains)
-        return first.isEmpty ? present : first
+        return !first.isEmpty ? first : present.isEmpty ? AgentKind.main : present
     }
 
     /// The app to open on the iPhone. Someone who only has Codex uses it in ChatGPT.
@@ -472,7 +471,7 @@ import YawnCore
     }
 
     /// Before the browser opens with the page of an agent.
-    func getsAgent() { sentTo = .browser }
+    func gets(_ agent: AgentKind) { sentTo = .browser(agent) }
 
     /// The buttons on the last page. Both come back to it.
     func connectAgents() { goBack(to: .agents) }

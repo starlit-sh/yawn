@@ -136,7 +136,7 @@ import YawnCore
         fake.results = [.claude: [.notNeeded], .codex: [.notNeeded], .phone: [.needsYou("")]]
         let play = Play(fake, quick)
         play.flow.start()
-        play.flow.getsAgent()
+        play.flow.gets(.codex)
         try await wait("small", play) { play.isSmall }
         play.window.miniaturize(nil)
         fake.results[.claude] = [.needsYou("")]

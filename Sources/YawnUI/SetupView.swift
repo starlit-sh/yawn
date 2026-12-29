@@ -18,13 +18,15 @@ struct SetupView: View {
     @Environment(\.colorScheme) private var scheme
     @Environment(\.moving) private var seen
     @State private var peek = false
+    /// The pointer is on its card.
+    @State private var picked: AgentKind?
     /// The `screen` whose title VoiceOver goes to. The old one is still there for a moment, and must not get it.
     @AccessibilityFocusState private var titleFocused: String?
 
     var body: some View {
         ZStack(alignment: .topLeading) {
             SetupScene(picture: picture, step: step, done: Set(flow.pages.indices.filter { flow.stars.contains(flow.pages[$0]) }),
-                       steps: flow.pages.count, link: picture == .phone && flow.phonePart == .code && flow.problem == nil ? flow.controller.phoneLink : nil, peek: peek, settled: settled)
+                       steps: flow.pages.count, link: picture == .phone && flow.phonePart == .code && flow.problem == nil ? flow.controller.phoneLink : nil, peek: peek, picked: picked, settled: settled)
             if flow.page == .finish, flow.ending == .ready {
                 ready.id(screen).transition(leaving).environment(\.settled, settled)
             } else {
@@ -36,6 +38,7 @@ struct SetupView: View {
                 }
                 .frame(width: Self.column, height: 452, alignment: .leading)
                 .padding(.leading, 44)
+                if picture == .noAgents { offers.transition(.identity) }
             }
         }
         .frame(width: Self.size.width, height: Self.size.height)
@@ -48,7 +51,7 @@ struct SetupView: View {
             titleFocused = screen
         }
         .onChange(of: seen, initial: true) { flow.isSeen = seen }
-        .onChange(of: screen) { peek = false; titleFocused = screen }
+        .onChange(of: screen) { peek = false; picked = nil; titleFocused = screen }
     }
 
     /// Old words leave to the left. The new ones arrive line by line, see `Arriving`.
@@ -83,7 +86,7 @@ struct SetupView: View {
             switch flow.ending {
             case .notAllowed: return .notAllowed
             // The cards of what is on this Mac, unplugged like on the page about the agents.
-            case .notConnected: return flow.present == AgentKind.main ? .notConnected : .agents(flow.present.map { .init(kind: $0, isOn: false) })
+            case .notConnected: return flow.present.isEmpty ? .notConnected : .agents(flow.present.map { .init(kind: $0, isOn: false) })
             case .ready: return .ready(phone: flow.phone.map { $0 == .works })
             }
         }
@@ -120,11 +123,13 @@ struct SetupView: View {
 
     // MARK: - Screens
 
+    private var who: String { (1...2).contains(flow.present.count) ? flow.present.names("or") : "an agent" }
+
     private var welcome: some View {
         Screen {
             title("Vibe code anywhere, anytime", 50, line: 49, tracking: -1)
             // The pillow is bigger here than on the other pages, and a fourth line would push the last one out of the window.
-            text("Yawn keeps your Mac awake with the lid closed while Claude Code or Codex is working.", most: 1.2, keepsNames: false)
+            text("Yawn keeps your Mac awake with the lid closed while \(who) is working.", most: 1.2, keepsNames: false)
             buttons {
                 main("Set up Yawn") { flow.begin() }.onHover { peek = $0 }
             }
@@ -168,14 +173,9 @@ struct SetupView: View {
             failure(problem)
         } else if flow.agents.isEmpty {
             Screen {
-                title("Install Claude Code or Codex")
-                text("Yawn works with either one. Setup continues as soon as it’s installed.")
-                buttons(gap: 10) {
-                    get("Get Claude Code", "https://claude.com/product/claude-code")
-                    get("Get Codex", "https://openai.com/codex")
-                }
-                notNow.modifier(Arriving(3)).padding(EdgeInsets(top: 10, leading: -4, bottom: 0, trailing: 0))
-                    .environment(\.textScale, min(textScale, 1.12))      // as on the other pages
+                title("Install an agent")
+                text("Click one to get it.\nSetup continues as soon as it’s installed.")
+                buttons(onlyQuiet: true) { notNow }
             }
         } else {
             Screen {
@@ -300,7 +300,7 @@ struct SetupView: View {
     /// not always.
     private var notConnected: some View {
         Screen {
-            title("Yawn isn’t connected to \(flow.present.count > 2 ? "your agents" : flow.present.names("or")) yet")
+            title("Yawn isn’t connected to \(flow.present.isEmpty ? "an agent" : flow.present.count > 2 ? "your agents" : flow.present.names("or")) yet")
             text(flow.phone == .works ? "Your iPhone can wake your Mac, but it might not stay awake for an agent."
                  : "Your Mac might sleep when you close the lid, even if an agent is working.")
             buttons {
@@ -411,11 +411,29 @@ struct SetupView: View {
         Button(label, action: action).buttonStyle(FatButton()).keyboardShortcut(.defaultAction).fixedSize()
     }
 
-    private func get(_ label: String, _ address: String) -> some View {
-        Link(label, destination: URL(string: address)!)
-            .environment(\.openURL, OpenURLAction { _ in flow.getsAgent(); return .systemAction })
-            .buttonStyle(FatButton(side: 19, size: 17)).fixedSize()
-            .environment(\.textScale, 1)       // the two are already as wide as the words
+    static func download(_ agent: AgentKind) -> URL {
+        let page = switch agent {
+        case .claude: "https://claude.com/product/claude-code"
+        case .codex: "https://openai.com/codex"
+        case .grok: "https://grok.com/product/download#build"
+        case .antigravity: "https://antigravity.google/download"
+        case .opencode: "https://opencode.ai/download"
+        }
+        return URL(string: page)!
+    }
+
+    /// The dashed cards in the picture are the buttons.
+    private var offers: some View {
+        let cards = Cards(AgentKind.suggested.count)
+        return ForEach(Array(AgentKind.suggested.enumerated()), id: \.element) { i, agent in
+            Link(destination: Self.download(agent)) { Color.clear.frame(width: cards.width + 8, height: cards.width + 8) }
+                .environment(\.openURL, OpenURLAction { _ in flow.gets(agent); return .systemAction })
+                .buttonStyle(CardButton())
+                .onHover { if $0 { picked = agent } else if picked == agent { picked = nil } }
+                .help("Get \(agent.name)")
+                .accessibilityLabel("Get \(agent.name)")
+                .offset(x: cards.places[i].x - cards.width / 2 - 4, y: cards.places[i].y - cards.width / 2 - 4)
+        }
     }
 
     private var notNow: some View {

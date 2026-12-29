@@ -63,6 +63,7 @@ import YawnCore
             Moment(picture: "five", view: setup(.agents, [.claude: .done, .codex: terminal, .grok: .done, .antigravity: .done, .opencode: .done], inTerminal: true, scale: scale)),
             Moment(picture: "fourdone", view: setup(.agents, [.claude: .done, .codex: .done, .grok: .done, .antigravity: .done], movesOn: true, scale: scale)),
             Moment(picture: "fivedone", view: setup(.agents, [.claude: .done, .codex: .done, .grok: .done, .antigravity: .done, .opencode: .done], movesOn: true, scale: scale)),
+            Moment(picture: "antigravityonly", view: setup(.agents, [.claude: .notNeeded, .codex: .notNeeded, .antigravity: .done], scale: scale)),
             Moment(picture: "grokonly", view: setup(.agents, [.claude: .notNeeded, .codex: .notNeeded, .grok: .done], scale: scale)),
             Moment(picture: "phone", view: setup(.phone, scale: scale)),
             Moment(picture: "phonepress", view: setup(.phone, part: .press, scale: scale)),
@@ -83,6 +84,7 @@ import YawnCore
             Moment(picture: "readyoff", view: setup(.finish, everything, isOff: true, scale: scale)),
             Moment(picture: "notconnected", view: setup(.finish, [.keepAwake: .done, .phone: .notNeeded], scale: scale)),
             Moment(picture: "notconnectedfour", view: setup(.finish, [.keepAwake: .done, .grok: .waiting, .antigravity: .waiting, .phone: .notNeeded], scale: scale)),
+            Moment(picture: "notconnectednone", view: setup(.finish, [.keepAwake: .done, .claude: .notNeeded, .codex: .notNeeded, .phone: .notNeeded], scale: scale)),
             Moment(picture: "notconnectedphone", view: setup(.finish, [.keepAwake: .done, .phone: .done], scale: scale)),
             Moment(picture: "noperm", view: setup(.finish, scale: scale)),
         ]

@@ -292,7 +292,7 @@ struct SmallSetup: View {
         case .shortcuts, nil: (PhoneWords.long(.add, flow.phoneApp), nil)
         case .airDrop: (PhoneWords.long(.send, flow.phoneApp), flow.help)
         case .agent: ("Approve Yawn", flow.request)
-        case .browser: ("Install Claude Code or Codex", "Setup continues as soon as it’s installed.")
+        case .browser(let agent): ("Install \(agent.name)", "Setup continues as soon as it’s installed.")
         case .remoteControl: ("Turn on Remote Control", nil)
         }
     }

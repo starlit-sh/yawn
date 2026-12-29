@@ -101,7 +101,7 @@ import YawnCore
             ("chatgpt", flow(.agent, .agents, [.codex: .needsYou("In ChatGPT’s settings, choose Hooks, then Yawn, and click “Trust all”.")])),
             ("terminal", flow(.agent, .agents, [.codex: .needsYou("Run codex in Terminal and choose “Trust all and continue”. If it counts more than 9, some aren’t from Yawn.")])),
             ("terminal-slow", flow(.agent, .agents, [.codex: .needsYou("Run codex in Terminal and choose “Trust all and continue”. If it counts more than 9, some aren’t from Yawn.")], isSlow: true)),
-            ("browser", flow(.browser, .agents, [.claude: .notNeeded, .codex: .notNeeded])),
+            ("browser", flow(.browser(.grok), .agents, [.claude: .notNeeded, .codex: .notNeeded])),
         ]
     }
 
@@ -244,9 +244,9 @@ import YawnCore
         let installing = SetupFlow(controller: none, pace: quick)
         installing.start()
         #expect(installing.page == .agents)
-        installing.getsAgent()
+        installing.gets(.grok)
         try await Task.sleep(for: .milliseconds(40))
-        #expect(installing.sentTo == .browser)
+        #expect(installing.sentTo == .browser(.grok))
         none.results[.claude] = [.failed("No")]
         try await wait { installing.sentTo == nil && installing.problem == "No" }       // it tries once more by itself before it says so
         installing.close()

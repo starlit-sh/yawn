@@ -191,7 +191,7 @@ enum Alone: String, CaseIterable, CustomTestStringConvertible {
         let flow = mac.setUp()
         #expect(await until { flow.page == .agents })
         flow.skip()
-        #expect(flow.page == .finish && flow.ending == .notConnected)
+        #expect(flow.page == .finish && flow.ending == .notConnected && flow.present.isEmpty)
         flow.close()
         try mac.install(one)
         if wasOpened { try mac.openFirst(one) }

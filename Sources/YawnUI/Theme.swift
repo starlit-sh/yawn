@@ -152,6 +152,21 @@ struct QuietButton: PrimitiveButtonStyle {
     }
 }
 
+/// Something in a picture that can be clicked. Only the frame around it for the keyboard is drawn here.
+struct CardButton: PrimitiveButtonStyle {
+    func makeBody(configuration: Configuration) -> some View { WithKeyboard(configuration: configuration) { Inner(focused: $0) } }
+
+    private struct Inner: ButtonStyle {
+        let focused: Bool
+        @Environment(\.colorScheme) private var scheme
+        func makeBody(configuration: Configuration) -> some View {
+            configuration.label
+                .contentShape(Rectangle())
+                .overlay { if focused { RoundedRectangle(cornerRadius: 34).stroke(Sky(scheme).text, lineWidth: 3).padding(-7) } }
+        }
+    }
+}
+
 // MARK: - Text
 
 /// Text with the design's own line height, broken into lines of about the same length, and at every "\n". VoiceOver reads it as one text.

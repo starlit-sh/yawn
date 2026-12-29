@@ -148,10 +148,11 @@ import YawnCore
         func title(_ steps: [SetupStep: StepState]) -> String { read(fake(steps))[0] }
         func picture(_ steps: [SetupStep: StepState]) -> SetupPicture { SetupView(flow: SetupFlow(controller: fake(steps), page: .finish), settled: true) {}.picture }
         #expect(picture([.claude: .notNeeded, .codex: .needsYou("")]) == .agents(claude: nil, codex: false) && picture([.claude: .waiting, .codex: .notNeeded]) == .agents(claude: false, codex: nil))
-        #expect(picture([.claude: .waiting, .codex: .waiting]) == .notConnected && picture([.claude: .notNeeded, .codex: .notNeeded]) == .notConnected)
+        #expect(picture([.claude: .waiting, .codex: .waiting]) == .agents(claude: false, codex: false) && picture([.claude: .notNeeded, .codex: .notNeeded]) == .notConnected)
         #expect(title([.claude: .notNeeded, .codex: .needsYou("")]) == "Yawn isn’t connected to Codex yet")
         #expect(title([.claude: .waiting, .codex: .notNeeded]) == "Yawn isn’t connected to Claude Code yet")
-        #expect(title([.claude: .waiting, .codex: .waiting]) == Self.notConnected && title([.claude: .notNeeded, .codex: .notNeeded]) == Self.notConnected)
+        #expect(title([.claude: .waiting, .codex: .waiting]) == Self.notConnected && title([.claude: .notNeeded, .codex: .notNeeded]) == "Yawn isn’t connected to an agent yet")
+        #expect(title([.claude: .notNeeded, .codex: .notNeeded, .antigravity: .waiting]) == "Yawn isn’t connected to Antigravity yet")
     }
 
     /// Someone skipped both the password and the agents, and does both after all.
