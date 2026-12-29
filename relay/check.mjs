@@ -24,7 +24,7 @@ export async function check(server) {
     const text = await answer.text();
     let json;
     try { json = JSON.parse(text); } catch { /* a page, for example from Cloudflare itself */ }
-    return { status: answer.status, text, json };
+    return { status: answer.status, text, json, headers: answer.headers };
   };
   const press = async () => {
     const m = { v: 1, type: "wake", ts: Math.floor(Date.now() / 1000), nonce: random(16), lane: "main" };
@@ -47,6 +47,14 @@ export async function check(server) {
   });
   await step("Without a key it refuses", async () => expect(await ask("/send", { body: "{}", authorization: null }), 401, "unauthorized"));
   await step("Test mode is off", async () => expect(await ask("/time"), 404, "not_found"));
+  await step("Agents find the sign-in, and can't wake without it", async () => {
+    const { origin } = new URL(server), about = await ask("/.well-known/oauth-authorization-server", { authorization: null });
+    expect(about, 200, undefined);
+    if (about.json?.issuer !== origin || about.json.yawn_agents !== 1) throw new Error(`it says that it is ${about.json?.issuer}`);
+    const wake = await ask("/mcp", { body: "{}", authorization: null });
+    expect(wake, 401, "unauthorized");
+    if (!wake.headers.get("WWW-Authenticate")?.includes(`"${origin}/.well-known/oauth-protected-resource/mcp"`)) throw new Error("it doesn't say where to sign in");
+  });
   await step("It says so when the Mac isn't connected", async () => expect((await press())[1], 503, "mac_not_connected"));
   await step("A press reaches the Mac, and the answer the iPhone", async () => {
     const url = new URL("/mac?lane=main", server);

@@ -353,7 +353,7 @@ test("the check after a deploy finds nothing wrong, and notices test mode or no 
   const own = await start(undefined, { vars: { TEST_MODE: "1" } });
   assert.deepEqual(await bad(own.url), ["Test mode is off"]);
   const gone = await bad("http://127.0.0.1:9");
-  assert.equal(gone.length, 5);
+  assert.equal(gone.length, 6);
 });
 test("the check also runs in a copy of this folder alone, as everybody with a server of their own has it", async () => {
   const copy = fs.mkdtempSync(path.join(os.tmpdir(), "yawn-relay-"));
@@ -363,7 +363,7 @@ test("the check also runs in a copy of this folder alone, as everybody with a se
       if (fs.existsSync(from)) fs.cpSync(from, path.join(copy, name), { recursive: true });
     }
     const { stdout } = await promisify(execFile)(process.execPath, ["check.mjs", url.href], { cwd: copy });
-    assert.equal(stdout.match(/^ok /gm)?.length, 5, stdout);
+    assert.equal(stdout.match(/^ok /gm)?.length, 6, stdout);
   } finally {
     fs.rmSync(copy, { recursive: true });
   }
