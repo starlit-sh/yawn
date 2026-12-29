@@ -111,7 +111,8 @@ import YawnCore
             let way = Typed(SettingsView(controller: SettingsTests.full(false), room: room)).way
             #expect(way == ["Keep my Mac awake while agents work", "After an agent stops, stay awake for", "Show when an agent needs you",
                             "Set up iPhone again", "Let my iPhone wake this Mac", Wait.tap.title, Wait.open.title, "Battery drops to", "The Mac gets",
-                            "Open Yawn when your Mac starts", "Theme", "Update Yawn automatically", "Count this Mac", "Use your own server…", "Remove Yawn…"])
+                            "Open Yawn when your Mac starts", "Theme", "Update Yawn automatically", "Count this Mac"] + WakePlatform.offered.map { "Connect \($0.name)" }
+                            + ["Use your own server…", "Remove Yawn…"])
         }
     }
 

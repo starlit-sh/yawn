@@ -12,8 +12,16 @@ struct Pieces {
     var blocker: any RemovableBlocking
     /// Nil if this copy has no server. `shortcut` is the link to the shared Wake Mac. Without it, there is no QR code.
     var phone: (link: any PhonePairing, shortcut: URL?)?
+    /// The address of Yawn's server.
+    var server: URL?
     /// Without it, there is only Yawn's server.
     var servers: (any ServerChoosing)?
+    /// The agents in the cloud that may wake this Mac. Nil if this copy has no server.
+    var wakeAgents: (any WakeAgentLinking)?
+    var offeredAgents = WakePlatform.offered
+    /// Opens a page in the program with this ID if that is a browser, otherwise in the default one. Returns whether that worked.
+    var openInBrowser: @MainActor (URL, pid_t?) async -> Bool = { _, _ in false }
+    var copy: @MainActor (String) -> Void = { _ in }
     /// Makes a Wake Mac shortcut with the keys inside. If nil, the iPhone gets the shared Wake Mac through the QR code.
     var ownShortcut: (any ShortcutMaking)?
     /// Sends a file with AirDrop, and waits until macOS's window for that is closed.
@@ -154,7 +162,7 @@ struct NoPhone: PhoneLinking {
     private var hasPhoneKeys = false
     private var keyIsMissing = false
     private(set) var phoneIsTaken = false
-    var phoneTrouble: PhoneTrouble? { hasPhoneKeys && !phoneIsTaken && settings.wakesFromPhone ? lastingTrouble ?? (keyIsMissing ? .noKey : nil) : nil }
+    var phoneTrouble: PhoneTrouble? { hasPhoneKeys && !coordinator.keysAreForAgents && !phoneIsTaken && settings.wakesFromPhone ? lastingTrouble ?? (keyIsMissing ? .noKey : nil) : nil }
     private var lastingTrouble: PhoneTrouble?
     var steadyPhoneTrouble: PhoneTrouble? { phoneTrouble == nil ? nil : steadyTrouble }
     private var steadyTrouble: PhoneTrouble?
@@ -165,7 +173,7 @@ struct NoPhone: PhoneLinking {
             if removed { return }       // or the deleted folder would come back
             let phoneSwitched = newValue.wakesFromPhone != settings.wakesFromPhone
             coordinator.settings = newValue
-            if phoneSwitched { waitForPhone() }
+            if phoneSwitched { agentSwitch?.setPhoneMayWake(newValue.wakesFromPhone); waitForPhone() }
             updatePopUp()
         }
     }
@@ -194,6 +202,7 @@ struct NoPhone: PhoneLinking {
         get { pieces.sendCount == nil ? nil : settings.countsThisMac }
         set { if let newValue, pieces.sendCount != nil { settings.countsThisMac = newValue } }
     }
+    private let agentSwitch: WakeAgentSwitch?
     let accountCannotUpdate: Bool
     private(set) var removal = Removal.no
     var removingNeedsPassword: Bool { pieces.blocker.asksBeforeUninstall }
@@ -284,9 +293,12 @@ struct NoPhone: PhoneLinking {
     @ObservationIgnored private var turnedPhoneOn: Date?
     /// For the next run only: make a new key.
     @ObservationIgnored private var makesNewKey = false
+    /// Deletes keys that were made for an agent which then wasn't added.
+    @ObservationIgnored private var forgettingAgentKeys: Task<Void, Never>?
 
     init(_ pieces: Pieces) {
         self.pieces = pieces
+        agentSwitch = pieces.wakeAgents.map { WakeAgentSwitch($0, offered: pieces.offeredAgents, clock: pieces.clock, openPage: pieces.openInBrowser, copy: pieces.copy) }
         popUps = pieces.surroundings.map { PopUpKeeper(mac: $0, clock: pieces.clock) }
         steps = Dictionary(uniqueKeysWithValues: SetupStep.allCases.map { ($0, .waiting) })
         accountCannotUpdate = pieces.updates?.canInstall == false
@@ -322,6 +334,7 @@ struct NoPhone: PhoneLinking {
         popUps?.start()
         reachable = pieces.keepPhoneReachable.map { keep in Task { await keep { await self.phoneHas($0) } } }
         counting = pieces.sendCount.map { send in Task { await countDaily(send) } }
+        startAgents()
         await coordinator.start()
     }
 
@@ -524,6 +537,7 @@ struct NoPhone: PhoneLinking {
         stopWatching()
         updating?.cancel()
         popUps?.stop()
+        await agentSwitch?.stop()
         if macIsShuttingDown, worksAlready { finishSetup() }
         if !macIsShuttingDown { readLoginItem() }       // it may have been switched off meanwhile
         await coordinator.stop(macIsShuttingDown: macIsShuttingDown)
@@ -672,7 +686,7 @@ struct NoPhone: PhoneLinking {
     /// `decision` is still `.hold`.
     private var mayUpdate: Bool {
         pieces.updates?.isOn == true && removal == .no && refreshed && !neverHadPassword
-            && running.values.allSatisfy { $0 == 0 } && !isTurningSleepOn && !pieces.isInUse()
+            && running.values.allSatisfy { $0 == 0 } && !isTurningSleepOn && !agentAdding.isGoingOn && !pieces.isInUse()
             && [.allowSleep(.agentsDone), .allowSleep(.turnedOff)].contains(status.decision)
             && status.questions.isEmpty && status.mac.lidClosedSince == nil
     }
@@ -791,6 +805,14 @@ struct NoPhone: PhoneLinking {
             }
             guard wasOpened, look < 20 else { break }
             do { try await pieces.clock.sleep(30) } catch { return }        // the user is back on that page, or removes Yawn
+        }
+        // An agent in the cloud needs them too. Then they stay, but nobody may believe that an iPhone has them.
+        if agentSwitch?.needsLink == true, !Task.isCancelled {
+            coordinator.keysAreForAgents = true
+            coordinator.madePhoneKeys = false
+            phoneShortcut = nil
+            mayStillBeAdded = false
+            return
         }
         // If a wake request came first after all, the keys stay. `checkForAWhile` notices it once the
         // coordinator has heard of it.
@@ -1005,7 +1027,9 @@ struct NoPhone: PhoneLinking {
         await forgetting?.value
         phoneShortcut = nil
         defer { if running[.phone] == 1 { pieces.ownShortcut?.clean() } }     // a newer try has a file of its own
-        let replacing = mayReplacePhone && hasPhoneCode, usesCode = usesPhoneCode && hasPhoneCode || replacing, isFirst = !phone.link.isPaired
+        let replacing = mayReplacePhone && hasPhoneCode, usesCode = usesPhoneCode && hasPhoneCode || replacing
+        await forgettingAgentKeys?.value
+        let isFirst = !phone.link.isPaired || coordinator.keysAreForAgents
         let addsShortcut = addsShortcut
         // Without the code, this Mac gets a Wake Mac of its own instead, and the other Mac's file stays as it is. With a new
         // key, only a tap on that Wake Mac counts.
@@ -1020,7 +1044,7 @@ struct NoPhone: PhoneLinking {
         /// Runs once the keys are there. Only wake requests with these keys count. So if the keys are new, forget the
         /// earlier ones, even those in settings that came from an old Mac.
         func hasKeys(areNew: Bool) {
-            if areNew { coordinator.forgetPhone(); coordinator.madePhoneKeys = !replacing }
+            if areNew { coordinator.forgetPhone(); coordinator.madePhoneKeys = !replacing; coordinator.keysAreForAgents = false }
             if areNew || newKey { mayStillBeAdded = false }
             if phoneStepIsOpen { since = pieces.clock.now }
             phoneIsTaken = false
@@ -1106,7 +1130,60 @@ struct NoPhone: PhoneLinking {
 
     /// Only the first wake request is missing: the iPhone should have Wake Mac from an earlier run of this step.
     private var lacksOnlyPress: Bool {
-        pieces.ownShortcut != nil && pieces.phone?.link.isPaired == true && !coordinator.madePhoneKeys && !coordinator.heardFromPhone
+        pieces.ownShortcut != nil && pieces.phone?.link.isPaired == true && !coordinator.madePhoneKeys && !coordinator.keysAreForAgents && !coordinator.heardFromPhone
+    }
+
+    // MARK: - Agents in the cloud
+
+    var wakeAgents: [WakeAgent] { agentSwitch?.agents ?? [] }
+    var offeredAgents: [WakePlatform] { agentSwitch?.offered ?? [] }
+    var agentTrouble: PhoneTrouble? { wakeAgents.isEmpty ? nil : lastingTrouble }
+    var agentAdding: AgentAdding.Page { agentSwitch?.adding.page ?? .closed }
+    var agentThatStays: WakePlatform? { agentSwitch?.cameBack }
+    func addAgent(_ platform: WakePlatform) { if removal == .no { agentSwitch?.add(platform) } }
+    func openAgentPage() { agentSwitch?.goThereAgain() }
+    func answerAgent(allow: Bool) { agentSwitch?.answer(allow: allow) }
+    func closeAddAgent() { agentSwitch?.close() }
+    func removeAgent(_ id: WakeAgent.ID) { agentSwitch?.remove(id) { [coordinator] in coordinator.forgetAgentWake(id) } }
+    func copy(_ text: String) { pieces.copy(text) }
+
+    /// Call this for a link that opens Yawn. Returns whether there is something to show now.
+    func opened(_ link: URL, from sender: pid_t?) -> Bool {
+        guard removal == .no, let agentSwitch, let server = pieces.servers?.ownServer ?? pieces.server else { return false }
+        return agentSwitch.opened(link, server: server, from: sender)
+    }
+
+    private func startAgents() {
+        guard let agentSwitch else { return }
+        agentSwitch.setPhoneMayWake(settings.wakesFromPhone)
+        agentSwitch.makesKeys = { [weak self] in await self?.makesAgentKeys() }
+        agentSwitch.changed = { [weak self] in self?.agentsChanged($0) }
+        agentSwitch.start()
+    }
+
+    /// Saved before the keys are made, in case Yawn stops in between.
+    private func makesAgentKeys() async {
+        await forgettingAgentKeys?.value
+        if pieces.phone?.link.isPaired == false { coordinator.keysAreForAgents = true }
+    }
+
+    private func agentsChanged(_ first: [WakeAgent]?) {
+        guard !removed, let agentSwitch else { return }
+        if let first { coordinator.remember(first) }
+        coordinator.hasWakeAgents = agentSwitch.needsLink
+        readPairing()
+        forgetAgentKeys()
+    }
+
+    /// If nobody was added after all, this Mac has no use for the keys.
+    private func forgetAgentKeys() {
+        guard let agentSwitch, !agentSwitch.needsLink, coordinator.keysAreForAgents, forgettingAgentKeys == nil, removal == .no,
+              running[.phone, default: 0] == 0, let link = pieces.phone?.link, link.isPaired else { return }
+        forgettingAgentKeys = Task {
+            if (try? await pieces.wakeAgents?.forgetKeysWithoutAgents()) == true { coordinator.deletedPhoneKeys() }
+            forgettingAgentKeys = nil
+            readPairing()
+        }
     }
 
     /// Wake Mac has its key inside, so that key has to stay, even if the user taps it on another day.
@@ -1230,8 +1307,11 @@ struct NoPhone: PhoneLinking {
 
         forgetting?.cancel()
         await forgetting?.value
+        await agentSwitch?.stop()
+        await forgettingAgentKeys?.value
         pieces.ownShortcut?.clean()
-        let usedPhone = pieces.phone?.link.isPaired == true || coordinator.heardFromPhone
+        let onlyForAgents = coordinator.keysAreForAgents
+        let usedPhone = pieces.phone?.link.isPaired == true && !onlyForAgents || coordinator.heardFromPhone
         // Whether Wake Mac was opened in Shortcuts but never added. The shared one from the QR code isn't added on this
         // Mac, so Yawn can't tell for that one.
         let hasNoShortcut = coordinator.madePhoneKeys && !coordinator.heardFromPhone && phoneShortcut != .code
@@ -1241,7 +1321,7 @@ struct NoPhone: PhoneLinking {
         var shortcut: String?
         do {
             switch try await pieces.phone?.link.unpair() {
-            case true?: if !hasNoShortcut { shortcut = deleteShortcut }
+            case true?: if !hasNoShortcut, !onlyForAgents { shortcut = deleteShortcut }
             case false?: break
             case nil: if usedPhone { shortcut = "If your iPhone doesn’t wake another Mac, delete its Wake Mac shortcut." }
             }
@@ -1251,7 +1331,7 @@ struct NoPhone: PhoneLinking {
 
         // If Yawn's entries are left in an agent's settings, the files that say which ones are Yawn's are kept. The
         // files in `own` are deleted in any case, above all the iPhone's keys.
-        let own = ["state.json", "events", "iphone.json", "iphone-next.json", "messages.json", "server.txt"]
+        let own = ["state.json", "events", "iphone.json", "iphone-next.json", "messages.json", "server.txt", "agents.json"]
         let saved = hooksGone ? [pieces.folder] : own.map { pieces.folder.appending(path: $0) }
         saved.forEach { try? FileManager.default.removeItem(at: $0) }
         if FileManager.default.fileExists(atPath: pieces.folder.path) {

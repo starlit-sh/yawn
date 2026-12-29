@@ -66,9 +66,28 @@ func outsideMainQueue(_ work: @escaping @MainActor () -> Void) {
     private var lock: InstanceLock?
     private var terminateSignal: (any DispatchSourceSignal)?
     var started = false
+    /// A link opened Yawn, not the user.
+    private var openedByLink = false
     private var quitting = false, answered = false
     /// install.sh asked Yawn to quit, and opens the new version in a moment.
     private var isBeingReplaced = false
+
+    func applicationWillFinishLaunching(_ notification: Notification) {
+        // macOS sends the link that opened Yawn right after this.
+        NSAppleEventManager.shared().setEventHandler(self, andSelector: #selector(opened(_:reply:)), forEventClass: AEEventClass(kInternetEventClass), andEventID: AEEventID(kAEGetURL))
+    }
+
+    /// Any web page can open such a link, so nothing happens unless the user is adding an agent now.
+    @objc func opened(_ event: NSAppleEventDescriptor, reply: NSAppleEventDescriptor) {
+        guard started else { openedByLink = true; return }
+        guard let link = Self.link(event), controller.opened(link, from: Self.sender(event)) else { return }
+        YawnWindows.showSettings(controller)
+    }
+
+    static func link(_ event: NSAppleEventDescriptor) -> URL? { event.paramDescriptor(forKeyword: AEKeyword(keyDirectObject))?.stringValue.flatMap { URL(string: $0) } }
+    static func sender(_ event: NSAppleEventDescriptor) -> pid_t? {
+        event.attributeDescriptor(forKeyword: AEKeyword(keySenderPIDAttr)).map(\.int32Value).flatMap { $0 > 0 ? $0 : nil }
+    }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)   // no Dock icon, also outside an app bundle
@@ -138,7 +157,7 @@ func outsideMainQueue(_ work: @escaping @MainActor () -> Void) {
         // Without the password Yawn can't do its job, so setup opens. Perhaps the user only just moved Yawn to
         // Applications, as setup had told them. Setup asks for nothing before a click. If something else stops working
         // later, the menu and a pop-up say so.
-        if controller.opensSetup(quietly: quietly) { YawnWindows.showSetup(controller, again: !controller.neverHadPassword) }
+        if controller.opensSetup(quietly: quietly || openedByLink) { YawnWindows.showSetup(controller, again: !controller.neverHadPassword) }
     }
 
     /// Opening Yawn again while it runs, for people who can't find the menu bar icon.

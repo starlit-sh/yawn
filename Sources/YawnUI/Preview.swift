@@ -10,6 +10,19 @@ import YawnCore
     var updatesItself: Bool?
     var accountCannotUpdate = false
     var countsThisMac: Bool?
+    var wakeAgents: [WakeAgent] = []
+    var offeredAgents: [WakePlatform] = []
+    var agentTrouble: PhoneTrouble?
+    var agentAdding = AgentAdding.Page.closed
+    var agentThatStays: WakePlatform?
+    /// What the buttons about agents did, one after another.
+    private(set) var agentClicks: [String] = []
+    func addAgent(_ platform: WakePlatform) { agentClicks.append("add \(platform.rawValue)") }
+    func openAgentPage() { agentClicks.append("open") }
+    func answerAgent(allow: Bool) { agentClicks.append(allow ? "allow" : "refuse") }
+    func closeAddAgent() { agentClicks.append("close") }
+    func copy(_ text: String) { agentClicks.append(text) }
+    func removeAgent(_ id: WakeAgent.ID) { agentClicks.append("remove \(id)") }
     var steps: [SetupStep: StepState]
     var helperIsOutdated = false
     var phoneLink: URL?

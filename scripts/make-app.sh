@@ -88,6 +88,12 @@ if [ -n "$UPDATE_KEY" ]; then
 	<key>SUAllowsPackageUpdates</key><false/>"
 fi
 
+# The page where an agent signs in opens Yawn. Without an agent, no web page can.
+links=
+offers=$("$scripts/offers-agents.sh")
+[ "$offers" = no ] || links="
+	<key>CFBundleURLTypes</key><array><dict><key>CFBundleURLName</key><string>$BUNDLE_ID</string><key>CFBundleURLSchemes</key><array><string>$BUNDLE_ID</string></array></dict></array>"
+
 cat > "$app/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -107,7 +113,7 @@ cat > "$app/Contents/Info.plist" <<PLIST
 	<key>LSApplicationCategoryType</key><string>public.app-category.developer-tools</string>
 	<key>LSMinimumSystemVersion</key><string>$MIN_MACOS</string>
 	<key>LSUIElement</key><true/>
-	<key>NSHighResolutionCapable</key><true/>$updates
+	<key>NSHighResolutionCapable</key><true/>$links$updates
 </dict>
 </plist>
 PLIST

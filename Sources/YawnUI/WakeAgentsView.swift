@@ -1,8 +1,205 @@
-import Foundation
+import SwiftUI
+import YawnCore
+
+// Agents in the cloud that may wake this Mac: their group in Settings, and the page that adds one.
 
 enum WakeAgentWords {
+    static let group = "Agents that can wake this Mac"
+
+    /// The line below an agent's name.
+    static func line(_ agent: WakeAgent, now: Date = Date(), in calendar: Calendar = .current, locale: Locale = .current) -> String {
+        let rest = AgentLimits.rest(after: agent.wakes, now: now)
+        if rest > 0 { return "It can wake your Mac again \(YawnStatus.when(now + rest, now: now, in: calendar, locale: locale))." }
+        guard let last = agent.wakes.max() else { return "Added \(day(agent.added, now: now, in: calendar))." }
+        return "Last wake: \(day(last, now: now, in: calendar)) \(time(last, in: calendar, locale: locale))."
+    }
+
     /// "at 14:05", in the way this Mac shows the time.
     static func time(_ date: Date, in calendar: Calendar = .current, locale: Locale = .current) -> String {
         "at \(date.formatted(Date.FormatStyle(date: .omitted, time: .shortened, locale: locale, calendar: calendar, timeZone: calendar.timeZone)))"
+    }
+
+    /// "today" or "on 3 January".
+    static func day(_ date: Date, now: Date, in calendar: Calendar) -> String {
+        switch calendar.dateComponents([.day], from: calendar.startOfDay(for: date), to: calendar.startOfDay(for: now)).day {
+        case 0: "today"
+        case 1: "yesterday"
+        default: "on \(date.formatted(Date.FormatStyle(locale: Locale(identifier: "en_GB"), calendar: calendar, timeZone: calendar.timeZone).day().month(.wide)))"
+        }
+    }
+
+    static func stays(_ agent: WakePlatform) -> String { "Yawn couldn’t save this. \(agent.name) may be back when you open Yawn again." }
+
+    /// For before this Mac gets new keys. Nil if nobody loses anything.
+    @MainActor static func addAgain(_ controller: any YawnControlling, too: Bool = true) -> String? {
+        controller.wakeAgents.isEmpty ? nil : "You’ll have to add your agents again\(too ? " too" : "")."
+    }
+
+    /// The names of the buttons come from the makers' guides.
+    static func steps(_ agent: WakePlatform) -> [String] {
+        switch agent {
+        case .claude: ["Everything is filled in. Click Add, then Connect.", "Click Open Yawn."]
+        case .chatgpt: ["Click the plus, then Add custom MCP server.", "Name it Wake Mac, paste the copied address and choose OAuth.",
+                        "Create, install and connect it, then click Open Yawn."]
+        case .grok: ["Send the message that’s in the box. If the box is empty, paste it.", "Connect Wake Mac, then click Open Yawn."]
+        }
+    }
+}
+
+extension AgentProblem {
+    /// `ownServer`: the user has chosen another server than Yawn's.
+    func text(_ agent: WakePlatform, ownServer: Bool) -> String {
+        switch self {
+        case .offline: "Your Mac isn’t connected to the internet."
+        case .noServer: "Yawn isn’t connected to its server. Try again in a minute."
+        case .serverTooOld: ownServer ? "Your own server is too old for this. Update it first." : "Yawn’s server can’t do this yet. Try again later."
+        case .yawnTooOld: "Update Yawn, then try again."
+        case .otherServer: "That address belongs to another server. Connect again."
+        case .tooMany: "Yawn can keep \(AgentLimits.mostAgents) agents. Remove one first."
+        case .notFinished: "\(agent.name) didn’t finish connecting."
+        case .notSaved: "macOS didn’t let Yawn save this. Restart your Mac, then try again."
+        case .diskFull: DiskIsFull.text
+        }
+    }
+}
+
+extension PhoneTrouble {
+    /// The same as `text`, for agents in the cloud.
+    var agentText: String {
+        switch self {
+        case .noServer, .noKey: "Your agents can’t wake this Mac now, because Yawn isn’t connected to its server."
+        case .network: "Your agents can’t wake this Mac on this network."
+        case .vpnOrCable: "Your agents can’t wake your Mac over a VPN or network cable. Connect your Mac to Wi-Fi without a VPN."
+        case .helper: "Your agents can’t wake this Mac, because Yawn’s helper isn’t running."
+        case .macOS: "Your agents can’t wake this Mac now, because macOS doesn’t keep Yawn’s connection during sleep."
+        }
+    }
+}
+
+extension SettingsView {
+    /// Hidden until one can be added. Whoever has one keeps the group.
+    var hasWakeAgents: Bool { !controller.offeredAgents.isEmpty || !controller.wakeAgents.isEmpty }
+
+    /// Beside each other where there is room, because one more group below the others would make the window too tall for small
+    /// screens.
+    func wakeAgentRows(_ spacing: Double, _ beside: Int, _ width: Double) -> some View {
+        let between = 36.0, cell = (width - between * Double(beside - 1)) / Double(beside), all = wakeAgentCells
+        return group(WakeAgentWords.group, spacing, width: width) {
+            // The lines say when, and that changes with the time.
+            TimelineView(.everyMinute) { time in
+                VStack(alignment: .leading, spacing: spacing * u) {
+                    ForEach(Array(stride(from: 0, to: all.count, by: beside)), id: \.self) { first in
+                        HStack(alignment: .top, spacing: between) {
+                            ForEach(all[first..<min(first + beside, all.count)]) { one in
+                                with(one.agent.map { WakeAgentWords.line($0, now: max(time.date, Date())) }, width: cell) { row(one) }
+                                    .frame(width: cell, alignment: .leading)
+                                    .accessibilityElement(children: .contain)
+                            }
+                        }
+                    }
+                }
+            }
+            ForEach([controller.agentThatStays.map(WakeAgentWords.stays), controller.agentTrouble?.agentText].compactMap { $0 }, id: \.self) { sentence($0, width: width) }
+        }
+    }
+
+    private struct Cell: Identifiable {
+        let platform: WakePlatform, agent: WakeAgent?
+        var id: String { agent?.id ?? platform.rawValue }
+    }
+
+    /// Always in the same order, so that nothing moves when one is connected. One of each is enough, so there is either "Connect" or "Remove".
+    private var wakeAgentCells: [Cell] {
+        WakePlatform.allCases.flatMap { platform in
+            let there = controller.wakeAgents.filter { $0.platform == platform }.map { Cell(platform: platform, agent: $0) }
+            return there.isEmpty && controller.offeredAgents.contains(platform) ? [Cell(platform: platform, agent: nil)] : there
+        }
+    }
+
+    private func row(_ one: Cell) -> some View {
+        HStack(spacing: 10) {
+            WakeAgentSign(agent: one.platform)
+            RowTitle(one.platform.name).frame(maxWidth: .infinity, alignment: .leading).accessibilityHidden(one.agent == nil)
+            if let agent = one.agent {
+                Button("Remove") { controller.removeAgent(agent.id) }.buttonStyle(QuietButton(size: 14)).padding(.trailing, -4)
+                    .accessibilityLabel("Remove \(one.platform.name)")
+            } else {
+                PillButton(words: "Connect") { controller.addAgent(one.platform) }.accessibilityLabel("Connect \(one.platform.name)")
+            }
+        }
+        .frame(height: 34 * u)      // the same with either button
+    }
+}
+
+/// Adds an agent, from the click on its button to the end.
+struct AddAgentPage: View {
+    let controller: any YawnControlling
+    let title: (String) -> AnyView, paragraphs: ([String]) -> AnyView
+    @State private var copied = false
+    /// A click in the first second may have been meant for a web page.
+    @State var mayAllow = false
+    @Environment(\.textScale) private var u
+
+    private var page: AgentAdding.Page { controller.agentAdding }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            switch page {
+            case .closed: EmptyView()
+            case .preparing: waiting("One moment…")
+            case .steps(let agent, _):
+                title("Go on in \(agent.name)")
+                paragraphs(WakeAgentWords.steps(agent).enumerated().map { "\($0 + 1). \($1)" })
+                buttons {
+                    Button("Open it again", action: controller.openAgentPage).buttonStyle(FatButton())
+                    cancel
+                }
+            case .asking(let request):
+                title("Let \(request.platform.name) wake this Mac?")
+                paragraphs(["It can wake your Mac up to \(AgentLimits.perDay) times a day, for \(minutes(AgentLimits.minutes)) each. It can’t do anything else.",
+                            "Only allow this if you just connected it at \(request.host)."])
+                buttons {
+                    Button("Allow") { controller.answerAgent(allow: true) }.buttonStyle(FatButton()).disabled(!mayAllow)
+                    Button("Don’t Allow") { controller.answerAgent(allow: false) }.buttonStyle(QuietButton()).keyboardShortcut(.cancelAction)
+                        // Return says no too. A button can only have one shortcut.
+                        .background(Button("") { controller.answerAgent(allow: false) }.keyboardShortcut(.defaultAction).opacity(0).accessibilityHidden(true))
+                }
+                .task {
+                    try? await Task.sleep(for: .seconds(1))
+                    if !Task.isCancelled { mayAllow = true }
+                }
+                .onDisappear { mayAllow = false }
+            case .finishing: waiting("Connecting…")
+            case .added(let agent):
+                title("\(agent.name) can wake this Mac")
+                if agent == .grok {     // the message that added it said when to use it
+                    paragraphs(["When Grok Bot asks about Wake Mac, choose “Always allow”."])
+                    buttons { Button("Done", action: controller.closeAddAgent).buttonStyle(FatButton()).keyboardShortcut(.defaultAction) }
+                } else {
+                    paragraphs(["In \(agent.name), always allow Wake Mac. Then tell your agent:", "“\(WakePlatform.hint.curly)”"])
+                    buttons {
+                        Button(copied ? "Copied" : "Copy") { controller.copy(WakePlatform.hint); copied = true }.buttonStyle(FatButton())
+                        Button("Done", action: controller.closeAddAgent).buttonStyle(QuietButton()).keyboardShortcut(.cancelAction)
+                    }
+                }
+            case .failed(let problem, let agent):
+                title("This didn’t work")
+                paragraphs([problem.text(agent, ownServer: controller.ownServer?.isEmpty == false)])
+                buttons {
+                    if problem != .tooMany, problem != .yawnTooOld { Button("Try again") { controller.addAgent(agent) }.buttonStyle(FatButton()) }
+                    cancel
+                }
+            }
+        }
+        .onChange(of: page) { copied = false }
+    }
+
+    private var cancel: some View { Button("Cancel", action: controller.closeAddAgent).buttonStyle(QuietButton()).keyboardShortcut(.cancelAction) }
+
+    private func buttons(@ViewBuilder _ all: () -> some View) -> some View { HStack(spacing: 16, content: all).padding(.top, 20) }
+
+    @ViewBuilder private func waiting(_ words: String) -> some View {
+        title(words)
+        buttons { cancel }
     }
 }

@@ -206,7 +206,8 @@ struct SetupView: View {
         } else if flow.controller.phoneIsTaken {
             Screen {
                 title("Use your iPhone with this Mac?")
-                text("It already wakes another Mac, or was set up with an earlier Yawn on this one. It can only wake one.")
+                text(["It already wakes another Mac, or was set up with an earlier Yawn on this one. It can only wake one.",
+                      WakeAgentWords.addAgain(flow.controller, too: false)].compactMap { $0 }.joined(separator: " "))
                 buttons {
                     main("Use this Mac") { flow.useThisMac() }
                     notNow
@@ -215,7 +216,7 @@ struct SetupView: View {
         } else if flow.asksAboutNewKey {
             Screen {
                 title("Make a new key?", width: 296)
-                text(PhoneWords.newKey)
+                text([PhoneWords.newKey, WakeAgentWords.addAgain(flow.controller)].compactMap { $0 }.joined(separator: " "))
                 buttons {
                     main("Make a new key") { flow.makeNewKey() }
                     Button("Back") { flow.askAboutNewKey(false) }.buttonStyle(QuietButton())

@@ -83,6 +83,9 @@ same "oldest macOS" "$(value "$info" LSMinimumSystemVersion)" "$MIN_MACOS"
 same "no Dock icon" "$(value "$info" LSUIElement)" true
 same "main program" "$(value "$info" CFBundleExecutable)" Yawn
 same "icon" "$(value "$info" CFBundleIconFile)" Yawn
+offers=$("$scripts/offers-agents.sh") || bad "can't tell whether it offers an agent"
+if [ "$offers" = yes ]; then same "start of its links" "$(value "$info" CFBundleURLTypes.0.CFBundleURLSchemes.0)" "$BUNDLE_ID"
+else [ -z "$(value "$info" CFBundleURLTypes)" ] && good "no links, because it offers no agent" || bad "has links, but offers no agent"; fi
 
 if [ -z "$(value "$info" SUPublicEDKey)" ]; then
     left=$(plutil -p "$info" | grep '"SU' | first)

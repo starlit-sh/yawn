@@ -66,7 +66,8 @@ import YawnCore
         let said = Accessible.elements(SettingsView(controller: Self.full(true), room: room)).map(\.label).filter { !$0.isEmpty }
         let phone = ["iPhone", "Set up iPhone again", "Let my iPhone wake this Mac", PhoneTrouble.vpnOrCable.text, Wait.tap.title, Wait.open.title]
         let yawn = ["Yawn", "Open Yawn when your Mac starts", "Theme", "Update Yawn automatically", "Count this Mac", SettingsView.counting]
-        #expect(said == ["Settings"] + Self.agents + phone + Self.limits + yawn + ["Use your own server…", "Remove Yawn…"])
+        let cloud = (WakePlatform.offered.isEmpty ? [] : [WakeAgentWords.group]) + WakePlatform.offered.map { "Connect \($0.name)" }
+        #expect(said == ["Settings"] + Self.agents + phone + Self.limits + yawn + cloud + ["Use your own server…", "Remove Yawn…"])
     }
 
     /// A copy that somebody built has no updates, isn't counted, and has no iPhone at first.
@@ -109,7 +110,7 @@ import YawnCore
             ("everything is wrong", view(trouble: true) { ($0.helperIsOutdated, $0.updatesItself, $0.accountCannotUpdate) = (true, nil, true) }),
             ("empty field", server(nil)), ("typed", server(mine)),
             ("question", SettingsView(controller: full(true), asking: true)),
-        ] + troubles + problems + ends
+        ] + troubles + problems + ends + WakeAgentViewTests.states
     }
 
     static let longServer = "https://a-very-long-name-for-a-server.that-someone-made.example.workers.dev/and-more"
@@ -121,10 +122,11 @@ import YawnCore
                            "Click Done, then drag Yawn to the Trash."]
 
     /// The room on a MacBook's screen beside and below the menu bar and the Dock, and whether everything fits without scrolling.
+    /// Without an agent in the cloud there is more room.
     static let screens: [(room: CGSize, scale: Double, fits: Bool)] = [
         (.init(width: 1430, height: 800), 1, true), (.init(width: 1430, height: 800), 1.3, true),    // 1440 x 900
-        (.init(width: 1270, height: 700), 1, true), (.init(width: 1270, height: 700), 1.3, true),    // 1280 x 800
-        (.init(width: 1137, height: 636), 1, true), (.init(width: 1137, height: 636), 1.3, false),   // 1147 x 745
+        (.init(width: 1270, height: 700), 1, true), (.init(width: 1270, height: 700), 1.3, WakePlatform.offered.isEmpty),   // 1280 x 800
+        (.init(width: 1137, height: 636), 1, WakePlatform.offered.isEmpty), (.init(width: 1137, height: 636), 1.3, false),  // 1147 x 745
         (.init(width: 1014, height: 520), 1, false), (.init(width: 1014, height: 460), 1.3, false),  // 1024 x 640, the second with a big Dock
     ]
 
@@ -139,7 +141,7 @@ import YawnCore
             #expect(parts.count > 1)
             for part in parts {
                 #expect(part.frame.minX >= 22 && part.frame.maxX <= size.width - 20, "\(name): \(part.label) at \(part.frame)")
-                #expect(part.frame.minY >= SettingsStage.header || part.frame.maxX <= size.width - (view.asking || view.opensServer || view.controller.removal != .no ? 230 : 290), "\(name): \(part.label) is where the pillow is, at \(part.frame)")
+                #expect(part.frame.minY >= SettingsStage.header || part.frame.maxX <= size.width - (view.asking || view.opensServer || view.controller.removal != .no || view.controller.agentAdding != .closed ? 230 : 290), "\(name): \(part.label) is where the pillow is, at \(part.frame)")
                 if ["Cancel", "Done", "Remove Yawn", "Removing…", "Use it"].contains(part.label) { #expect(part.frame.maxY <= size.height - 8, "\(name): \(part.label) at \(part.frame) in \(size)") }
                 if name == "usual", all { #expect(part.frame.minY >= 36 && part.frame.maxY <= size.height - 10, "\(name): \(part.label) at \(part.frame) in \(size)") }
             }
@@ -157,7 +159,7 @@ import YawnCore
         let (room, scale, all) = Self.screens[screen]
         let host = NSHostingView(rootView: SettingsView(controller: Self.full(false), room: room).environment(\.textScale, scale))
         try Self.checkBar(in: host, scrolls: !all)
-        guard all, scale == 1 else { return }
+        guard all, scale == 1, room.height >= 800 else { return }
         // With the usual text, a sentence about the iPhone has room there too.
         try Self.checkBar(in: NSHostingView(rootView: SettingsView(controller: Self.full(true), room: room).environment(\.textScale, scale)), scrolls: false)
     }
@@ -230,6 +232,7 @@ import YawnCore
         let fake = FakeController(steps: [.phone: .done])
         (fake.phoneIsPaired, fake.updatesItself, fake.countsThisMac, fake.ownServer) = (true, true, true, "")
         fake.phoneTrouble = trouble ? .vpnOrCable : nil
+        fake.offeredAgents = WakePlatform.offered
         return fake
     }
 

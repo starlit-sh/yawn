@@ -1,7 +1,7 @@
 import SwiftUI
 import YawnCore
 
-/// Everything at once, in four groups. The page for the user's own server and the question before removing Yawn take their place.
+/// Everything at once, in groups. The page for the user's own server and the question before removing Yawn take their place.
 struct SettingsView: View {
     let controller: any YawnControlling
 
@@ -27,6 +27,8 @@ struct SettingsView: View {
     @State private var answersBefore = 0
     /// The largest the window can be.
     var room = NSScreen.main?.visibleFrame.insetBy(dx: 5, dy: 5).size ?? .init(width: 1430, height: 800)
+    /// For pictures and tests: the question about an agent is there for longer than a second.
+    var mayAllowAgent = false
     /// The user asked for the field.
     @State var opensServer = false
     /// What is in the field, if that isn't the server in use.
@@ -36,7 +38,7 @@ struct SettingsView: View {
     @State private var stage = SettingsStage()
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceMotion) private var still
-    @Environment(\.textScale) private var u
+    @Environment(\.textScale) var u
     @Environment(\.moving) private var seen
     @AccessibilityFocusState private var titleFocused: Bool
 
@@ -49,8 +51,8 @@ struct SettingsView: View {
     private var gap: Double { isWide ? 64 * space : 0 }
 
     private var on: Bool { controller.settings.enabled }
-    /// The limits also count while a wake request from the iPhone keeps the Mac awake.
-    var limitsCount: Bool { on || phoneIsOurs && controller.settings.wakesFromPhone }
+    /// The limits also count while a wake request from the iPhone or an agent in the cloud keeps the Mac awake.
+    var limitsCount: Bool { on || phoneIsOurs && controller.settings.wakesFromPhone || !controller.wakeAgents.isEmpty }
     private var phoneIsOurs: Bool { controller.phoneIsPaired && !controller.phoneIsTaken }
 
     var body: some View {
@@ -62,7 +64,7 @@ struct SettingsView: View {
             .overlay(alignment: isWide ? .leading : .topLeading) {
                 // Beside the big pillow. Without room for that, the title is beside the small one, and the rest below it.
                 Group {
-                    if page == .server, let server = controller.ownServer { serverPage(server) } else if page != .settings { question }
+                    if page == .server, let server = controller.ownServer { serverPage(server) } else if page == .agent { agentPage } else if page != .settings { question }
                 }
                 .frame(width: column, alignment: .leading)
                 .padding(EdgeInsets(top: isWide ? 40 : header - 72 * u, leading: side, bottom: isWide ? 40 : 14, trailing: 0))
@@ -82,10 +84,10 @@ struct SettingsView: View {
 
     private var comesIn: AnyTransition { still ? .opacity : .offset(x: 34).combined(with: .opacity) }
 
-    private enum Page: Equatable { case settings, server, question, removing, over(String, [String]) }
+    private enum Page: Equatable { case settings, server, agent, question, removing, over(String, [String]) }
     private var page: Page {
         switch controller.removal {
-        case .no: isRemoving ? .removing : asking ? .question : opensServer && offersServer ? .server : .settings
+        case .no: isRemoving ? .removing : controller.agentAdding != .closed ? .agent : asking ? .question : opensServer && offersServer ? .server : .settings
         case .running: .removing
         case .done(let sentence): .over("Yawn is removed", [sentence])
         case .left(let left): .over("Almost done", left)
@@ -94,7 +96,7 @@ struct SettingsView: View {
 
     private var mood: SettingsStage.Mood {
         switch page {
-        case .settings, .server: on ? .awake : .off
+        case .settings, .server, .agent: on ? .awake : .off
         case .question: .sad
         case .removing: Self.moodWhileRemoving(needsPassword, answersBefore)
         case .over: .crying
@@ -142,9 +144,10 @@ struct SettingsView: View {
                         limitRows(spacing).accessibilitySortPriority(2)
                         if hasPhone { yawnRows(spacing).accessibilitySortPriority(1) }
                     }
+                    if hasWakeAgents { GridRow { wakeAgentRows(spacing, 3, 2 * column + gap).accessibilitySortPriority(0.5).gridCellColumns(2) } }
                 }
             } else {
-                VStack(alignment: .leading, spacing: between) { agentRows(spacing); if hasPhone { phoneRows(spacing) }; limitRows(spacing); yawnRows(spacing) }
+                VStack(alignment: .leading, spacing: between) { agentRows(spacing); if hasPhone { phoneRows(spacing) }; limitRows(spacing); yawnRows(spacing); if hasWakeAgents { wakeAgentRows(spacing, 1, column) } }
             }
             links.padding(.top, between * 0.5)
         }
@@ -241,7 +244,7 @@ struct SettingsView: View {
         VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: 0) {
                 asked(Self.ownServer)
-                if let words = serverProblem?.text ?? (phoneIsOurs ? Self.addAgain : nil) { paragraphs([words]) }
+                if let words = serverProblem?.text ?? keysAreLost { paragraphs([words]) }
             }
             // Room for two lines, so the field doesn't move when a sentence comes or goes.
             .frame(minHeight: isWide ? 82 * u + 14 : 0, alignment: .bottomLeading)
@@ -263,6 +266,12 @@ struct SettingsView: View {
             .buttonStyle(QuietButton())
             .padding(.top, 24)
         }
+    }
+
+    /// What has to be added again after a move.
+    private var keysAreLost: String? {
+        let lost = [phoneIsOurs ? Self.addAgain : nil, WakeAgentWords.addAgain(controller, too: phoneIsOurs)].compactMap { $0 }
+        return lost.isEmpty ? nil : lost.joined(separator: " ")
     }
 
     private func closeServer() {
@@ -301,7 +310,7 @@ struct SettingsView: View {
         Text(words).font(.fat(size * u)).tracking(NSFont.fatTracking(size) - 0.3).lineLimit(1).accessibilityAddTraits(.isHeader)
     }
 
-    private func group(_ title: String, _ spacing: Double, @ViewBuilder _ rows: () -> some View, @ViewBuilder beside: () -> some View = { EmptyView() }) -> some View {
+    func group(_ title: String, _ spacing: Double, width: Double? = nil, @ViewBuilder _ rows: () -> some View, @ViewBuilder beside: () -> some View = { EmptyView() }) -> some View {
         VStack(alignment: .leading, spacing: 8 * u) {
             HStack(alignment: .firstTextBaseline, spacing: 10) {
                 heading(title, 22).frame(maxWidth: .infinity, alignment: .leading)
@@ -309,17 +318,17 @@ struct SettingsView: View {
             }
             VStack(alignment: .leading, spacing: spacing * u, content: rows)
         }
-        .frame(width: column, alignment: .leading)
+        .frame(width: width ?? column, alignment: .leading)
         .focusSection()
     }
 
-    private func sentence(_ words: String) -> some View { Lines(words, 13, 600, line: 17, width: column) }
+    func sentence(_ words: String, width: Double? = nil) -> some View { Lines(words, 13, 600, line: 17, width: width ?? column) }
 
     /// A row with sentences about it right below.
-    private func with(_ words: String?..., @ViewBuilder row: () -> some View) -> some View {
+    func with(_ words: String?..., width: Double? = nil, @ViewBuilder row: () -> some View) -> some View {
         VStack(alignment: .leading, spacing: 2 * u) {
             row()
-            ForEach(words.compactMap { $0 }, id: \.self) { sentence($0).padding(.bottom, 4 * u) }
+            ForEach(words.compactMap { $0 }, id: \.self) { sentence($0, width: width).padding(.bottom, 4 * u) }
         }
     }
 
@@ -341,6 +350,17 @@ struct SettingsView: View {
     /// A value set some other way still has its place between the others.
     static func offered<Value: Hashable & Comparable>(_ values: [Value], _ current: Value) -> [Value] {
         Set(values).union([current]).sorted()
+    }
+
+    // MARK: - Adding an agent in the cloud
+
+    private var agentPage: some View {
+        AddAgentPage(controller: controller, title: { AnyView(asked($0)) }, paragraphs: { AnyView(paragraphs($0)) }, mayAllow: mayAllowAgent)
+            .onAppear { titleFocused = true }
+            .onChange(of: controller.agentAdding) {
+                titleFocused = false
+                Task { titleFocused = true }
+            }
     }
 
     // MARK: - Removing

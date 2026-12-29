@@ -414,6 +414,24 @@ public enum PhoneTrouble: Sendable {
     var accountCannotUpdate: Bool { get }
     /// Whether Yawn sends its version once a day, so that this Mac is counted. Nil if this copy never does.
     var countsThisMac: Bool? { get set }
+    /// The agents in the cloud that may wake this Mac, and the ones that can be added.
+    var wakeAgents: [WakeAgent] { get }
+    var offeredAgents: [WakePlatform] { get }
+    /// Why they couldn't wake this Mac if it slept now. Nil without any, otherwise like `phoneTrouble`.
+    var agentTrouble: PhoneTrouble? { get }
+    /// The page that adds one.
+    var agentAdding: AgentAdding.Page { get }
+    /// Opens the place where the user connects this agent, and brings what has to be typed there. The way for its question is
+    /// then open for 10 minutes.
+    func addAgent(_ platform: WakePlatform)
+    /// Opens that place once more.
+    func openAgentPage()
+    func answerAgent(allow: Bool)
+    func closeAddAgent()
+    func copy(_ text: String)
+    func removeAgent(_ id: WakeAgent.ID)
+    /// An agent that was removed, but may be back when Yawn is opened again, because that couldn't be saved.
+    var agentThatStays: WakePlatform? { get }
     var steps: [SetupStep: StepState] { get }
     /// Yawn was updated and needs a new helper, which takes the password again. Until then
     /// the old helper does the work.

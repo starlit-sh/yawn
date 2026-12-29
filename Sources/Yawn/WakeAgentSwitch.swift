@@ -1,0 +1,158 @@
+import Foundation
+import Observation
+import YawnCore
+
+/// The agents in the cloud that may wake this Mac, and the page that adds one.
+@MainActor @Observable final class WakeAgentSwitch {
+    private(set) var agents: [WakeAgent] = []
+    private(set) var adding = AgentAdding()
+    /// The last one whose removal couldn't be saved.
+    private(set) var cameBack: WakePlatform?
+    let offered: [WakePlatform]
+    @ObservationIgnored private let link: any WakeAgentLinking
+    @ObservationIgnored private let clock: any TimeKeeping
+    @ObservationIgnored private let openPage: @MainActor (URL, pid_t?) async -> Bool
+    @ObservationIgnored private let copy: @MainActor (String) -> Void
+    /// Runs after every change. `first` has the saved agents, once.
+    @ObservationIgnored var changed: (_ first: [WakeAgent]?) -> Void = { _ in }
+    /// Runs before this Mac may get keys because of an agent.
+    @ObservationIgnored var makesKeys: () async -> Void = {}
+    @ObservationIgnored private var listener: Task<Void, Never>?
+    @ObservationIgnored private var work: Task<Void, Never>?
+    @ObservationIgnored private var limit: Task<Void, Never>?
+    /// The browser that the link came from, and when.
+    @ObservationIgnored private var browser: pid_t?
+    @ObservationIgnored private var askedAt = 0.0
+    /// A click in the first second may have been meant for a web page.
+    static let tooSoon = 1.0
+
+    init(_ link: any WakeAgentLinking, offered: [WakePlatform], clock: any TimeKeeping,
+         openPage: @escaping @MainActor (URL, pid_t?) async -> Bool, copy: @escaping @MainActor (String) -> Void) {
+        self.link = link; self.offered = offered; self.clock = clock; self.openPage = openPage; self.copy = copy
+    }
+
+    /// Whether the connection to the server is needed, and with it this Mac's keys.
+    var needsLink: Bool {
+        // The news that an agent was added may come a moment after the page says so.
+        if case .added = adding.page { return true }
+        return !agents.isEmpty || adding.page.isGoingOn
+    }
+
+    func start() {
+        guard listener == nil else { return }
+        listener = Task { [weak self, news = link.agents()] in
+            var isFirst = true
+            for await agents in news {
+                guard let self else { return }
+                if self.agents != agents { self.agents = agents }
+                changed(isFirst ? agents : nil)
+                isFirst = false
+            }
+        }
+    }
+
+    /// Waits until a sign-in that was going on has cleaned up.
+    func stop() async {
+        listener?.cancel()
+        close()
+        await work?.value
+    }
+
+    func setPhoneMayWake(_ mayWake: Bool) { link.setPhoneMayWake(mayWake) }
+
+    // MARK: Adding
+
+    /// The user clicked on the agent's button.
+    func add(_ platform: WakePlatform) {
+        guard !adding.page.isGoingOn, offered.contains(platform) else { return }
+        adding.open(platform, at: clock.steady)
+        limit?.cancel()
+        limit = Task { [weak self, clock] in
+            do { try await clock.sleep(AgentAdding.lasts) } catch { return }
+            self?.tick()
+        }
+        changed(nil)
+        run { [link, makesKeys, weak self] in
+            await makesKeys()
+            let address = try await link.prepareForAgents()
+            return { $0.isReady(address: address); self?.goThere(platform, address) }
+        }
+    }
+
+    /// Opens the place where the user connects the agent, with everything that can be brought along.
+    private func goThere(_ platform: WakePlatform, _ address: String) {
+        if let text = platform.pasted(for: address) { copy(text) }
+        Task { [openPage] in
+            if await !openPage(platform.place(for: address), nil), let page = platform.download { _ = await openPage(page, nil) }
+        }
+    }
+
+    func goThereAgain() { if case .steps(let platform, let address) = adding.page { goThere(platform, address) } }
+
+    private func tick() {
+        adding.tick(at: clock.steady)
+        changed(nil)
+    }
+
+    /// One after another. The page changes at the end, unless the user has closed it.
+    private func run(_ step: @escaping @MainActor () async throws -> (inout AgentAdding) -> Void) {
+        work = Task { [before = work] in
+            await before?.value
+            do {
+                let end = try await step()
+                if !Task.isCancelled { end(&adding) }
+            } catch { if !Task.isCancelled { adding.ended(error as? AgentProblem ?? .noServer) } }
+            if !Task.isCancelled { changed(nil) }
+        }
+    }
+
+    func close() {
+        guard adding.page != .closed else { return }
+        limit?.cancel()
+        adding.close()
+        // The connection is needed until the sign-in has cleaned up.
+        work?.cancel()
+        work = Task { [before = work] in
+            await before?.value
+            if !Task.isCancelled { changed(nil) }
+        }
+    }
+
+    /// A link from the page of the server, and the program that sent it. Returns whether Yawn has something to show.
+    func opened(_ url: URL, server: URL, from sender: pid_t?) -> Bool {
+        let before = adding.page
+        if adding.opened(url, server: server, at: clock.steady) { (browser, askedAt) = (sender, clock.steady) }
+        guard adding.page != before else { return false }
+        changed(nil)
+        return true
+    }
+
+    func answer(allow: Bool) {
+        guard case .asking = adding.page, !allow || clock.steady - askedAt >= Self.tooSoon else { return }
+        guard let request = adding.answer(at: clock.steady) else { return changed(nil) }
+        limit?.cancel()
+        let open: @MainActor @Sendable (URL) async -> Bool = { [openPage, browser] in await openPage($0, browser) }
+        guard allow else {
+            adding.ended(nil)
+            Task { _ = await open(request.refused) }
+            return changed(nil)
+        }
+        changed(nil)
+        run { [link] in
+            try await link.add(request) { await open($0) }
+            return { $0.allowed() }
+        }
+    }
+
+    // MARK: Removing
+
+    /// `done` runs in any case: the agent is gone now, even if that couldn't be saved.
+    func remove(_ id: WakeAgent.ID, done: @escaping () -> Void) {
+        guard let agent = agents.first(where: { $0.id == id }) else { return }
+        cameBack = nil
+        Task {
+            do { try await link.remove(id) } catch { cameBack = agent.platform }
+            done()
+        }
+    }
+}

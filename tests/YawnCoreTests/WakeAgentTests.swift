@@ -23,9 +23,6 @@ private func fault(_ link: URL, _ picked: WakePlatform = .claude, server: URL = 
     if case .failure(let fault) = AgentRequest.read(link, server: server, picked: picked) { fault } else { nil }
 }
 
-/// A new version must not offer one by accident. Turn one on after it has passed a real test, and change this with it.
-@Test func noAgentIsOfferedYet() { #expect(WakePlatform.allCases.filter(\.isOffered) == []) }
-
 @Test func theLimitsAreTheSameAsTheServersNumbers() throws {
     let all = try #require(vectors["limits"] as? [[String: Any]])
     #expect(all.count == 7)

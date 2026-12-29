@@ -49,7 +49,9 @@ extension Pieces {
             sensors: MacSensor(),
             blocker: RealBlocker(helper: helper),
             phone: phone.map { ($0.link, $0.shortcut) },
-            servers: phone?.link,
+            server: Config.relay, servers: phone?.link,
+            wakeAgents: phone?.link, openInBrowser: { await openInBrowser($0, from: $1) },
+            copy: { NSPasteboard.general.clearContents(); NSPasteboard.general.setString($0, forType: .string) },
             ownShortcut: phone.flatMap { phone in
                 Bundle.main.url(forResource: "Wake Mac", withExtension: "xml").map { OwnShortcut(phone.link, template: $0, open: openInShortcuts) }
             },
@@ -123,6 +125,20 @@ extension Pieces {
 }
 
 extension Pieces {
+    /// The user is signed in to the agent in the browser that the click came from. That may not be the default one.
+    @MainActor private static func openInBrowser(_ page: URL, from sender: pid_t?) async -> Bool {
+        let app = sender.flatMap { NSRunningApplication(processIdentifier: $0)?.bundleURL }
+        if let browser = browser(app, among: NSWorkspace.shared.urlsForApplications(toOpen: page)),
+           (try? await NSWorkspace.shared.open([page], withApplicationAt: browser, configuration: .init())) != nil { return true }
+        return NSWorkspace.shared.open(page)
+    }
+
+    /// `app`, if it is one of the `browsers`.
+    static func browser(_ app: URL?, among browsers: [URL]) -> URL? {
+        guard let app else { return nil }
+        return browsers.first { $0.resolvingSymlinksInPath().path == app.resolvingSymlinksInPath().path }
+    }
+
     /// Something to open: a page in an app, only the app, or a page in the browser.
     struct Place: Equatable { var app: URL?, page: URL? }
 

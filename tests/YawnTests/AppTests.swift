@@ -216,6 +216,7 @@ private final class StoppedClock: TimeKeeping, @unchecked Sendable {
     }
     var off: Bool? = false, forgot = false, trashed = 0, quits = 0, trashFails = false
     var installed: [AgentKind: AgentForm] = [.claude: .app], phone: Phone?, own: Own?, airDrop: (@MainActor (URL) async -> PhoneSending)?
+    var cloud: Cloud?, offered = WakePlatform.allCases, outside: Outside?
     var realBlocker: (any RemovableBlocking)?, realPhone: (any PhonePairing)?
     /// Whether there is a link to the shared Wake Mac.
     var hasLink = true
@@ -223,7 +224,9 @@ private final class StoppedClock: TimeKeeping, @unchecked Sendable {
     var macOS = 27
     lazy var app = Controller(Pieces(
         agents: Still(), hooks: hooks, installedAgents: { self.installed }, sensors: Still(), blocker: realBlocker ?? blocker,
-        phone: (realPhone ?? phone).map { ($0, hasLink ? URL(filePath: "/") : nil) }, ownShortcut: own, airDrop: airDrop, login: login, macOS: macOS, thisMac: thisMac, clock: clock, folder: folder,
+        phone: (realPhone ?? phone).map { ($0, hasLink ? URL(filePath: "/") : nil) }, server: URL(string: "https://wake.example.com"), wakeAgents: cloud, offeredAgents: offered,
+        openInBrowser: { [outside] page, sender in outside?.pages.append(page); outside?.senders.append(sender); return outside?.works ?? false },
+        copy: { [outside] in outside?.copied.append($0) }, ownShortcut: own, airDrop: airDrop, login: login, macOS: macOS, thisMac: thisMac, clock: clock, folder: folder,
         sleepIsOff: { self.off }, open: { _ in }, forgetPreferences: { self.forgot = true },
         trashYawn: { if self.trashFails { throw Failure() }; self.trashed += 1 }, quit: { self.quits += 1 },
         keepPhoneReachable: { [phoneNews] tell in for await news in phoneNews.stream { await tell(news) } }, isOnline: { self.online }))
@@ -2534,5 +2537,313 @@ private func quitClosed(byInstaller: Bool) async throws -> Never {
         #expect(getxattr(inside, mark, nil, 0, 0, 0) == 9, "the download is left alone")
         #expect(try files.contentsOfDirectory(atPath: target.deletingLastPathComponent().path) == ["Yawn.app"])
         try files.removeItem(at: target)
+    }
+}
+
+// MARK: - Agents in the cloud
+
+/// The agents' side of the connection. Nothing goes online.
+private final class Cloud: WakeAgentLinking, @unchecked Sendable {
+    private struct State { var agents: [WakeAgent] = [], news: [AsyncStream<[WakeAgent]>.Continuation] = [], wait: CheckedContinuation<Void, any Error>? }
+    private let state = OSAllocatedUnfairLock(uncheckedState: State()), phone: Phone
+    var problem: AgentProblem?, prepared = 0, forgotten = 0, mayWake: [Bool] = [], removeFails = false, added: [AgentRequest] = []
+    /// What the browser got.
+    var opened: [Bool] = []
+    init(_ phone: Phone, _ agents: [WakeAgent] = []) { self.phone = phone; state.withLock { $0.agents = agents } }
+
+    func agents() -> AsyncStream<[WakeAgent]> { AsyncStream { new in state.withLockUnchecked { new.yield($0.agents); $0.news.append(new) } } }
+    private func change(_ change: (inout [WakeAgent]) -> Void) { state.withLockUnchecked { change(&$0.agents); for new in $0.news { new.yield($0.agents) } } }
+    func prepareForAgents() async throws -> String {
+        prepared += 1
+        if let problem { throw problem }
+        phone.isPaired = true
+        return "https://wake.example.com/mcp"
+    }
+    var isAdding: Bool { state.withLockUnchecked { $0.wait != nil } }
+    func add(_ request: AgentRequest, open: @escaping @Sendable (URL) async -> Bool) async throws {
+        added.append(request)
+        opened.append(await open(URL(string: request.returnAddress + "?code=yawn1c.x")!))
+        try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { go in
+                state.withLockUnchecked { $0.wait = go }
+                if Task.isCancelled { finish(CancellationError()) }
+            }
+        } onCancel: { finish(CancellationError()) }
+        change { $0.append(WakeAgent(id: "new", platform: request.platform, added: Date())) }
+    }
+    func finish(_ error: (any Error)? = nil) {
+        let wait = state.withLockUnchecked { state in defer { state.wait = nil }; return state.wait }
+        if let error { wait?.resume(throwing: error) } else { wait?.resume() }
+    }
+    func remove(_ id: WakeAgent.ID) async throws {
+        change { $0.removeAll { $0.id == id } }
+        if removeFails { throw AgentProblem.notSaved }
+    }
+    func forgetKeysWithoutAgents() async throws -> Bool { forgotten += 1; phone.isPaired = false; return true }
+    func setPhoneMayWake(_ mayWake: Bool) { self.mayWake.append(mayWake) }
+}
+
+/// Another program is never started, and the clipboard stays as it is.
+@MainActor private final class Outside {
+    var pages: [URL] = [], senders: [pid_t?] = [], copied: [String] = [], works = true
+}
+
+@MainActor struct WakeAgentAppTests {
+    private let claude = WakeAgent(id: "old", platform: .claude, added: Date())
+    private static let server = URL(string: "https://wake.example.com")!
+
+    private func world(_ agents: [WakeAgent] = [], offered: [WakePlatform] = WakePlatform.allCases, folder: URL? = nil) async -> (World, Phone, Own, Cloud, Outside) {
+        let (w, phone, own) = World.own(folder), cloud = Cloud(phone, agents), outside = Outside()
+        phone.isPaired = !agents.isEmpty
+        (w.cloud, w.offered, w.outside) = (cloud, offered, outside)
+        await w.app.start()
+        #expect(await w.until { w.app.wakeAgents == agents })
+        return (w, phone, own, cloud, outside)
+    }
+
+    private func link(_ platform: WakePlatform = .claude, server: URL = server) -> URL {
+        let values = [("v", "1"), ("server", server.absoluteString), ("return", platform.returnAddresses[0]), ("client", "c"),
+                      ("challenge", "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM"), ("state", "s")]
+        return URL(string: "sh.starlit.yawn://agent?" + values.map { "\($0)=\(AgentRequest.encoded($1))" }.joined(separator: "&"))!
+    }
+
+    private func steps(_ w: World, _ platform: WakePlatform = .claude) async {
+        w.app.addAgent(platform)
+        #expect(await w.until { if case .steps(platform, _) = w.app.agentAdding { true } else { false } })
+    }
+
+    // MARK: Off
+
+    /// While no agent is offered, there is nothing to see, no key, and no link does anything.
+    @Test func withoutAnyAgentNothingIsDifferent() async {
+        let (w, phone, _, cloud, outside) = await world(offered: [])
+        for platform in WakePlatform.allCases {
+            w.app.addAgent(platform)
+            #expect(!w.app.opened(link(platform), from: 5))
+        }
+        #expect(w.app.agentAdding == .closed && w.app.offeredAgents.isEmpty && w.app.agentTrouble == nil && cloud.prepared == 0 && !phone.isPaired)
+        #expect(outside.pages.isEmpty && outside.copied.isEmpty)
+        w.app.settings.batteryFloor = 30        // so that it is saved
+        await w.app.stop()
+        let saved = (try? String(contentsOf: w.folder.appending(path: "state.json"), encoding: .utf8)) ?? ""
+        #expect(saved.contains("30") && !saved.localizedCaseInsensitiveContains("agents\""), "\(saved)")
+        await w.end()
+    }
+
+    // MARK: Adding
+
+    /// One click, and everything that can be brought along is there.
+    @Test func oneClickOpensThePageWithEverythingFilledIn() async {
+        let address = "https://wake.example.com/mcp"
+        for platform in WakePlatform.allCases {
+            let (w, _, _, _, outside) = await world()
+            #expect(outside.copied.isEmpty)
+            await steps(w, platform)
+            #expect(await w.until { outside.pages.count == 1 })
+            #expect(outside.pages == [platform.place(for: address)] && outside.copied == [platform.pasted(for: address)].compactMap { $0 })
+            w.app.openAgentPage()
+            #expect(await w.until { outside.pages.count == 2 })
+            w.app.closeAddAgent()
+            w.app.openAgentPage()
+            #expect(w.app.agentAdding == .closed && outside.copied.count == (platform == .claude ? 0 : 2))
+            await w.end()
+        }
+    }
+
+    /// Without its app there is a page that has it. The message is copied already.
+    @Test func grokBotThatIsNotThereLeadsToItsPage() async {
+        let (w, _, _, _, outside) = await world()
+        outside.works = false
+        await steps(w, .grok)
+        #expect(await w.until { outside.pages.count == 2 })
+        #expect(outside.pages.map(\.scheme) == ["grokbot", "https"])
+        await w.end()
+    }
+
+    @Test func aWholeSignIn() async {
+        let (w, phone, _, cloud, outside) = await world()
+        #expect(!w.app.opened(link(), from: 5), "nobody asked for this")
+        await steps(w)
+        #expect(phone.isConnected)
+        #expect(!w.app.opened(link(.chatgpt), from: 5) && !w.app.opened(URL(string: "sh.starlit.yawn://sleep")!, from: 5))
+        #expect(w.app.opened(link(), from: 5))
+        guard case .asking(let request) = w.app.agentAdding else { Issue.record("\(w.app.agentAdding)"); return }
+        #expect(request.platform == .claude && request.host == "claude.ai")
+        w.app.answerAgent(allow: true)
+        #expect(w.app.agentAdding == .asking(request), "a click in the first second was meant for the web page")
+        try? await Task.sleep(for: .milliseconds(1050))
+        #expect(!w.app.opened(link(), from: 6), "one question at a time")
+        w.app.answerAgent(allow: true)
+        #expect(await w.until { cloud.isAdding })
+        #expect(w.app.agentAdding == .finishing(.claude) && w.app.wakeAgents.isEmpty)
+        #expect(cloud.opened == [true] && outside.senders.last == 5, "in the browser that the click came from")
+        cloud.finish()
+        #expect(await w.until { w.app.agentAdding == .added(.claude) && w.app.wakeAgents.map(\.platform) == [.claude] })
+        w.app.closeAddAgent()
+        #expect(phone.isPaired && cloud.forgotten == 0)
+        await w.end()
+    }
+
+    @Test func noMeansNo() async {
+        let (w, phone, _, cloud, outside) = await world()
+        await steps(w)
+        #expect(w.app.opened(link(), from: 5))
+        w.app.answerAgent(allow: false)
+        #expect(w.app.agentAdding == .closed && cloud.added.isEmpty)
+        #expect(await w.until { outside.pages.last?.query()?.contains("error=access_denied") == true })
+        #expect(await w.until { !phone.isPaired }, "the keys were only for this")
+        #expect(!w.app.opened(link(), from: 5))
+        await w.end()
+    }
+
+    @Test func aProblemLeavesNoKeys() async {
+        let (w, phone, _, cloud, _) = await world()
+        cloud.problem = .serverTooOld
+        w.app.addAgent(.claude)
+        #expect(await w.until { w.app.agentAdding == .failed(.serverTooOld, .claude) })
+        cloud.problem = nil
+        await steps(w)          // "Try again"
+        #expect(w.app.opened(link(), from: nil))
+        try? await Task.sleep(for: .milliseconds(1050))
+        w.app.answerAgent(allow: true)
+        #expect(await w.until { cloud.isAdding })
+        cloud.finish(AgentProblem.notFinished)
+        #expect(await w.until { w.app.agentAdding == .failed(.notFinished, .claude) && !phone.isPaired })
+        await w.end()
+    }
+
+    @Test func theWayIsOnlyOpenForTenMinutes() async {
+        let phone = Phone(), clock = PatientClock(step: 5), w = World(), outside = Outside()
+        (w.phone, w.own, w.clock, w.outside, w.cloud, w.offered) = (phone, Own(), clock, outside, Cloud(phone), [.claude])
+        await w.app.start()
+        let began = clock.steady
+        await steps(w)
+        #expect(await w.until { w.app.agentAdding == .failed(.notFinished, .claude) })
+        #expect(clock.steady - began >= AgentAdding.lasts && !w.app.opened(link(), from: 5))
+        #expect(await w.until { !phone.isPaired })
+        await w.end()
+    }
+
+    // MARK: What today's code could get wrong
+
+    /// 1. Keys that were made for an agent don't mean that the iPhone has Wake Mac.
+    @Test func keysForAnAgentAreNoIPhone() async throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: "yawn-app-test-\(UUID())")
+        let (w, phone, own, cloud, _) = await world(folder: folder)
+        await steps(w)
+        #expect(w.app.opened(link(), from: 5))
+        try await Task.sleep(for: .milliseconds(1050))
+        w.app.answerAgent(allow: true)
+        #expect(await w.until { cloud.isAdding })
+        cloud.finish()
+        #expect(await w.until { w.app.wakeAgents.count == 1 })
+        #expect(phone.isPaired && w.app.phoneShortcut == nil && !w.app.phoneIsPaired && w.app.phoneTrouble == nil)
+        await w.app.stop()
+        // The same after Yawn was opened again.
+        let (again, phone2, own2, _, _) = await world([claude], folder: folder)
+        #expect(again.app.phoneShortcut == nil && !again.app.phoneIsPaired)
+        let run = Task { await again.app.run(.phone) }
+        #expect(await again.until { again.app.phoneShortcut == .open(mayReplace: false) && again.needsYou(.phone) })
+        #expect(own2.opened == 1 && own.opened == 0, "Wake Mac opens in Shortcuts, as for the first time")
+        phone2.press()
+        await run.value
+        #expect(again.app.steps[.phone] == .done && again.app.phoneIsPaired)
+        await again.end()
+    }
+
+    /// 2. Leaving the iPhone's page must not take the agent's keys away.
+    @Test func leavingTheIPhoneStepKeepsTheAgentsKeys() async {
+        let (w, phone, _, cloud, _) = await world([claude])
+        w.app.setUpPhoneAgain(newKey: false)
+        let run = Task { await w.app.run(.phone) }
+        #expect(await w.until { w.needsYou(.phone) })
+        run.cancel(); await run.value
+        w.app.closePhoneStep()
+        try? await Task.sleep(for: .milliseconds(1500))     // it looks 20 times whether Wake Mac was added
+        #expect(phone.isPaired && phone.unpaired == 0 && cloud.forgotten == 0)
+        #expect(w.app.phoneShortcut != .added && !w.app.phoneIsPaired)
+        await w.end()
+    }
+
+    /// 3. The connection stays for the agents, and only the iPhone is ignored.
+    @Test func switchingTheIPhoneOffKeepsTheAgentsConnection() async {
+        let (w, phone, _, cloud, _) = await world([claude])
+        #expect(await w.until { phone.isConnected })
+        w.app.settings.wakesFromPhone = false
+        #expect(cloud.mayWake == [true, false])
+        try? await Task.sleep(for: .milliseconds(100))
+        #expect(phone.isConnected)
+        w.app.removeAgent("old")
+        #expect(await w.until { !phone.isConnected && w.app.wakeAgents.isEmpty })
+        w.app.settings.wakesFromPhone = true
+        #expect(await w.until { phone.isConnected })
+        #expect(cloud.mayWake == [true, false, true])
+        await w.end()
+    }
+
+    /// 5. The file goes too, and nobody has to delete a shortcut that was never there.
+    @Test(arguments: [false, true]) func removingYawnTakesTheAgentsToo(staysInSettings: Bool) async throws {
+        let (w, _, _, cloud, _) = await world()
+        await steps(w)
+        #expect(w.app.opened(link(), from: 5))
+        try await Task.sleep(for: .milliseconds(1050))
+        w.app.answerAgent(allow: true)
+        #expect(await w.until { cloud.isAdding })
+        cloud.finish()
+        #expect(await w.until { w.app.wakeAgents.count == 1 })
+        try FileManager.default.createDirectory(at: w.folder, withIntermediateDirectories: true)
+        let file = w.folder.appending(path: "agents.json")
+        try Data("{}".utf8).write(to: file)
+        w.hooks.fails = staysInSettings
+        await w.app.remove()
+        #expect(!FileManager.default.fileExists(atPath: file.path))
+        switch w.app.removal {
+        case .done(let sentence): #expect(!staysInSettings && !sentence.contains("Wake Mac"), "\(sentence)")
+        case .left(let left): #expect(staysInSettings && !left.isEmpty && !left.contains { $0.contains("Wake Mac") }, "\(left)")
+        default: Issue.record("\(w.app.removal)")
+        }
+        await w.end()
+    }
+
+    /// 6. The agents' trouble shows, even if the iPhone may not wake this Mac.
+    @Test func theAgentsHaveTheirOwnTrouble() async {
+        let phone = Phone(), clock = StoppedClock(), w = World()
+        phone.isPaired = true
+        (w.phone, w.own, w.clock, w.cloud, w.online) = (phone, Own(), clock, Cloud(phone, [claude]), true)
+        await w.app.start()
+        #expect(await w.until { w.app.wakeAgents.count == 1 })
+        w.app.settings.wakesFromPhone = false
+        w.phoneNews.continuation.yield(.vpnOrCable)
+        #expect(await w.until {
+            clock.end(15, asleep: 0)
+            return w.app.agentTrouble == .vpnOrCable
+        })
+        #expect(w.app.phoneTrouble == nil)
+        await w.end()
+    }
+
+    // MARK: Removing
+
+    @Test func removingSaysIfItCouldNotBeSaved() async {
+        let (w, _, _, cloud, _) = await world([claude])
+        cloud.removeFails = true
+        w.app.removeAgent("old")
+        #expect(await w.until { w.app.agentThatStays == .claude && w.app.wakeAgents.isEmpty })
+        await w.end()
+    }
+
+    // MARK: The outside
+
+    @Test func onlyABrowserGetsTheReturnAddress() {
+        let safari = URL(filePath: "/Applications/Safari.app"), other = URL(filePath: "/Applications/Other.app")
+        #expect(Pieces.browser(safari, among: [other, safari]) == safari)
+        #expect(Pieces.browser(URL(filePath: "/Applications/Mail.app"), among: [other, safari]) == nil && Pieces.browser(nil, among: [safari]) == nil)
+    }
+
+    @Test func readsTheLinkThatMacOSSends() {
+        let event = NSAppleEventDescriptor(eventClass: AEEventClass(kInternetEventClass), eventID: AEEventID(kAEGetURL), targetDescriptor: nil, returnID: -1, transactionID: 0)
+        #expect(AppDelegate.link(event) == nil && AppDelegate.sender(event) == nil)
+        event.setParam(NSAppleEventDescriptor(string: link().absoluteString), forKeyword: AEKeyword(keyDirectObject))
+        #expect(AppDelegate.link(event) == link())
     }
 }

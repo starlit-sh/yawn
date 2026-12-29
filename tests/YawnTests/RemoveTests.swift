@@ -72,6 +72,7 @@ import YawnCore
     codex.cancel()
     await codex.value
     // What comes later: events, the approval and Codex's note about it.
+    try write("{}", paths.yawn.appending(path: "agents.json"))
     try write("{}", paths.events.appending(path: "claude_1_Stop.json"))
     try write(try String(contentsOf: config, encoding: .utf8) + "\n[hooks.state.\"yawn@yawn:hooks/hooks.json:stop:0:0\"]\ntrusted_hash = \"sha256:1\"\n", config)
     try write("{}", codexNote)

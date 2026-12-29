@@ -7,16 +7,13 @@ import Foundation
 public enum WakePlatform: String, Codable, CaseIterable, Sendable {
     case claude, chatgpt, grok
 
-    /// Each one is turned on by hand after it has passed a real test. Only Add looks at this: an agent that was added stays.
-    public static let claudeIsOffered = false, chatgptIsOffered = false, grokIsOffered = false
-
-    public var isOffered: Bool {
-        switch self {
-        case .claude: Self.claudeIsOffered
-        case .chatgpt: Self.chatgptIsOffered
-        case .grok: Self.grokIsOffered
-        }
-    }
+    /// The agents that can be connected in Settings. Without its line, an agent isn't offered. If all three are gone, Settings
+    /// doesn't show the group and web pages can't open Yawn. An agent that somebody has connected already stays.
+    public static let offered: [WakePlatform] = [
+        .claude,
+        .chatgpt,
+        .grok,
+    ]
 
     public var name: String {
         switch self {

@@ -1,0 +1,185 @@
+import SwiftUI
+import Testing
+import YawnCore
+@testable import YawnUI
+
+@MainActor struct WakeAgentViewTests {
+    private static let minute = 60.0, day = 86_400.0
+    private static func agent(_ platform: WakePlatform, _ wakes: [Date] = [], added: Date = Date()) -> WakeAgent {
+        var agent = WakeAgent(id: platform.rawValue, platform: platform, added: added)
+        agent.wakes = wakes
+        return agent
+    }
+    private static let request: AgentRequest = {
+        let values = [("v", "1"), ("server", "https://wake.example.com"), ("return", WakePlatform.claude.returnAddresses[0]), ("client", "c"),
+                      ("challenge", "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM"), ("state", "s")]
+        let link = URL(string: "sh.starlit.yawn://agent?" + values.map { "\($0)=\(AgentRequest.encoded($1))" }.joined(separator: "&"))!
+        return try! AgentRequest.read(link, server: URL(string: "https://wake.example.com")!, picked: .claude).get()
+    }()
+
+    private static func fake(_ page: AgentAdding.Page = .closed, _ agents: [WakeAgent] = [], offered: [WakePlatform] = WakePlatform.allCases) -> FakeController {
+        let fake = SettingsTests.full(false)
+        (fake.offeredAgents, fake.wakeAgents, fake.agentAdding) = (offered, agents, page)
+        return fake
+    }
+    private static func read(_ fake: FakeController) -> [String] { SettingsTests.read(fake) }
+
+    static let woke: YawnStatus = {
+        var status = YawnStatus(decision: .hold(.agentWoke))
+        status.agentWake = AgentWake(platform: .claude, at: Date())
+        return status
+    }()
+
+    /// Every state of the group and of the page that adds an agent.
+    static var states: [(name: String, view: SettingsView)] {
+        func view(_ fake: FakeController, mayAllow: Bool = false) -> SettingsView { SettingsView(controller: fake, mayAllowAgent: mayAllow) }
+        let now = Date(), some = [agent(.claude, [now - 3 * minute]), agent(.chatgpt)]
+        let pages: [(String, AgentAdding.Page)] = [
+            ("preparing", .preparing(.claude)), ("Claude", .steps(.claude, address: "x")), ("ChatGPT", .steps(.chatgpt, address: "x")), ("Grok Bot", .steps(.grok, address: "x")),
+            ("the question", .asking(request)), ("finishing", .finishing(.claude)), ("added", .added(.claude)), ("added Grok Bot", .added(.grok)),
+            ("not finished", .failed(.notFinished, .claude)), ("too many", .failed(.tooMany, .claude))]
+        return [
+            ("no agent yet", view(fake())),
+            ("some agents", view(fake(.closed, some))),
+            ("all agents", view(fake(.closed, some + [agent(.grok, [now - minute, now - 2 * minute, now - 3 * minute, now - 4 * minute])]))),
+            ("agents in trouble", view({ let fake = fake(.closed, some); (fake.agentTrouble, fake.agentThatStays) = (.vpnOrCable, .grok); return fake }())),
+        ] + pages.map { page in ("agent, \(page.0)", view(fake(page.1), mayAllow: true)) }
+    }
+
+    // MARK: Off
+
+    /// While no agent is offered, Settings is the same as before.
+    @Test func nothingShowsWhileNoAgentIsOffered() {
+        for trouble in [true, false] {
+            let fake = SettingsTests.full(trouble)
+            fake.offeredAgents = []
+            let said = Self.read(fake)
+            #expect(!said.contains(WakeAgentWords.group) && !said.contains { $0.contains("agents again") })
+        }
+        // Whoever has one keeps the group, but can't add another.
+        let said = Self.read(Self.fake(.closed, [Self.agent(.claude)], offered: []))
+        #expect(said.contains(WakeAgentWords.group) && said.contains("Remove Claude") && !said.contains { $0.hasPrefix("Connect") })
+    }
+
+    // MARK: The group
+
+    /// One button for each, and it does everything.
+    @Test func oneButtonForEachAgent() {
+        let fake = Self.fake(), all = WakePlatform.allCases
+        let said = Self.read(fake)
+        #expect(said.filter { $0.hasPrefix("Connect ") } == all.map { "Connect \($0.name)" } && !said.contains { $0.hasPrefix("Remove ") && $0 != "Remove Yawn…" })
+        for agent in all { #expect(Accessible.press("Connect \(agent.name)", in: SettingsView(controller: fake))) }
+        #expect(fake.agentClicks == all.map { "add \($0.rawValue)" })
+        // An agent that is there has "Remove" instead.
+        let some = Self.fake(.closed, [Self.agent(.chatgpt)]), then = Self.read(some)
+        #expect(!then.contains("Connect ChatGPT") && then.contains("Remove ChatGPT") && then.contains("Connect Claude"))
+        #expect(Accessible.press("Remove ChatGPT", in: SettingsView(controller: some)) && some.agentClicks == ["remove chatgpt"])
+    }
+
+    /// Connecting one must not move the others, and three fit beside each other in the narrowest window that has two columns.
+    @Test(arguments: [1, 1.3]) func theyStayWhereTheyAre(scale: Double) {
+        func places(_ agents: [WakeAgent]) -> [String: CGRect] {
+            var view = SettingsView(controller: Self.fake(.closed, agents))
+            view.room = CGSize(width: 2 * 436 * scale + 80, height: 2000)
+            return Dictionary(Accessible.elements(view.environment(\.textScale, scale)).filter { !$0.label.isEmpty }.map { ($0.label, $0.frame) }) { first, _ in first }
+        }
+        let none = places([]), one = places([Self.agent(.chatgpt)])
+        for name in ["Connect Claude", "Connect Grok Bot"] { #expect(none[name] == one[name] && none[name] != nil) }
+        #expect(none["Connect Claude"]?.minY == none["Connect Grok Bot"]?.minY)
+        // Room for the sign and the whole name, before each button.
+        let cell = (none["Connect ChatGPT"]?.maxX ?? 0) - (none["Connect Claude"]?.maxX ?? 0) - 36
+        for agent in WakePlatform.allCases {
+            let name = NSHostingView(rootView: RowTitle(agent.name).environment(\.textScale, scale)).fittingSize.width
+            #expect(WakeAgentSign.size * scale + 10 + name + 10 + 150 * scale <= cell, "\(agent): \(cell)")
+        }
+    }
+
+    @Test func everyAgentHasItsSign() {
+        #expect(WakeAgentSign.grokBot.representations.first.map { [$0.pixelsWide, $0.pixelsHigh] } == [36, 36])
+        for path in [AgentLogo.claude, AgentLogo.chatGPT] { #expect(!path.isEmpty && path.boundingRect.width > 10) }
+    }
+
+    @Test func theLineSaysWhatTheAgentDid() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "UTC")!
+        let now = Date(timeIntervalSince1970: 1_798_812_300), english = Locale(identifier: "en_GB")     // 1 January 2027, 14:05
+        func line(_ wakes: [Date], added: Date = now) -> String { WakeAgentWords.line(Self.agent(.claude, wakes, added: added), now: now, in: calendar, locale: english) }
+        #expect(line([]) == "Added today." && line([], added: now - Self.day) == "Added yesterday." && line([], added: now - 3 * Self.day) == "Added on 29 December.")
+        #expect(line([now - 60 * Self.minute, now - 5 * Self.minute]) == "Last wake: today at 14:00.")
+        let four = (1...4).map { now - Double($0) * 10 * Self.minute }
+        #expect(line(four).hasPrefix("It can wake your Mac again ") && line(four).contains("14:25"), "\(line(four))")
+    }
+
+    // MARK: The page
+
+    @Test(arguments: WakePlatform.allCases) func saysWhatIsLeftToDo(agent: WakePlatform) {
+        let fake = Self.fake(.steps(agent, address: "https://wake.example.com/mcp")), said = Self.read(fake)
+        let steps = WakeAgentWords.steps(agent)
+        #expect(steps.indices.allSatisfy { said.contains("\($0 + 1). \(steps[$0])") } && steps.last!.contains("Open Yawn"), "\(said)")
+        #expect(!said.contains { $0.contains("https://") }, "nobody has to type or read the address")
+        #expect(steps.contains { $0.contains("paste") } == (agent != .claude))
+        for button in ["Open it again", "Cancel"] { #expect(Accessible.press(button, in: SettingsView(controller: fake))) }
+        #expect(fake.agentClicks == ["open", "close"])
+    }
+
+    @Test func theQuestionSaysWhoAndWhat() {
+        let fake = Self.fake(.asking(Self.request)), said = Self.read(fake)
+        #expect(said.contains("Let Claude wake this Mac?") && said.contains("Only allow this if you just connected it at claude.ai."))
+        #expect(said.contains("It can wake your Mac up to 12 times a day, for 15 minutes each. It can’t do anything else."), "\(said)")
+        func isOn(_ mayAllow: Bool) -> Bool? { Accessible.elements(SettingsView(controller: fake, mayAllowAgent: mayAllow)).first { $0.label == "Allow" }?.isOn }
+        #expect(isOn(false) == false && isOn(true) == true, "not in the first second")
+        #expect(Accessible.press("Allow", in: SettingsView(controller: fake, mayAllowAgent: true)))
+        #expect(Accessible.press("Don’t Allow", in: SettingsView(controller: fake)))
+        #expect(fake.agentClicks == ["allow", "refuse"])
+    }
+
+    @Test func theEndSaysWhatToTellTheAgent() {
+        let fake = Self.fake(.added(.claude)), said = Self.read(fake)
+        #expect(said.contains("Claude can wake this Mac") && said.contains("“\(WakePlatform.hint.curly)”"))
+        #expect(Accessible.press("Copy", in: SettingsView(controller: fake)) && Accessible.press("Done", in: SettingsView(controller: fake)))
+        #expect(fake.agentClicks == [WakePlatform.hint, "close"])
+        // The message that Grok Bot got has it already.
+        #expect(!Self.read(Self.fake(.added(.grok))).contains("Copy"))
+    }
+
+    @Test func eachProblemHasItsOwnWords() {
+        let all: [AgentProblem] = [.offline, .noServer, .serverTooOld, .yawnTooOld, .otherServer, .tooMany, .notFinished, .notSaved, .diskFull]
+        #expect(Set(all.map { $0.text(.claude, ownServer: false) }).count == all.count)
+        #expect(AgentProblem.serverTooOld.text(.claude, ownServer: true).contains("own server"))
+        for problem in all {
+            let fake = Self.fake(.failed(problem, .chatgpt)), said = Self.read(fake)
+            #expect(said.contains(problem.text(.chatgpt, ownServer: false)) && said.contains("Cancel"))
+            #expect(Accessible.press("Try again", in: SettingsView(controller: fake)) == ![.tooMany, .yawnTooOld].contains(problem))
+            #expect(fake.agentClicks == ([.tooMany, .yawnTooOld].contains(problem) ? [] : ["add chatgpt"]))
+        }
+    }
+
+    // MARK: Elsewhere
+
+    @Test func theMenuSaysWhoWokeIt() {
+        let fake = FakeController(status: Self.woke, steps: Dictionary(uniqueKeysWithValues: SetupStep.allCases.map { ($0, .done) }))
+        let said = Accessible.elements(MenuShot.view(fake)).map(\.label)
+        #expect(said.contains { $0.contains("Claude woke it \(WakeAgentWords.time(Self.woke.agentWake!.at)).") }, "\(said)")
+    }
+
+    /// 4. New keys end the agents, so Yawn says so first.
+    @Test func saysBeforeTheAgentsAreLost() {
+        func server(_ agents: [WakeAgent], phone: Bool) -> [String] {
+            let fake = Self.fake(.closed, agents)
+            fake.phoneIsPaired = phone
+            return Accessible.elements(SettingsView(controller: fake, opensServer: true)).map(\.label)
+        }
+        #expect(server([Self.agent(.claude)], phone: true).contains { $0.contains(SettingsView.addAgain) && $0.contains("You’ll have to add your agents again too.") })
+        #expect(server([Self.agent(.claude)], phone: false).contains("You’ll have to add your agents again."))
+        #expect(!server([], phone: true).contains { $0.contains("your agents again") })
+        for hasAgent in [true, false] {
+            let fake = FakeController(steps: [.keepAwake: .done, .claude: .done, .codex: .done], phoneLink: FakeController.link)
+            fake.wakeAgents = hasAgent ? [Self.agent(.claude)] : []
+            fake.phoneIsTaken = true
+            let flow = SetupFlow(controller: fake, page: .phone)
+            flow.showForPicture(looksAway: false, movesOn: false, stars: [], part: .code, usesCode: true)
+            let said = Accessible.elements(SetupView(flow: flow, settled: true) {}).map(\.label)
+            #expect(said.contains { $0.contains("wakes another Mac") } && said.contains { $0.contains("add your agents again") } == hasAgent, "\(said)")
+        }
+    }
+}
