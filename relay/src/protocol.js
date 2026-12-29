@@ -6,13 +6,35 @@ export const REGIONS = ["wnam", "enam", "sam", "weur", "eeur", "apac", "apac-ne"
 export const WINDOW = 60;
 // How long the iPhone waits for the Mac's answer.
 export const REPLY_WAIT = 20_000;
-const HEX64 = /^[0-9a-f]{64}$/;
-const HEX32 = /^[0-9a-f]{32}$/;
+export const HEX64 = /^[0-9a-f]{64}$/;
+export const HEX32 = /^[0-9a-f]{32}$/;
 export const LANE = /^[a-z0-9-]{1,32}$/;
 
-async function sha256hex(text) {
+export async function sha256hex(text) {
   const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
   return [...new Uint8Array(hash)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+// Always looks at the whole text, so the time it takes doesn't tell how much of a guess was right.
+export function sameText(a, b) {
+  if (typeof a !== "string" || typeof b !== "string" || a.length !== b.length) return false;
+  let different = 0;
+  for (let i = 0; i < a.length; i++) different |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return different === 0;
+}
+
+// Reads a request's body but gives up (null) as soon as it is too big, whatever length the sender claims.
+export async function smallBody(request, most) {
+  if (!request.body) return "";
+  const decoder = new TextDecoder();
+  let text = "";
+  let size = 0;
+  for await (const chunk of request.body) {
+    size += chunk.byteLength;
+    if (size > most) return null;
+    text += decoder.decode(chunk, { stream: true });
+  }
+  return text + decoder.decode();
 }
 
 export const proof = async (key, text) => sha256hex(key + (await sha256hex(key + text)));

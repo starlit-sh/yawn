@@ -1,0 +1,170 @@
+{
+  "server": "https://wake.example.com",
+  "pass": "202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f",
+  "id": "ab5d500aa67517f53f868301782d6a55b7ed173325069e0d92890985d61fd032",
+  "signIn": {
+    "client": "https://claude.ai/oauth/mcp-oauth-client-metadata",
+    "return": "https://claude.ai/api/mcp/auth_callback",
+    "state": "a+b/c=d e&f",
+    "verifier": "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk",
+    "challenge": "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM",
+    "authorize": "https://wake.example.com/authorize?response_type=code&client_id=https%3A%2F%2Fclaude.ai%2Foauth%2Fmcp-oauth-client-metadata&redirect_uri=https%3A%2F%2Fclaude.ai%2Fapi%2Fmcp%2Fauth_callback&state=a%2Bb%2Fc%3Dd%20e%26f&code_challenge=E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM&code_challenge_method=S256&scope=wake%20offline_access&resource=https%3A%2F%2Fwake.example.com%2Fmcp",
+    "link": "sh.starlit.yawn://agent?v=1&server=https%3A%2F%2Fwake.example.com&return=https%3A%2F%2Fclaude.ai%2Fapi%2Fmcp%2Fauth_callback&client=https%3A%2F%2Fclaude.ai%2Foauth%2Fmcp-oauth-client-metadata&challenge=E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM&state=a%2Bb%2Fc%3Dd%20e%26f",
+    "codeRandom": "404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f",
+    "salt": "606162636465666768696a6b6c6d6e6f707172737475767778797a7b7c7d7e7f",
+    "code": "yawn1c.ab5d500aa67517f53f868301782d6a55b7ed173325069e0d92890985d61fd032.404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f",
+    "key": "yawn1.ab5d500aa67517f53f868301782d6a55b7ed173325069e0d92890985d61fd032.3b3ec6d7e7182bbf7105a363c43394898c2db333ddfd8a2311dfffe82eb32cd9",
+    "refresh": "yawn1r.ab5d500aa67517f53f868301782d6a55b7ed173325069e0d92890985d61fd032.3b3ec6d7e7182bbf7105a363c43394898c2db333ddfd8a2311dfffe82eb32cd9",
+    "keyHash": "8c17ab34f1c2858d5cd08746132bc7a8ef587c16935ab79690ffcf90c070b494",
+    "codeHash": "a3a4e468165efde1ec3495df42035690d31436d1587fdb31d3cc9807da49279f",
+    "clientHash": "047e63a6fed14fecb82bf75fe1f3c8fea955e1714e9d74f40f3144b646bd90a8",
+    "returnHash": "4788ca3ecb134fd5702b610b8961518d51a0f13308a0300ba6fed0db0e1d8109",
+    "list": {
+      "t": "agents",
+      "v": 1,
+      "keys": [
+        {
+          "h": "8c17ab34f1c2858d5cd08746132bc7a8ef587c16935ab79690ffcf90c070b494",
+          "rest": 0
+        }
+      ],
+      "code": {
+        "h": "a3a4e468165efde1ec3495df42035690d31436d1587fdb31d3cc9807da49279f",
+        "salt": "606162636465666768696a6b6c6d6e6f707172737475767778797a7b7c7d7e7f",
+        "challenge": "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM",
+        "client": "047e63a6fed14fecb82bf75fe1f3c8fea955e1714e9d74f40f3144b646bd90a8",
+        "return": "4788ca3ecb134fd5702b610b8961518d51a0f13308a0300ba6fed0db0e1d8109",
+        "left": 120
+      }
+    },
+    "saved": {
+      "t": "agents-ok",
+      "code": "a3a4e468165efde1ec3495df42035690d31436d1587fdb31d3cc9807da49279f"
+    },
+    "location": "https://claude.ai/api/mcp/auth_callback?code=yawn1c.ab5d500aa67517f53f868301782d6a55b7ed173325069e0d92890985d61fd032.404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f&state=a%2Bb%2Fc%3Dd%20e%26f&iss=https%3A%2F%2Fwake.example.com",
+    "refused": "https://claude.ai/api/mcp/auth_callback?error=access_denied&state=a%2Bb%2Fc%3Dd%20e%26f&iss=https%3A%2F%2Fwake.example.com",
+    "tokenBody": "grant_type=authorization_code&code=yawn1c.ab5d500aa67517f53f868301782d6a55b7ed173325069e0d92890985d61fd032.404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f&client_id=https%3A%2F%2Fclaude.ai%2Foauth%2Fmcp-oauth-client-metadata&redirect_uri=https%3A%2F%2Fclaude.ai%2Fapi%2Fmcp%2Fauth_callback&code_verifier=dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk&resource=https%3A%2F%2Fwake.example.com%2Fmcp",
+    "token": {
+      "access_token": "yawn1.ab5d500aa67517f53f868301782d6a55b7ed173325069e0d92890985d61fd032.3b3ec6d7e7182bbf7105a363c43394898c2db333ddfd8a2311dfffe82eb32cd9",
+      "token_type": "Bearer",
+      "expires_in": 2592000,
+      "refresh_token": "yawn1r.ab5d500aa67517f53f868301782d6a55b7ed173325069e0d92890985d61fd032.3b3ec6d7e7182bbf7105a363c43394898c2db333ddfd8a2311dfffe82eb32cd9",
+      "scope": "wake offline_access"
+    },
+    "added": {
+      "t": "agent-added",
+      "code": "a3a4e468165efde1ec3495df42035690d31436d1587fdb31d3cc9807da49279f"
+    },
+    "refreshBody": "grant_type=refresh_token&refresh_token=yawn1r.ab5d500aa67517f53f868301782d6a55b7ed173325069e0d92890985d61fd032.3b3ec6d7e7182bbf7105a363c43394898c2db333ddfd8a2311dfffe82eb32cd9&client_id=https%3A%2F%2Fclaude.ai%2Foauth%2Fmcp-oauth-client-metadata&resource=https%3A%2F%2Fwake.example.com%2Fmcp"
+  },
+  "wake": {
+    "authorization": "Bearer yawn1.ab5d500aa67517f53f868301782d6a55b7ed173325069e0d92890985d61fd032.3b3ec6d7e7182bbf7105a363c43394898c2db333ddfd8a2311dfffe82eb32cd9",
+    "call": {
+      "jsonrpc": "2.0",
+      "id": 1,
+      "method": "tools/call",
+      "params": {
+        "name": "wake_mac",
+        "arguments": {}
+      }
+    },
+    "toMac": {
+      "t": "agent-wake",
+      "key": "yawn1.ab5d500aa67517f53f868301782d6a55b7ed173325069e0d92890985d61fd032.3b3ec6d7e7182bbf7105a363c43394898c2db333ddfd8a2311dfffe82eb32cd9",
+      "nonce": "00112233445566778899aabbccddeeff"
+    },
+    "fromMac": {
+      "t": "agent-reply",
+      "nonce": "00112233445566778899aabbccddeeff",
+      "result": "awake"
+    },
+    "answer": {
+      "jsonrpc": "2.0",
+      "id": 1,
+      "result": {
+        "content": [
+          {
+            "type": "text",
+            "text": "The Mac is awake."
+          }
+        ],
+        "isError": false
+      }
+    }
+  },
+  "wrong": {
+    "otherKey": "yawn1.ab5d500aa67517f53f868301782d6a55b7ed173325069e0d92890985d61fd032.808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9f",
+    "otherKeyHash": "1de167788e0b17b67c698cc0d3711ef1e7ad05ede396c778d50cb07ee4fd8724"
+  },
+  "limits": [
+    {
+      "wakes": [],
+      "now": 100000,
+      "rest": 0
+    },
+    {
+      "wakes": [
+        99000,
+        99100,
+        99200
+      ],
+      "now": 100000,
+      "rest": 0
+    },
+    {
+      "wakes": [
+        99000,
+        99100,
+        99200,
+        99300
+      ],
+      "now": 100000,
+      "rest": 2600
+    },
+    {
+      "wakes": [
+        96400,
+        99100,
+        99200,
+        99300
+      ],
+      "now": 100000,
+      "rest": 0
+    },
+    {
+      "wakes": [
+        20000,
+        21000,
+        22000,
+        23000,
+        30000,
+        31000,
+        32000,
+        33000,
+        40000,
+        41000,
+        42000,
+        43000
+      ],
+      "now": 100000,
+      "rest": 6400
+    },
+    {
+      "wakes": [
+        200000
+      ],
+      "now": 100000,
+      "rest": 0
+    },
+    {
+      "wakes": [
+        200000,
+        200000,
+        200000,
+        200000
+      ],
+      "now": 100000,
+      "rest": 3600
+    }
+  ]
+}

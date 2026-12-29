@@ -2,7 +2,8 @@
 // platform: { get(key), put(key, value), clear(), setAlarm(ms), connected(lane), send(lane, text) -> boolean, now(), testMode,
 //   hold({ nonce, lane, message, t }) -> whatever stands for the request that waits for the Mac's answer,
 //   waiting() -> [{ nonce, lane, message, t, answer(body) }], those that still wait,
-//   lines(lane) -> [{ from, to }], the Mac's connections: since when, and when it last said something }
+//   lines(lane) -> [{ from, to }], the Mac's connections: since when, and when it last said something,
+//   agents: what agents.js does for this Mac. Without it, the Mac's messages about agents do nothing }
 import { LANE, WINDOW, parseRequest } from "./protocol.js";
 
 const PER_MINUTE = 6;
@@ -87,8 +88,9 @@ export class RelayCore {
     for (const w of this.p.waiting()) if (w.lane === lane) this.p.send(lane, w.message);
   }
 
-  // Returns "answer" if a press waited for this, and false when the sender is flooding and should be cut off.
-  async fromMac(lane, text) {
+  // Returns "answer" if a press or an agent waited for this, and false when the sender is flooding and should be cut off.
+  // `line` is the connection it came on. Only agents.js needs it.
+  async fromMac(lane, text, line) {
     const now = this.p.now();
     this.fromMacTimes = this.fromMacTimes.filter((at) => now - at < 60_000);
     if (this.fromMacTimes.push(now) > FROM_MAC_PER_MINUTE) return false;
@@ -101,6 +103,12 @@ export class RelayCore {
       w.answer({ ok: true, reply: { nonce: m.nonce, body: m.body, proof: m.proof }, t: { ...w.t, replied: now } });
       const last = await this.p.get("missed");
       if (last?.lane === lane && !last.answered) await this.p.put("missed", { ...last, answered: true });
+      return "answer";
+    }
+    if (m?.t === "agents" && lane === "main") this.p.agents?.list(m, line);
+    if (m?.t === "agent-reply" && lane === "main" && this.p.agents?.reply(m)) {
+      // Not counted: an agent that asks again and again must not get the Mac cut off, because the iPhone needs it too.
+      this.fromMacTimes.pop();
       return "answer";
     }
     if (m?.t === "ack" && this.p.testMode) {

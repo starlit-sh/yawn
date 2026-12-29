@@ -1,7 +1,7 @@
 // The Cloudflare side: checks the pass, finds that Mac's Durable Object ("the object" in these files) and hands the
 // work to RelayCore.
 import { DurableObject } from "cloudflare:workers";
-import { LANE, REGIONS, REPLY_WAIT, limitKey, macId, networkKey, parseRequest } from "./protocol.js";
+import { LANE, REGIONS, REPLY_WAIT, limitKey, macId, networkKey, parseRequest, smallBody } from "./protocol.js";
 import { FROM_MAC_PER_MINUTE, RelayCore } from "./core.js";
 
 const json = (status, body) => Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
@@ -22,20 +22,6 @@ const MISSED = "/missed";
 const CUT_OFF_AFTER = 3 * FROM_MAC_PER_MINUTE;
 // The public server never takes test settings, not even from a deploy that asks for them.
 const testMode = (env) => env.TEST_MODE === "1" && !env.PUBLIC;
-
-// Reads the body but gives up as soon as it is too big, whatever length the sender claims.
-async function smallBody(request) {
-  if (!request.body) return "";
-  const decoder = new TextDecoder();
-  let text = "";
-  let size = 0;
-  for await (const chunk of request.body) {
-    size += chunk.byteLength;
-    if (size > MAX_BODY) return null;
-    text += decoder.decode(chunk, { stream: true });
-  }
-  return text + decoder.decode();
-}
 
 // Passes a wake request on and waits for the Mac's answer. The wait is in the worker, because waiting costs nothing
 // here. An object would be charged for every second, and a stranger could use up what everybody shares. So the object
@@ -83,7 +69,7 @@ export default {
     const region = url.searchParams.get("region") || "";
     const lane = url.searchParams.get("lane") || "main";
     if ((region && !REGIONS.includes(region)) || !LANE.test(lane)) return json(400, { ok: false, error: "bad_request" });
-    const body = request.method === "POST" ? await smallBody(request) : undefined;
+    const body = request.method === "POST" ? await smallBody(request, MAX_BODY) : undefined;
     if (body === null) return json(413, { ok: false, error: "too_big" });
 
     // With no region, Cloudflare puts the object near whoever connects first.
