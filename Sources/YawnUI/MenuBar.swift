@@ -160,6 +160,8 @@ extension PopUpKeeper {
     var staysHidden = false
     var hangs: Bool { panel != nil }
     private var panel: Panel?
+    /// For tests.
+    var window: NSWindow? { panel }
     private var link: CADisplayLink?
     private var last = 0.0, nextLook = 0.0
     /// How many times macOS is about to ask for the password, or asks. The pop-ups wait until that is over.
@@ -523,6 +525,7 @@ extension PopUpKeeper {
         panel.animationBehavior = .none
         panel.ignoresMouseEvents = true
         panel.pressed = { [weak self] in self?.pressed($0) ?? false }
+        if let controller { panel.followTheme(of: controller) }
         let host = Host(rootView: PopUpView(stage: stage))
         host.sizingOptions = []
         panel.contentView = host

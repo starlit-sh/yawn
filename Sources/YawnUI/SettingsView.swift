@@ -118,6 +118,7 @@ struct SettingsView: View {
                     groups(51, 6)
                     groups(30, 4)
                     groups(20, 3)
+                    groups(14, 2)
                     ScrollView { groups(20, 3, bar: SteadyBar.width).background(SteadyBar()) }
                 }
             }
@@ -202,6 +203,7 @@ struct SettingsView: View {
     private func yawnRows(_ spacing: Double) -> some View {
         group("Yawn", spacing) {
             switched("Open Yawn when your Mac starts", Binding { controller.opensAtLogin } set: { controller.opensAtLogin = $0 })
+            Choice(title: "Theme", value: bind(\.theme), values: Theme.allCases, name: \.name, goesRound: true)
             if let updates = controller.updatesItself {
                 switched("Update Yawn automatically", Binding { updates } set: { controller.updatesItself = $0 })
             } else if controller.accountCannotUpdate {

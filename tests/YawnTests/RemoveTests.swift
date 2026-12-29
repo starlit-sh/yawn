@@ -77,10 +77,12 @@ import YawnCore
     try write("{}", codexNote)
     app.finishSetup()
     app.settings.batteryFloor = 30
+    app.settings.theme = .dark
     let during = try everything()
     for path in [".claude/settings.json", ".gemini/config/hooks.json", ".cursor/hooks.json", ".claude-work/settings.json", ".codex/config.toml"] { #expect(during[path] != before[path], "\(path)") }
     let added = ["state.json", "iphone.json", "app", "bin/yawn-hook", "events/claude_1_Stop.json"].map { "Library/Application Support/Yawn/" + $0 }
     for path in added + ["Shortcuts/yawn-pairing.json", ".config/opencode/plugins/yawn.js", ".grok/hooks/yawn.json"] { #expect(during[path] != nil, "\(path)") }
+    #expect(String(decoding: during[added[0]] ?? Data(), as: UTF8.self).contains(#""theme":"dark""#))
 
     await app.remove()
     #expect(app.removal == .done("Now delete the Wake Mac shortcut on your iPhone.") && forgot && trashed && !quit)

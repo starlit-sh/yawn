@@ -350,7 +350,7 @@ import YawnCore
     @Test func settingsGrowsAboveTheDock() async throws {
         let fake = FakeController(steps: [.keepAwake: .done, .claude: .done, .codex: .done, .phone: .done])
         (fake.phoneIsPaired, fake.updatesItself, fake.countsThisMac, fake.ownServer) = (true, true, true, "")
-        let room = CGRect(x: 0, y: 70, width: 1470, height: 700)
+        let room = CGRect(x: 0, y: 70, width: 1470, height: 720)
         let host = HostWindow(title: "Test") { _ in SettingsView(controller: fake, room: .init(width: 1460, height: 900)) }
         host.room = { room }
         host.window.setFrame(Beside.middle(host.window.frame.size, of: room), display: false)

@@ -65,13 +65,13 @@ import YawnCore
     @Test(arguments: [CGSize(width: 1430, height: 800), .init(width: 700, height: 2000)]) func voiceOverReadsGroupByGroup(room: CGSize) {
         let said = Accessible.elements(SettingsView(controller: Self.full(true), room: room)).map(\.label).filter { !$0.isEmpty }
         let phone = ["iPhone", "Set up iPhone again", "Let my iPhone wake this Mac", PhoneTrouble.vpnOrCable.text, Wait.tap.title, Wait.open.title]
-        let yawn = ["Yawn", "Open Yawn when your Mac starts", "Update Yawn automatically", "Count this Mac", SettingsView.counting]
+        let yawn = ["Yawn", "Open Yawn when your Mac starts", "Theme", "Update Yawn automatically", "Count this Mac", SettingsView.counting]
         #expect(said == ["Settings"] + Self.agents + phone + Self.limits + yawn + ["Use your own server…", "Remove Yawn…"])
     }
 
     /// A copy that somebody built has no updates, isn't counted, and has no iPhone at first.
     @Test func aCopyWithoutUpdatesHasTheSameGroups() {
-        #expect(Self.read(FakeController()) == ["Settings"] + Self.agents + ["iPhone", "Set up iPhone"] + Self.limits + ["Yawn", "Open Yawn when your Mac starts", "Remove Yawn…"])
+        #expect(Self.read(FakeController()) == ["Settings"] + Self.agents + ["iPhone", "Set up iPhone"] + Self.limits + ["Yawn", "Open Yawn when your Mac starts", "Theme", "Remove Yawn…"])
     }
 
     /// Every state that Settings can be in.
@@ -311,6 +311,31 @@ import YawnCore
         #expect(all[row - 1].label == "Let my iPhone wake this Mac" && (0...6).contains(all[row].frame.minY - all[row - 1].frame.maxY), "right below its switch")
         #expect(all[row].frame.height <= 2 * 17, "at most two lines")
         #expect(trouble.text.hasPrefix(trouble == .noKey ? "Your iPhone might not wake " : "Your iPhone can’t wake "))
+    }
+
+    /// The window with the row changes while somebody looks at it.
+    @Test func theThemeCountsAtOnce() async throws {
+        let fake = FakeController(), view = SettingsView(controller: fake)
+        func row() -> String? { Accessible.elements(view).first { $0.label == "Theme" }?.value }
+        let window = HostWindow(title: "Test") { _ in view }.window
+        window.followTheme(of: fake)
+        func back() throws -> Double {
+            let view = try #require(window.contentView)
+            view.layoutSubtreeIfNeeded()
+            Shots.settle()
+            let rep = try #require(view.bitmapImageRepForCachingDisplay(in: view.bounds))
+            view.cacheDisplay(in: view.bounds, to: rep)
+            return try #require(rep.colorAt(x: 4, y: rep.pixelsHigh - 4)).brightnessComponent
+        }
+        #expect(row() == "System" && window.appearance == nil)
+        for (theme, name, light) in [(Theme.dark, "Dark", 0.0), (.light, "Light", 1), (.dark, "Dark", 0)] {
+            fake.settings.theme = theme
+            for _ in 0..<200 where window.appearance?.name != theme.appearance?.name { try await Task.sleep(for: .milliseconds(5)) }
+            #expect(try abs(back() - light) < 0.01 && row() == name)
+        }
+        fake.settings.theme = .system
+        for _ in 0..<200 where window.appearance != nil { try await Task.sleep(for: .milliseconds(5)) }
+        #expect(window.appearance == nil && row() == "System")
     }
 
     /// Both do something, and there is nothing else to choose.

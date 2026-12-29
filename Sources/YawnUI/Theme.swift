@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import YawnCore
 
 enum Brand {
     /// The only other color, next to black and white. All of the menu is pink when Yawn needs the user.
@@ -226,5 +227,29 @@ extension EnvironmentValues {
     var moving: Bool {
         get { self[MovingKey.self] }
         set { self[MovingKey.self] = newValue }
+    }
+}
+
+// MARK: - Light and dark
+
+extension Theme {
+    var name: String { rawValue.capitalized }
+    /// Nil follows macOS, also when it switches at sunset.
+    var appearance: NSAppearance? {
+        switch self {
+        case .system: nil
+        case .light: NSAppearance(named: .aqua)
+        case .dark: NSAppearance(named: .darkAqua)
+        }
+    }
+}
+
+extension NSWindow {
+    /// Keeps the theme chosen in Settings, from now on. Not done for the whole app, because the icon has to go with the
+    /// menu bar, and macOS's own windows with macOS.
+    func followTheme(of controller: any YawnControlling) {
+        let again: @MainActor () -> Void = { [weak self, weak controller] in if let controller { self?.followTheme(of: controller) } }
+        let theme = withObservationTracking { controller.settings.theme } onChange: { Task { @MainActor in again() } }
+        if appearance?.name != theme.appearance?.name { appearance = theme.appearance }
     }
 }

@@ -95,6 +95,7 @@ import YawnCore
             while let next = view, next !== first, names.count < 100 { names += name(next).map { [$0] } ?? []; view = next.nextKeyView }
             return names
         }
+        func stop(_ label: String) -> NSView? { KeyboardTests.stops(host).first { name($0) == label } }
         private func name(_ view: NSView) -> String? {
             guard "\(type(of: view))".contains("KeyViewProxy") else { return nil }
             let frame = view.convert(view.bounds, to: nil), middle = CGPoint(x: frame.midX, y: window.frame.height - frame.midY)
@@ -110,7 +111,28 @@ import YawnCore
             let way = Typed(SettingsView(controller: SettingsTests.full(false), room: room)).way
             #expect(way == ["Keep my Mac awake while agents work", "After an agent stops, stay awake for", "Show when an agent needs you",
                             "Set up iPhone again", "Let my iPhone wake this Mac", Wait.tap.title, Wait.open.title, "Battery drops to", "The Mac gets",
-                            "Open Yawn when your Mac starts", "Update Yawn automatically", "Count this Mac", "Use your own server…", "Remove Yawn…"])
+                            "Open Yawn when your Mac starts", "Theme", "Update Yawn automatically", "Count this Mac", "Use your own server…", "Remove Yawn…"])
+        }
+    }
+
+    /// No theme is more than another, so after the last one comes the first.
+    @Test(.enabled(if: isNew)) func theArrowKeysGoRoundTheThemes() throws {
+        _ = NSApplication.shared
+        try Self.withKeyboardNavigation {
+            let fake = SettingsTests.full(false), typed = Typed(SettingsView(controller: fake))
+            typed.window.recalculateKeyViewLoop()
+            typed.window.makeFirstResponder(typed.host)
+            Self.wait(0.3)
+            typed.window.makeFirstResponder(try #require(typed.stop("Theme")))
+            Self.wait(0.3)
+            for (key, letter, theme) in [(UInt16(123), "\u{F702}", Theme.dark), (124, "\u{F703}", .system), (124, "\u{F703}", .light), (126, "\u{F700}", .dark), (125, "\u{F701}", .light)] {
+                typed.press(key, letter)
+                #expect(fake.settings.theme == theme)
+            }
+            typed.window.makeFirstResponder(try #require(typed.stop("The Mac gets")))
+            Self.wait(0.2)
+            typed.press(124, "\u{F703}")
+            #expect(fake.settings.heatLimit == .critical, "but very hot is the most")
         }
     }
 

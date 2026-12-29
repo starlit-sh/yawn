@@ -2559,6 +2559,19 @@ private struct FakeSensors: MacSensing {
         #expect(await !World(file: file).yawn.settings.countsThisMac, "also after it was saved again")
     }
 
+    /// Also after an update from a version without the setting, or if a later version offers more.
+    @Test func theThemeIsKeptAndFollowsMacOSUntilSomebodyChooses() async throws {
+        for saved in ["", #""theme":"sepia""#, #""theme":1"#] {
+            #expect(try JSONDecoder().decode(YawnSettings.self, from: Data("{\(saved)}".utf8)).theme == .system, "\(saved)")
+        }
+        let file = FileManager.default.temporaryDirectory.appending(path: "yawn-test-\(UUID())/state.json")
+        defer { try? FileManager.default.removeItem(at: file.deletingLastPathComponent()) }
+        for theme in [Theme.dark, .light, .system] {
+            await World(file: file).yawn.settings.theme = theme
+            #expect(await World(file: file).yawn.settings.theme == theme)
+        }
+    }
+
     /// Never sends anything against someone's wish.
     @Test func aBrokenSwitchCountsAsOff() throws {
         for value in ["null", "1", #""on""#] {

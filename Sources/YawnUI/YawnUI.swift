@@ -86,6 +86,7 @@ public struct YawnKeys: Scene {
                 SetupWindow(flow: flow, fit: { mover?.fit($0) }, onClose: { flyOut(flow, close) })
             }
             mover = BesideMover(window, flow)
+            window.window.followTheme(of: controller)
             // Steps happen in other windows, macOS's own or ChatGPT's. After each one, setup is in front again.
             window.window.collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary]
             flow.cameBack = { [weak window] in window?.show() }
@@ -134,6 +135,7 @@ public struct YawnKeys: Scene {
     public static func showSettings(_ controller: any YawnControlling) {
         if settings == nil {
             let window = HostWindow(title: "Yawn Settings") { _ in SettingsView(controller: controller) }
+            window.window.followTheme(of: controller)
             window.onClose = { settings = nil; settingsClosed(controller) }
             settings = window
         }

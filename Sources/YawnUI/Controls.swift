@@ -180,12 +180,14 @@ struct RowTitle: View {
     var body: some View { Text(words).font(.fat(15 * u, 700)).tracking(NSFont.fatTracking(15)).lineLimit(1) }
 }
 
-/// One of a few values, with minus and plus. The arrow keys change it too.
+/// One of a few values, with minus and plus, or with arrows if no value is more than another. The arrow keys change it too.
 struct Choice<Value: Hashable>: View {
     let title: String
     @Binding var value: Value
     let values: [Value]
     let name: (Value) -> String
+    /// After the last value comes the first one again.
+    var goesRound = false
 
     @Environment(\.textScale) private var u
     @Environment(\.accessibilityReduceMotion) private var still
@@ -227,27 +229,37 @@ struct Choice<Value: Hashable>: View {
     }
 
     private func move(_ by: Int) {
-        guard enabled, values.indices.contains(index + by) else { return }
+        guard enabled, let next = next(by) else { return }
         up = by > 0
-        value = values[index + by]
+        value = next
+    }
+
+    private func next(_ by: Int) -> Value? {
+        let next = goesRound ? (index + by + values.count) % values.count : index + by
+        return values.indices.contains(next) ? values[next] : nil
     }
 
     private func step(_ by: Int) -> some View {
-        StepButton(plus: by > 0, possible: values.indices.contains(index + by)) { move(by) }
+        StepButton(isNext: by > 0, isArrow: goesRound, possible: next(by) != nil) { move(by) }
     }
 
     private struct StepButton: View {
-        let plus: Bool, possible: Bool
+        let isNext: Bool, isArrow: Bool, possible: Bool
         let action: () -> Void
         @Environment(\.textScale) private var u
 
         var body: some View {
             Button(action: action) {
                 Path { p in
+                    if isArrow {
+                        let back = (isNext ? 9.2 : 12.8) * u, tip = (isNext ? 13.2 : 8.8) * u
+                        p.addLines([.init(x: back, y: 6.8 * u), .init(x: tip, y: 11 * u), .init(x: back, y: 15.2 * u)])
+                        return
+                    }
                     p.move(to: .init(x: 6.5 * u, y: 11 * u)); p.addLine(to: .init(x: 15.5 * u, y: 11 * u))
-                    if plus { p.move(to: .init(x: 11 * u, y: 6.5 * u)); p.addLine(to: .init(x: 11 * u, y: 15.5 * u)) }
+                    if isNext { p.move(to: .init(x: 11 * u, y: 6.5 * u)); p.addLine(to: .init(x: 11 * u, y: 15.5 * u)) }
                 }
-                .stroke(.white, style: .init(lineWidth: 3.2 * u, lineCap: .round))
+                .stroke(.white, style: .init(lineWidth: 3.2 * u, lineCap: .round, lineJoin: .round))
                 .frame(width: 22 * u, height: 22 * u)
                 .background(.black, in: Circle())
                 .contentShape(Circle().inset(by: -6))

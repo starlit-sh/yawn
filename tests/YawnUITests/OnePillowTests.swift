@@ -309,6 +309,23 @@ import YawnCore
         IconMotion.shared.isShowingWink = false     // the other tests share it
     }
 
+    /// What Settings says counts at once for the open menu, and for the next one from the start.
+    @Test func theMenuKeepsTheChosenTheme() async throws {
+        let fake = FakeController()
+        top.controller = fake
+        top.openMenu()
+        #expect(top.window != nil && top.window?.appearance == nil, "follows macOS")
+        for (theme, name) in [(Theme.dark, NSAppearance.Name.darkAqua), (.light, .aqua), (.system, nil), (.dark, .darkAqua)] {
+            fake.settings.theme = theme
+            try await wait("\(theme)") { top.window?.appearance?.name == name }
+        }
+        top.stage.hide()
+        pass(2)
+        #expect(!top.hangs)
+        top.openMenu()
+        #expect(top.window?.appearance?.name == .darkAqua)
+    }
+
     /// While macOS asks, it is turned away and goes on breathing.
     @Test func theOneAtTheTopBreathes() async throws {
         top.controller = FakeController()

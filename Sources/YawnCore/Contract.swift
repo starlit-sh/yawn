@@ -174,6 +174,9 @@ public struct MacState: Equatable, Sendable {
     }
 }
 
+/// How Yawn's windows and menu look. `system` follows macOS.
+public enum Theme: String, Codable, CaseIterable, Sendable { case system, light, dark }
+
 public struct YawnSettings: Codable, Equatable, Sendable {
     /// Whether agents keep the Mac awake. The iPhone can keep it awake either way.
     public var enabled = true
@@ -198,6 +201,7 @@ public struct YawnSettings: Codable, Equatable, Sendable {
     public var wakesFromPhone = true
     /// Whether Yawn sends its version once a day, so that this Mac is counted. See Telemetry.swift.
     public var countsThisMac = true
+    public var theme = Theme.system
     public init() {}
 }
 
@@ -228,6 +232,7 @@ extension YawnSettings {
         graceMinutes = read(.graceMinutes, 0...120, or: graceMinutes)
         tapMinutes = read(.tapMinutes, 0...120, or: tapMinutes)         // older versions saved `phoneMinutes`, but no user chose it
         openMinutes = read(.openMinutes, 0...120, or: openMinutes)
+        theme = (try? saved.decode(Theme.self, forKey: .theme)) ?? .system
     }
 }
 
