@@ -316,7 +316,7 @@ import YawnCore
         top.stage.isCalm = false        // on a Mac with Reduce Motion it wouldn't breathe
         pass(2)
         func picture() throws -> Data {
-            let stage = top.stage, view = Canvas { context, _ in stage.draw(in: context) }.frame(width: PopUpStage.size.width, height: PopUpStage.size.height)
+            let stage = top.stage, view = Canvas { context, _ in stage.draw(in: context, Sky(.light)) }.frame(width: PopUpStage.size.width, height: PopUpStage.size.height)
             return try #require(ImageRenderer(content: view).cgImage?.dataProvider?.data as Data?)
         }
         var pictures: [Data] = []

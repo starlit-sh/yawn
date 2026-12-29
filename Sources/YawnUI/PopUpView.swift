@@ -430,9 +430,11 @@ import YawnCore
         return .init(frame: .init(x: right - width, y: 0, width: width, height: height), x: x, sag: sag)
     }
 
-    func draw(in context: GraphicsContext) {
+    /// It needs the user, or something is wrong. Otherwise the menu is white or black, like Yawn's windows.
+    var isPink: Bool { content != .hello && card?.face.isPink ?? true }
+
+    func draw(in context: GraphicsContext, _ sky: Sky) {
         let shape = shape, f = shape.frame, floor = f.maxY + shape.sag
-        let isBlack = card?.face == .sleep
         var path = Path()
         if f.height > 3 {
             // Flat against the menu bar, with a floor that hangs lower under the pillow.
@@ -450,10 +452,10 @@ import YawnCore
             path.addQuadCurve(to: .init(x: f.maxX, y: f.maxY - corner + shape.sag * 0.4), control: .init(x: f.maxX, y: floor))
             path.addLine(to: .init(x: f.maxX, y: flare))
             path.addQuadCurve(to: .init(x: f.maxX + flare, y: 0), control: .init(x: f.maxX, y: 0))
-            // White around black, so it can be seen on a dark desktop.
-            context.stroke(path, with: .color(isBlack ? .white : .black), style: .init(lineWidth: Line.popUp * 2, lineJoin: .round))
+            // White in dark mode, so it can be seen on a dark desktop.
+            context.stroke(path, with: .color(sky.text), style: .init(lineWidth: Line.popUp * 2, lineJoin: .round))
             path.closeSubpath()
-            context.fill(path, with: .color(card?.face.back ?? Brand.pink))
+            context.fill(path, with: .color(isPink ? Brand.pink : sky.back))
         }
         let size = max(8, springs.size.x)
         guard size > 9, isOpen || f.height > 8 else { return }
@@ -468,7 +470,7 @@ import YawnCore
         var pillow = Pillow(x: shape.x, y: y, size: size)
         pillow.tilt = springs.side.speed * 2 - 2
         (pillow.left, pillow.right) = eyes
-        pillow.star = card?.face.star ?? Brand.yellow
+        pillow.star = isPink ? .white : Brand.pink
         pillow.squash = clamp(springs.squash.x * 0.8 + fall - breath * 0.012, -0.28, 0.28)
         pillow.starTurn = breath * 4 - springs.drop.speed * 5
         pillow.look = look
@@ -483,29 +485,32 @@ import YawnCore
 
 struct PopUpView: View {
     let stage: PopUpStage
+    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
+        // Words and buttons on pink are as in light mode.
+        let onIt = stage.isPink ? .light : scheme
         ZStack(alignment: .topLeading) {
             // The time makes every frame a new drawing. Otherwise SwiftUI may think it is the same one.
-            Canvas { [time = stage.time] context, _ in
+            Canvas { [time = stage.time, sky = Sky(scheme)] context, _ in
                 _ = time
-                stage.draw(in: context)
+                stage.draw(in: context, sky)
             }
             .accessibilityHidden(true)
             if let ask = stage.ask { words(ask) }
-            if let card = stage.card { menu(card) }
+            if let card = stage.card { menu(card, onIt) }
         }
         .frame(width: PopUpStage.size.width, height: PopUpStage.size.height, alignment: .topLeading)
         .opacity(stage.opacity)
         .environment(\.textScale, 1)        // the shape around them has a fixed size
-        .environment(\.colorScheme, .light) // it looks the same at night
+        .environment(\.colorScheme, onIt)
         .ignoresSafeArea()
     }
 
     /// Comes down with the floor, and never shows outside the shape.
-    private func menu(_ card: MenuCard) -> some View {
+    private func menu(_ card: MenuCard, _ scheme: ColorScheme) -> some View {
         let shape = stage.shape
-        return MenuCardView(card: card, selected: stage.selected).equatable()
+        return MenuCardView(card: card, selected: stage.selected, scheme: scheme).equatable()
             .offset(x: shape.frame.maxX - card.width, y: shape.frame.height - card.height)
             .opacity(clamp(stage.springs.words.x))
             .frame(width: PopUpStage.size.width, height: PopUpStage.size.height, alignment: .topLeading)

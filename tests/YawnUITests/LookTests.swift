@@ -18,7 +18,7 @@ import YawnCore
         #expect(agents(.done, .done) == .agents(claude: true, codex: true) && agents(.notNeeded, .notNeeded) == .noAgents)
     }
 
-    /// The windows are black, white and pink in both modes. Only the menu has yellow.
+    /// The windows are black, white and pink in both modes.
     @Test(arguments: [ColorScheme.light, .dark]) func theWindowsHaveNoYellow(_ scheme: ColorScheme) throws {
         let views = Shots.moments().filter { ["welcome", "both", "phonecode", "ready"].contains($0.picture) }.map { ($0.picture, $0.view) }
             + Shots.smallShots.filter { ["Settings: everything", "Settings: removing"].contains($0.name) }.map { ($0.name, $0.view) }

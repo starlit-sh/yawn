@@ -109,6 +109,8 @@ struct MenuCard: Equatable {
 struct MenuCardView: View, @preconcurrency Equatable {
     let card: MenuCard
     let selected: Int?
+    /// What it stands on: dark is black, light is white or pink.
+    let scheme: ColorScheme
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -128,18 +130,18 @@ struct MenuCardView: View, @preconcurrency Equatable {
                 HStack(spacing: MenuCard.between) { ForEach(card.others, id: \.title) { button($0) } }
             }
         }
-        .foregroundStyle(card.face.text)
+        .foregroundStyle(Sky(scheme).text)
         .padding(EdgeInsets(top: MenuCard.top, leading: MenuCard.side, bottom: MenuCard.bottom, trailing: 0))
         .frame(width: card.width, height: card.height, alignment: .topLeading)
-        .environment(\.colorScheme, card.face == .sleep ? .dark : .light)   // the colours follow the state, not the desktop
+        .environment(\.colorScheme, scheme)
     }
 
     private func isSelected(_ choice: MenuCard.Choice) -> Bool { selected.map { card.choices[$0] == choice } ?? false }
 
     private func button(_ choice: MenuCard.Choice, isMain: Bool = false) -> some View {
-        let isDark = card.face == .sleep
+        let sky = Sky(scheme)
         return Button(choice.title, action: choice.press)
-            .buttonStyle(MenuButton(selected: isSelected(choice), fill: !isMain ? .white : isDark ? Brand.yellow : .black, text: isMain && !isDark ? .white : .black))
+            .buttonStyle(MenuButton(selected: isSelected(choice), fill: isMain ? sky.button : .white, text: isMain ? sky.buttonText : .black))
             .accessibilityAddTraits(isSelected(choice) ? .isSelected : [])
     }
 

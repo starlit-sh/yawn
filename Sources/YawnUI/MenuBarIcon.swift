@@ -39,9 +39,8 @@ extension YawnStatus {
     enum Face {
         case work, needs, sleep, problem
 
-        var back: Color { self == .work ? Brand.yellow : self == .sleep ? .black : Brand.pink }
-        var text: Color { self == .sleep ? .white : .black }
-        var star: Color { self == .work ? Brand.pink : Brand.yellow }
+        /// The menu is pink then, in light and dark mode.
+        var isPink: Bool { self == .needs || self == .problem }
         var eyes: (left: Double, right: Double) {
             switch self {
             case .work: (1, 1)

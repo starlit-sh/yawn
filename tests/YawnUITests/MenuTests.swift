@@ -463,6 +463,87 @@ import YawnCore
         #expect(controller(.init(decision: .hold(.agentsWorking), workingAgents: [.claude])).menuLook.face == .work)
     }
 
+    /// White in light mode and black in dark mode, whether Yawn is awake or asleep. Pink in both when it needs the user.
+    @Test(arguments: [ColorScheme.light, .dark]) func theMenuAndThePopUpFollowLightAndDark(_ scheme: ColorScheme) throws {
+        let sky: Ink = scheme == .dark ? .black : .white, other: Ink = scheme == .dark ? .white : .black
+        func look(_ status: YawnStatus) throws -> Look { try Look(MenuShot.stage(controller(status, [.phone: .done])), scheme) }
+        for status in [YawnStatus(decision: .hold(.agentsWorking), workingAgents: [.claude]), .init(), .init(decision: .allowSleep(.heat))] {
+            let look = try look(status)
+            #expect(look.back == sky && look.star == .pink && look.line == other && !look.hasYellow, "\(status.decision): \(look)")
+        }
+        let ask = PopUpStage()
+        ask.show(.ask(PopUpTests.claude))
+        PopUpTests.run(ask, 3)
+        for look in try [look(.init(decision: .hold(.waitingForYou))), look(.init(problem: "Yawn lost its permission to hold off sleep.")), Look(ask, scheme)] {
+            #expect(look.back == .pink && look.star == .white && look.line == other && !look.hasYellow, "\(look)")
+        }
+        let hello = PopUpStage()
+        hello.show(.hello)
+        PopUpTests.run(hello, 1)
+        #expect(hello.isPink == false, "nothing is wrong at the end of setup")
+    }
+
+    /// As in Yawn's windows, but on pink a pink button couldn't be seen.
+    @Test(arguments: [ColorScheme.light, .dark]) func theMainButtonStandsOut(_ scheme: ColorScheme) throws {
+        for (status, main) in [(YawnStatus(), scheme == .dark ? Ink.pink : .black), (.init(decision: .hold(.waitingForYou)), .black)] {
+            let stage = MenuShot.stage(controller(status, [.claude: .waiting])), look = try Look(stage, scheme)
+            let buttons = Accessible.elements(PopUpView(stage: stage))
+            for (title, fill) in [("Finish setup", main), ("Settings", .white), ("Quit Yawn", .white)] {
+                let frame = try #require(buttons.first { $0.label == title }?.frame)
+                #expect(look.ink(frame.minX + 9, frame.midY) == fill, "\(title): \(look.ink(frame.minX + 9, frame.midY) as Any) at \(frame)")
+            }
+        }
+    }
+
+    /// macOS can switch at sunset, while the menu is open.
+    @Test func theOpenMenuChangesWithMacOS() throws {
+        let stage = MenuShot.stage(controller()), host = NSHostingView(rootView: PopUpView(stage: stage))
+        let window = NSWindow(contentRect: .init(origin: .zero, size: PopUpStage.size), styleMask: [.borderless], backing: .buffered, defer: true)
+        window.isReleasedWhenClosed = false
+        window.contentView = host
+        func back(_ now: NSAppearance.Name) throws -> Ink? {
+            window.appearance = NSAppearance(named: now)
+            Shots.settle()
+            host.layoutSubtreeIfNeeded()
+            let rep = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+            host.cacheDisplay(in: host.bounds, to: rep)
+            return Look(rep, stage).back
+        }
+        #expect(try back(.aqua) == .white)
+        #expect(try back(.darkAqua) == .black)
+        #expect(try back(.aqua) == .white)
+    }
+
+    private enum Ink { case black, white, pink, yellow, other }
+
+    /// Colors in a picture of the menu or the pop-up.
+    @MainActor private struct Look: @preconcurrency CustomStringConvertible {
+        let picture: NSBitmapImageRep, stage: PopUpStage
+        init(_ picture: NSBitmapImageRep, _ stage: PopUpStage) { (self.picture, self.stage) = (picture.converting(to: .sRGB, renderingIntent: .default) ?? picture, stage) }
+        init(_ stage: PopUpStage, _ scheme: ColorScheme) throws { self.init(NSBitmapImageRep(cgImage: try Shots.render(PopUpView(stage: stage), scheme)), stage) }
+
+        func ink(_ x: Double, _ y: Double) -> Ink? {
+            let scale = Double(picture.pixelsWide) / PopUpStage.size.width
+            guard let c = picture.colorAt(x: Int(x * scale), y: Int(y * scale)), c.alphaComponent > 0.99 else { return nil }
+            let (r, g, b) = (c.redComponent, c.greenComponent, c.blueComponent)
+            if max(r, g, b) < 0.01 { return .black }
+            if min(r, g, b) > 0.99 { return .white }
+            return r > 0.9 && abs(g - 0.365) < 0.05 && abs(b - 0.56) < 0.05 ? .pink : r > 0.9 && g > 0.75 && b < 0.6 ? .yellow : .other
+        }
+
+        var description: String { "\(back as Any), star \(star as Any), line \(line as Any)" }
+        private var frame: CGRect { stage.shape.frame }
+        var back: Ink? { ink(frame.minX + 10, frame.midY) }
+        var line: Ink? { ink(frame.minX - Line.popUp / 2, frame.midY) }
+        var star: Ink? {
+            let size = stage.card?.pillow ?? PopUpStage.pillow, middle = frame.height - stage.springs.seat.x + stage.shape.sag * 0.75
+            return ink(stage.shape.x + (Shapes.starPlace.x / Shapes.box - 0.5) * size, middle + (Shapes.starPlace.y / Shapes.box - 0.5) * size)
+        }
+        var hasYellow: Bool {
+            stride(from: 0, to: PopUpStage.size.height, by: 3).contains { y in stride(from: 0, to: PopUpStage.size.width, by: 3).contains { ink($0, y) == .yellow } }
+        }
+    }
+
     /// Icons can be far to the left too, on displays of any width and place. On the right there is always the clock.
     @Test(arguments: [(0.0, 1024.0), (0, 1440), (-1920, 1920), (1440, 3840)]) func staysOnEveryScreen(minX: Double, width: Double) {
         let screen = CGRect(x: minX, y: 0, width: width, height: 900)
@@ -684,7 +765,7 @@ import YawnCore
         for content in [menu, .ask(Self.claude), .hello] {
             let stage = PopUpStage()
             func picture() throws -> Data {
-                let view = Canvas { context, _ in stage.draw(in: context) }.frame(width: PopUpStage.size.width, height: PopUpStage.size.height)
+                let view = Canvas { context, _ in stage.draw(in: context, Sky(.light)) }.frame(width: PopUpStage.size.width, height: PopUpStage.size.height)
                 return try #require(ImageRenderer(content: view).cgImage?.dataProvider?.data as Data?)
             }
             stage.show(content)

@@ -2,15 +2,13 @@ import AppKit
 import SwiftUI
 
 enum Brand {
-    /// Only for the menu, where the color says what Yawn is doing.
-    static let yellow = Color(red: 1, green: 0xdf / 255.0, blue: 0x6b / 255.0)
-    /// The second color of every window, next to black and white.
+    /// The only other color, next to black and white. All of the menu is pink when Yawn needs the user.
     static let pink = Color(red: 1, green: 0x5d / 255.0, blue: 0x8f / 255.0)
     /// Only for the pillow's tears.
     static let blue = Color(red: 0x5c / 255.0, green: 0xc8 / 255.0, blue: 1)
 }
 
-/// The colors of Yawn's windows: a white day in light mode and a black night in dark mode.
+/// The colors of Yawn's windows and menu: a white day in light mode and a black night in dark mode.
 struct Sky {
     let dark: Bool
     init(_ scheme: ColorScheme) { dark = scheme == .dark }
