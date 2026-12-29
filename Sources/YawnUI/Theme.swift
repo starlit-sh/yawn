@@ -2,23 +2,25 @@ import AppKit
 import SwiftUI
 
 enum Brand {
+    /// Only for the menu, where the color says what Yawn is doing.
     static let yellow = Color(red: 1, green: 0xdf / 255.0, blue: 0x6b / 255.0)
+    /// The second color of every window, next to black and white.
     static let pink = Color(red: 1, green: 0x5d / 255.0, blue: 0x8f / 255.0)
     /// Only for the pillow's tears.
     static let blue = Color(red: 0x5c / 255.0, green: 0xc8 / 255.0, blue: 1)
 }
 
-/// The colors of Yawn's windows: a yellow day in light mode and a black night in dark mode.
+/// The colors of Yawn's windows: a white day in light mode and a black night in dark mode.
 struct Sky {
     let dark: Bool
     init(_ scheme: ColorScheme) { dark = scheme == .dark }
 
-    var back: Color { dark ? .black : Brand.yellow }
+    var back: Color { dark ? .black : .white }
     var text: Color { dark ? .white : .black }
-    var button: Color { dark ? Brand.yellow : .black }
+    var button: Color { dark ? Brand.pink : .black }
     var buttonText: Color { dark ? .black : .white }
-    /// Stands out against the sky, which is already yellow in light mode.
-    var spark: Color { dark ? Brand.yellow : Brand.pink }
+    /// Around every filled button that isn't black, because a color alone has no edge on white.
+    func line(around fill: Color) -> Color { dark || fill == .black ? .clear : .black }
 }
 
 extension NSFont {
@@ -97,7 +99,7 @@ struct FatButton: PrimitiveButtonStyle {
         @State private var hovering = false
 
         var body: some View {
-            let sky = Sky(scheme), pressed = configuration.isPressed
+            let sky = Sky(scheme), pressed = configuration.isPressed, fill = style.fill ?? sky.button
             configuration.label
                 .font(.fat(style.size * scale, style.weight))
                 .tracking(NSFont.fatTracking(style.size))
@@ -106,7 +108,8 @@ struct FatButton: PrimitiveButtonStyle {
                 .padding(.horizontal, style.side)
                 .frame(maxWidth: style.wide ? .infinity : nil)
                 .frame(height: style.height * scale)
-                .background(style.fill ?? sky.button, in: Capsule(style: .circular))
+                .background(fill, in: Capsule(style: .circular))
+                .overlay { Capsule(style: .circular).strokeBorder(sky.line(around: fill), lineWidth: 4) }
                 .overlay { if focused { Capsule(style: .circular).stroke(sky.text, lineWidth: 3).padding(-5) } }
                 .contentShape(Capsule(style: .circular))
                 .scaleEffect(still ? 1 : pressed ? 0.95 : hovering ? 1.04 : 1)

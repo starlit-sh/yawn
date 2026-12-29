@@ -119,8 +119,7 @@ public struct YawnKeys: Scene {
                 YawnPopUp.openMenu()
             }
         case .flight:
-            let dark = window.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
-            let pillow = Stage.inWindow?.pillow ?? Stage.pillow(in: flow.ending == .ready ? .ready(phone: nil) : .notConnected, textScale: EnvironmentValues().textScale, dark: dark)
+            let pillow = Stage.inWindow?.pillow ?? Stage.pillow(in: flow.ending == .ready ? .ready(phone: nil) : .notConnected, textScale: EnvironmentValues().textScale)
             let start = CGPoint(x: window.frame.minX + pillow.x, y: window.frame.maxY - pillow.y)
             Flight.fly(pillow, from: start, to: icon) { YawnPopUp.hello(on: screen) }
             close()

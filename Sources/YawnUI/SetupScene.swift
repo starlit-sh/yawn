@@ -263,16 +263,16 @@ struct SetupScene: View {
     /// The pillow as it is now. It flies to the menu bar from there, still looking at the button that was pressed.
     var pillow: Pillow {
         Pillow(x: self[.x], y: self[.y], size: self[.size], tilt: self[.tilt], left: eyes.left, right: eyes.right,
-               squash: self[.squash] - breath * 0.012, star: dark ? Brand.yellow : Brand.pink, starTurn: breath * 4,
+               squash: self[.squash] - breath * 0.012, starTurn: breath * 4,
                look: .init(x: self[.lookX] + self[.followX], y: self[.lookY] + self[.followY]), shut: self[.shut], away: self[.away])
     }
 
     /// The pillow as it is once `scene` has settled.
-    static func pillow(in scene: SetupPicture, textScale: Double, dark: Bool) -> Pillow {
+    static func pillow(in scene: SetupPicture, textScale: Double) -> Pillow {
         let places = places(scene, textScale)
         func place(_ part: Part) -> Double { places[part] ?? 0 }
         return Pillow(x: place(.x), y: place(.y), size: place(.size), tilt: place(.tilt), left: place(.left), right: place(.right),
-                      star: dark ? Brand.yellow : Brand.pink, look: .init(x: place(.lookX), y: place(.lookY)))
+                      look: .init(x: place(.lookX), y: place(.lookY)))
     }
 
     private static func agents(_ claude: Bool?, _ codex: Bool?) -> [Part: Double] {
@@ -463,12 +463,12 @@ struct SetupScene: View {
     // MARK: - Drawing
 
     func draw(in c: GraphicsContext) {
-        let spark = dark ? Brand.yellow : Brand.pink, ink = dark ? Color.white : .black
+        let ink = dark ? Color.white : .black
         let t = still ? 0 : now, breath = breath
 
         let x = self[.x], y = self[.y], size = self[.size]
         let since = (now - burst) / 0.75, bursts = !still && since > 0 && since < 1
-        if bursts { drawBurst(in: c, since, x, y, size, spark, ink) }
+        if bursts { drawBurst(in: c, since, x, y, size, ink) }
         drawPasswordBox(in: c, t)
         drawCords(in: c, x, y, t, ink)
 
@@ -490,25 +490,25 @@ struct SetupScene: View {
         Phone.draw(in: c, y: self[.phoneY], star: 60 * pressed * (1 + 0.05 * self[.phonePulse] * sin(t * 3.2)), turn: breath * 3)
         BigPhone(y: self[.bigPhone], screen: bigScreen, old: oldScreen, arrived: self[.bigScreen], pressed: pressed, isOn: self[.phoneSwitch]).draw(in: c)
         drawLastPage(in: c, ink)
-        drawProgress(in: c, spark, ink)
+        drawProgress(in: c, ink)
         let wave = (now - sent) / 0.42
         if !still, wave > 0, wave < 1 {
             let star = mix(54, 34, wave), along = eased(wave)
             c.at(mix(sentFrom.x, x + 20, along), mix(sentFrom.y, y + 20, along) - 70 * sin(wave * .pi))
-                .drawStar(size: star, turn: wave * 220, fill: spark, line: star * 1.3 / 6, onTop: true)
+                .drawStar(size: star, turn: wave * 220, fill: Brand.pink, line: star * 1.3 / 6, onTop: true)
         }
     }
 
     private func cursor(_ t: Double, _ busy: Bool) -> Bool { !busy || still || sin(t * 7) >= -0.2 }
 
-    private func drawBurst(in c: GraphicsContext, _ since: Double, _ x: Double, _ y: Double, _ size: Double, _ spark: Color, _ ink: Color) {
+    private func drawBurst(in c: GraphicsContext, _ since: Double, _ x: Double, _ y: Double, _ size: Double, _ ink: Color) {
         let near = size * (0.3 + 0.2 * since), far = size * (0.3 + 0.3 * since.squareRoot())
         for i in 0..<12 {
             let a = Double(i * 30 + 15) * .pi / 180
             var ray = Path()
             ray.move(to: .init(x: x + cos(a) * near * 1.15, y: y + 15 + sin(a) * near))
             ray.addLine(to: .init(x: x + cos(a) * far * 1.15, y: y + 15 + sin(a) * far))
-            c.line(ray, 13 * (1 - since), i.isMultiple(of: 2) ? spark : ink)
+            c.line(ray, 13 * (1 - since), i.isMultiple(of: 2) ? Brand.pink : ink)
         }
     }
 
@@ -575,19 +575,19 @@ struct SetupScene: View {
     static func stars(_ steps: Int) -> CGRect { .init(x: 43, y: 443, width: 26 + 30 * Double(steps - 1), height: 26) }
 
     /// One star per step. A finished step throws its star down here.
-    private func drawProgress(in c: GraphicsContext, _ spark: Color, _ ink: Color) {
+    private func drawProgress(in c: GraphicsContext, _ ink: Color) {
         if let current = progress.current {
             for i in 0..<progress.steps {
                 let isCurrent = i == current, done = progress.done.contains(i) && flying?.step != i
                 let size = (isCurrent ? 22.0 : 18) * (done && isCurrent ? 1 + 0.6 * clamp(1 - (now - landed) / 0.3) : 1)
-                c.at(56 + Double(i) * 30, 456).drawStar(size: size, fill: done ? spark : isCurrent ? ink : nil,
+                c.at(56 + Double(i) * 30, 456).drawStar(size: size, fill: done ? Brand.pink : isCurrent ? ink : nil,
                                                         line: dark && done ? 0 : size * 0.95 / 6, ink: ink, onTop: true)
             }
         }
         guard let flying else { return }
         let u = clamp((now - flying.since) / 0.6), e = eased(u), size = mix(flying.size, 18, e)
         c.at(mix(flying.x, 56 + Double(flying.step) * 30, e), mix(flying.y, 456, e) - 130 * sin(u * .pi))
-            .drawStar(size: size, turn: -300 * e, fill: spark, line: size * 1.3 / 6, onTop: true)
+            .drawStar(size: size, turn: -300 * e, fill: Brand.pink, line: size * 1.3 / 6, onTop: true)
     }
 }
 

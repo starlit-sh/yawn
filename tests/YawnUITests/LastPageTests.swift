@@ -341,7 +341,7 @@ import YawnCore
                     if now.y - now.size * 0.42 > 500 { wasOut = true }
                     lowest = max(lowest, now.y); last = now.y
                 }
-                let end = Stage.pillow(in: ready, textScale: 1, dark: false)
+                let end = Stage.pillow(in: ready, textScale: 1)
                 #expect(wasOut && abs(stage.pillow.x - end.x) < 0.5 && abs(stage.pillow.y - end.y) < 0.5 && abs(stage.pillow.size - end.size) < 0.5)
                 #expect(stage.wayLeft < 0.5)
                 stage.show(.phone)
@@ -369,7 +369,7 @@ import YawnCore
         for fake in [fake(), fake([.phone: .waiting]), fake([.phone: .notNeeded]), fake([.codex: .notNeeded]), fake([.claude: .notNeeded]), terminal, noApp, off] {
             let flow = SetupFlow(controller: fake, page: .finish)
             let elements = Accessible.elements(SetupView(flow: flow, settled: true) {}.environment(\.textScale, scale)).filter { !$0.label.isEmpty }
-            let pillow = Stage.pillow(in: .ready(phone: nil), textScale: scale, dark: false), unit = pillow.size / Shapes.box
+            let pillow = Stage.pillow(in: .ready(phone: nil), textScale: scale), unit = pillow.size / Shapes.box
             let outline = CGAffineTransform(translationX: pillow.x, y: pillow.y + (433 - 256) * unit).rotated(by: pillow.tilt * .pi / 180)
                 .scaledBy(x: unit, y: unit).translatedBy(x: -256, y: -433)
             let star = Shapes.star.applying(.init(translationX: Shapes.starPlace.x, y: Shapes.starPlace.y))

@@ -59,7 +59,7 @@ struct StarSwitch: ToggleStyle {
             ZStack {
                 PillText(words: isOn ? "On" : "Off", up: isOn)
                 StarShape()
-                    .fill(isOn ? Brand.yellow : .white)
+                    .fill(.white)
                     .stroke(.black, style: .init(lineWidth: 3 * u, lineJoin: .round))
                     .frame(width: 19 * u, height: 19 * u)
                     .rotationEffect(.degrees(isOn && !still ? 576 : 0))     // as far as something this big rolls. It looks the same after.

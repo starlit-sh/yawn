@@ -299,7 +299,6 @@ struct SettingsScene: View {
         pillow.left = self[.left] * blink
         pillow.right = self[.right] * blink
         pillow.squash = self[.squash] * 0.5 - breath * 0.012 + self[.sunk] - 0.022 * Tears.sob(at: tears.time) * sobs
-        pillow.star = dark ? Brand.yellow : Brand.pink
         pillow.starScale = self[.star]
         pillow.starTurn = self[.starTurn] + breath * 4 + 3 * Tears.sob(at: tears.time - 0.5) * sobs
         pillow.look = .init(x: self[.lookX], y: self[.lookY])

@@ -101,7 +101,7 @@ struct Pillow {
     var left = 0.0, right = 0.0
     /// Flatter and wider above 0. It stays on the ground.
     var squash = 0.0
-    var star = Brand.yellow
+    var star = Brand.pink
     var starScale = 1.0, starTurn = 0.0
     /// Where it looks, from -1 to 1.
     var look = CGPoint.zero
