@@ -11,14 +11,14 @@ private struct Box {
     var home: URL { root.appending(path: ".config/opencode") }
     var plugins: URL { home.appending(path: "plugins") }
     var paths: AgentPaths {
-        AgentPaths(claude: root.appending(path: "claude"), codex: root.appending(path: "codex"), yawn: root.appending(path: "it's \"Yawn\""), betas: [.opencode: home])
+        AgentPaths(claude: root.appending(path: "claude"), codex: root.appending(path: "codex"), yawn: root.appending(path: "it's \"Yawn\""), newer: [.opencode: home])
     }
     var hooks: HookInstaller {
         var hooks = HookInstaller(paths: paths, program: program) { _ in throw HookError.agentMissing(.codex) }
         hooks.claudeCode = { AgentVersion(3, 0, 0) }
         return hooks
     }
-    var beta: OpenCode { hooks.opencode! }
+    var agent: OpenCode { hooks.opencode! }
     let program: URL
 
     init(program: URL? = nil, opened: Bool = true, plugins hasPlugins: Bool = false) throws {
@@ -30,11 +30,11 @@ private struct Box {
     /// Turned on, with the real YawnHook and an app that is there.
     static func connected() throws -> Box {
         let box = try Box(program: HookTests.hook)
-        try box.beta.turnOn()
+        try box.agent.turnOn()
         try Data(box.program.path.utf8).write(to: box.paths.app)
         return box
     }
-    func text(_ file: URL? = nil) throws -> String { try String(contentsOf: file ?? beta.file, encoding: .utf8) }
+    func text(_ file: URL? = nil) throws -> String { try String(contentsOf: file ?? agent.file, encoding: .utf8) }
     func has(_ url: URL) -> Bool { FileManager.default.fileExists(atPath: url.path) }
     func everything() throws -> [String: Data?] {
         Dictionary(uniqueKeysWithValues: try FileManager.default.subpathsOfDirectory(atPath: root.path).map { ($0, FileManager.default.contents(atPath: "\(root.path)/\($0)")) })
@@ -49,93 +49,93 @@ private struct Box {
         try Data("{ \"model\": \"a\", // mine\n \"plugins\": [\"-*\"] }".utf8).write(to: box.home.appending(path: "opencode.jsonc"))
         if hasPlugins { try Data("export default {}".utf8).write(to: box.plugins.appending(path: "mine.ts")) }
         let before = try box.everything()
-        #expect(!box.beta.isOn)
-        try box.beta.turnOn()
-        #expect(box.beta.isOn && box.beta.isFound && box.hooks.status(of: .opencode) == .installed)
+        #expect(!box.agent.isOn)
+        try box.agent.turnOn()
+        #expect(box.agent.isOn && box.agent.isFound && box.hooks.status(of: .opencode) == .installed)
         let on = try box.everything()
         #expect(Set(on.keys).subtracting(before.keys).filter { $0.hasPrefix(".config") } == Set([".config/opencode/plugins/yawn.js"] + (hasPlugins ? [] : [".config/opencode/plugins"])))
         #expect(before.allSatisfy { on[$0] == $1 })
-        try box.beta.turnOn(); box.hooks.refresh()
+        try box.agent.turnOn(); box.hooks.refresh()
         #expect(try box.everything().filter { $0.key.hasPrefix(".config") } == on.filter { $0.key.hasPrefix(".config") }, "once is enough")
-        try box.beta.turnOff()
+        try box.agent.turnOff()
         #expect(try box.everything().filter { !["it's \"Yawn\"", "it's \"Yawn\"/bin"].contains($0.key) } == before)
-        try box.beta.turnOff()
+        try box.agent.turnOff()
     }
 
     @Test func leavesAFolderThatIsInUseByNow() throws {
         let box = try Box(); defer { box.remove() }
-        try box.beta.turnOn()
+        try box.agent.turnOn()
         try Data("1".utf8).write(to: box.plugins.appending(path: "mine.ts"))
-        try box.beta.turnOff()
+        try box.agent.turnOff()
         #expect(try FileManager.default.contentsOfDirectory(atPath: box.plugins.path) == ["mine.ts"])
     }
 
     @Test(arguments: ["", "export default { id: \"yawn\" }"]) func neverTouchesAFileThatIsNotItsOwn(text: String) throws {
         let box = try Box(plugins: true); defer { box.remove() }
-        try Data(text.utf8).write(to: box.beta.file)
+        try Data(text.utf8).write(to: box.agent.file)
         let before = try box.everything()
-        #expect(throws: HookError.unreadable("yawn.js")) { try box.beta.turnOn() }
-        #expect(!box.beta.isOn)
+        #expect(throws: HookError.unreadable("yawn.js")) { try box.agent.turnOn() }
+        #expect(!box.agent.isOn)
         box.hooks.refresh()
-        try box.beta.turnOff()      // removing Yawn, although nobody ever turned it on
+        try box.agent.turnOff()      // removing Yawn, although nobody ever turned it on
         #expect(try box.everything() == before)
         #expect(HookError.unreadable("yawn.js").errorDescription == "Yawn couldn't read a file that OpenCode uses (yawn.js), so nothing was changed. Fix that file, then try again.")
     }
 
     @Test func oneThatSomebodyChangedIsTheirs() throws {
         let box = try Box(); defer { box.remove() }
-        try box.beta.turnOn()
+        try box.agent.turnOn()
         let changed = try box.text() + "// mine"
-        try Data(changed.utf8).write(to: box.beta.file)
-        #expect(!box.beta.isOn)
-        #expect(throws: HookError.unreadable("yawn.js")) { try box.beta.turnOn() }
+        try Data(changed.utf8).write(to: box.agent.file)
+        #expect(!box.agent.isOn)
+        #expect(throws: HookError.unreadable("yawn.js")) { try box.agent.turnOn() }
         box.hooks.refresh()
-        try box.beta.turnOff()
+        try box.agent.turnOff()
         #expect(try box.text() == changed)
     }
 
     /// A newer Yawn knows the file of the one before.
     @Test func anUpdateBringsTheNewOne() throws {
         let box = try Box(); defer { box.remove() }
-        try box.beta.turnOn()
+        try box.agent.turnOn()
         let new = try box.text(), old = new.replacing("5000", with: "4000")
-        var note = try JSONSerialization.jsonObject(with: Data(contentsOf: box.beta.record)) as! [String: Any]
+        var note = try JSONSerialization.jsonObject(with: Data(contentsOf: box.agent.record)) as! [String: Any]
         note["plugin"] = old
-        try JSONSerialization.data(withJSONObject: note).write(to: box.beta.record)
-        try Data(old.utf8).write(to: box.beta.file)
-        #expect(box.beta.isOn)
+        try JSONSerialization.data(withJSONObject: note).write(to: box.agent.record)
+        try Data(old.utf8).write(to: box.agent.file)
+        #expect(box.agent.isOn)
         box.hooks.refresh()
-        #expect(try box.text() == new && box.beta.isOn)
-        try box.beta.turnOff()
+        #expect(try box.text() == new && box.agent.isOn)
+        try box.agent.turnOff()
         #expect(!box.has(box.plugins), "it still knows who made the folder")
     }
 
     /// Deleted by hand. The next start must not bring it back.
     @Test func whatTheUserDeletedStaysAway() throws {
         let box = try Box(); defer { box.remove() }
-        try box.beta.turnOn()
-        try FileManager.default.removeItem(at: box.beta.file)
+        try box.agent.turnOn()
+        try FileManager.default.removeItem(at: box.agent.file)
         box.hooks.refresh()
-        #expect(!box.beta.isOn && !box.has(box.beta.file))
-        try box.beta.turnOff()
-        #expect(!box.has(box.beta.record) && !box.has(box.paths.hook))
+        #expect(!box.agent.isOn && !box.has(box.agent.file))
+        try box.agent.turnOff()
+        #expect(!box.has(box.agent.record) && !box.has(box.paths.hook))
     }
 
     @Test func aFolderItMayNotChangeAndALinkToNowhere() throws {
         let box = try Box(plugins: true), files = FileManager.default; defer { box.remove() }
         try files.setAttributes([.posixPermissions: 0o555], ofItemAtPath: box.plugins.path)
-        #expect(throws: HookError.notAllowed(box.plugins.path)) { try box.beta.turnOn() }
-        #expect(!box.has(box.beta.record) && !box.has(box.paths.hook) && !box.has(box.beta.file))
+        #expect(throws: HookError.notAllowed(box.plugins.path)) { try box.agent.turnOn() }
+        #expect(!box.has(box.agent.record) && !box.has(box.paths.hook) && !box.has(box.agent.file))
         try files.setAttributes([.posixPermissions: 0o755], ofItemAtPath: box.plugins.path)
-        try files.createSymbolicLink(at: box.beta.file, withDestinationURL: box.root.appending(path: "gone.js"))
-        #expect(throws: HookError.unreadable("yawn.js")) { try box.beta.turnOn() }
-        #expect(!box.has(box.root.appending(path: "gone.js")) && !box.has(box.beta.record))
+        try files.createSymbolicLink(at: box.agent.file, withDestinationURL: box.root.appending(path: "gone.js"))
+        #expect(throws: HookError.unreadable("yawn.js")) { try box.agent.turnOn() }
+        #expect(!box.has(box.root.appending(path: "gone.js")) && !box.has(box.agent.record))
     }
 
     /// Before its first start there is nothing to connect to.
     @Test func neverMakesOpenCodesOwnFolder() throws {
         let box = try Box(opened: false); defer { box.remove() }
-        #expect(throws: HookError.agentMissing(.opencode)) { try box.beta.turnOn() }
+        #expect(throws: HookError.agentMissing(.opencode)) { try box.agent.turnOn() }
         #expect(!box.has(box.home))
         #expect(HookError.agentMissing(.opencode).errorDescription == "Open OpenCode once so it can set itself up, then try again.")
     }
@@ -146,14 +146,14 @@ private struct Box {
         try FileManager.default.createDirectory(at: box.paths.claude, withIntermediateDirectories: true)
         try box.hooks.install(for: .claude)
         let claude = try Data(contentsOf: box.paths.settings(.claude))
-        try box.beta.turnOn()
+        try box.agent.turnOn()
         #expect(try Data(contentsOf: box.paths.settings(.claude)) == claude)
-        try box.beta.turnOff()
+        try box.agent.turnOff()
         #expect(box.hooks.status(of: .claude) == .installed && box.has(box.paths.hook))
-        try box.beta.turnOn()
+        try box.agent.turnOn()
         try box.hooks.uninstall(for: .claude)
-        #expect(box.beta.isOn && box.has(box.paths.hook))
-        try box.beta.turnOff()
+        #expect(box.agent.isOn && box.has(box.paths.hook))
+        try box.agent.turnOff()
         #expect(!box.has(box.paths.hook))
     }
 
@@ -174,7 +174,7 @@ private struct Box {
         let with = try filesOf(true)
         #expect(with.keys.contains("claude/settings.json") && !with.keys.contains { $0.contains("opencode") })
         #expect(try filesOf(false) == with)
-        #expect(AgentKind.allCases == [.claude, .codex], "setup and the pop-ups only know these")
+        #expect(AgentKind.main == [.claude, .codex], "setup and the pop-ups only know these")
     }
 
     @Test func isOnlyFoundWhereItIs() throws {
@@ -195,8 +195,8 @@ private struct Box {
     }
 
     @Test func followsAMovedFolderForSettings() {
-        #expect(AgentPaths.standard(environment: ["XDG_CONFIG_HOME": "/other"]).betas[.opencode]?.path == "/other/opencode")
-        #expect(AgentPaths.standard(environment: [:]).betas[.opencode]?.path == FileManager.default.homeDirectoryForCurrentUser.path + "/.config/opencode")
+        #expect(AgentPaths.standard(environment: ["XDG_CONFIG_HOME": "/other"]).newer[.opencode]?.path == "/other/opencode")
+        #expect(AgentPaths.standard(environment: [:]).newer[.opencode]?.path == FileManager.default.homeDirectoryForCurrentUser.path + "/.config/opencode")
     }
 }
 
@@ -520,7 +520,7 @@ private func waits(_ commands: Int...) -> String { #"{"event":"Waits","commands"
         #expect(try !box.text(files[0].file).contains("SECRET"))
         #expect(pretend.js.evaluateScript("JSON.stringify(calls[0].slice(0, 2))").toString()
                 == String(decoding: try JSONSerialization.data(withJSONObject: [box.paths.hook.path, ["opencode", box.paths.events.path]], options: .withoutEscapingSlashes), as: UTF8.self))
-        try box.beta.turnOff()
+        try box.agent.turnOff()
         #expect(!box.has(box.paths.events), "off is off at once")
     }
 
@@ -612,7 +612,7 @@ private func waits(_ commands: Int...) -> String { #"{"event":"Waits","commands"
         var updates = monitor.sessions().makeAsyncIterator()
         #expect(await updates.next()?.map(\.id) == ["claude-a", "opencode-7"])
         #expect(!box.has(box.paths.heard(.opencode)))
-        try box.beta.turnOff()
+        try box.agent.turnOff()
         #expect(await updates.next()?.map(\.id) == ["claude-a"])
     }
 }

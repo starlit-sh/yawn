@@ -63,7 +63,7 @@ import os
     private func end(_ app: Controller) async { await app.stop(); try? FileManager.default.removeItem(at: folder) }
 
     @Test func setupConnectsEachLikeClaudeCode() async {
-        let settings = Settings(Dictionary(uniqueKeysWithValues: AgentKind.withBetas.map { ($0, .notInstalled) })), app = app(settings, Installed(Set(AgentKind.withBetas)))
+        let settings = Settings(Dictionary(uniqueKeysWithValues: AgentKind.allCases.map { ($0, .notInstalled) })), app = app(settings, Installed(Set(AgentKind.allCases)))
         await app.start()
         #expect(await until { AgentKind.offered.allSatisfy { app.steps[SetupStep($0)] == .waiting } })
         #expect(settings.work.isEmpty, "nothing before somebody goes through setup")
@@ -86,7 +86,7 @@ import os
     @Test func anUpdateConnectsWhatIsThere() async {
         let settings = Settings([.claude: .notInstalled]), installed = Installed([.claude])
         await used(settings, installed)
-        for agent in AgentKind.betas { settings[agent] = .notInstalled }
+        for agent in AgentKind.newer { settings[agent] = .notInstalled }
         installed.agents.formUnion([.grok, .antigravity])
         let app = app(settings, installed)
         await app.start()
@@ -164,14 +164,14 @@ import os
     }
 
     @Test(arguments: [false, true]) func removingYawnTakesItOutOfAll(fails: Bool) async {
-        let settings = Settings(Dictionary(uniqueKeysWithValues: AgentKind.withBetas.map { ($0, .installed) })), app = app(settings, Installed(Set(AgentKind.withBetas)))
+        let settings = Settings(Dictionary(uniqueKeysWithValues: AgentKind.allCases.map { ($0, .installed) })), app = app(settings, Installed(Set(AgentKind.allCases)))
         await app.start()
         settings.state.withLock { $0.fails = fails }
         await app.remove()
-        #expect(settings.work == AgentKind.withBetas.map { "\($0.rawValue) out" })
+        #expect(settings.work == AgentKind.allCases.map { "\($0.rawValue) out" })
         if fails {
             guard case .left(let left) = app.removal else { Issue.record("says nothing"); return await end(app) }
-            #expect(Array(left.prefix(5)) == AgentKind.withBetas.map { "Yawn is still in \($0.name)'s settings. That does nothing once the app is gone." })
+            #expect(Array(left.prefix(5)) == AgentKind.allCases.map { "Yawn is still in \($0.name)'s settings. That does nothing once the app is gone." })
         } else { #expect(app.removal == .done("Your Mac goes to sleep as usual again.")) }
         try? await Task.sleep(for: .milliseconds(80))
         #expect(settings.work.count == 5, "and none comes back")

@@ -80,7 +80,7 @@ import YawnCore
     init(status: YawnStatus = .init(), steps: [SetupStep: StepState] = [:], phoneLink: URL? = nil) {
         self.status = status
         // Only Claude Code and Codex are on this Mac, unless `steps` has more.
-        self.steps = Dictionary(uniqueKeysWithValues: SetupStep.allCases.map { step in (step, AgentKind.betas.contains { $0 == step.agent } ? .notNeeded : .waiting) }).merging(steps) { $1 }
+        self.steps = Dictionary(uniqueKeysWithValues: SetupStep.allCases.map { step in (step, AgentKind.newer.contains { $0 == step.agent } ? .notNeeded : .waiting) }).merging(steps) { $1 }
         self.phoneLink = phoneLink
     }
 

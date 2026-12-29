@@ -191,7 +191,7 @@ private struct FakeSensors: MacSensing {
         for _ in 0..<400 {
             switch Int.random(in: 0..<8, using: &random) {
             case 0...2:
-                w.agents.input.yield(AgentKind.withBetas.filter { _ in Bool.random() }.map { agent in
+                w.agents.input.yield(AgentKind.allCases.filter { _ in Bool.random() }.map { agent in
                     AgentSession(id: Bool.random() ? AgentSession.guess(agent) : "\(agent.rawValue)-\(secret)", agent: agent, state: Bool.random() ? .working : .waitingForUser,
                                  since: w.clock.now, runningCommands: Int.random(in: 0...2),
                                  question: Bool.random() ? AgentQuestion(session: secret, agent: agent, asked: w.clock.steady, pid: 4242) : nil)
@@ -292,7 +292,7 @@ private struct FakeSensors: MacSensing {
 // MARK: - The normal day
 
 @MainActor struct CoordinatorTests {
-    @Test(arguments: AgentKind.withBetas) func holdsRenewsAndSleepsOnce(kind: AgentKind) async {
+    @Test(arguments: AgentKind.allCases) func holdsRenewsAndSleepsOnce(kind: AgentKind) async {
         let w = await World()
         #expect(w.blocker.calls.isEmpty && w.clock.waiting == 0)
         await w.agent(kind, .working)
@@ -339,12 +339,12 @@ private struct FakeSensors: MacSensing {
     // MARK: - Waking from the iPhone
 
     /// An older Wake Mac has a sentence for each of the others. Without one it says nothing, but "none is working" would be wrong.
-    @Test func onlyTellsTheIPhoneAboutABetaThatIsAlone() async {
+    @Test func onlyTellsTheIPhoneAboutANewerAgentThatIsAlone() async {
         let w = await World()
         func told() async -> [AgentKind]? { await w.phone.ask?(.wake(w.clock.now)).agents }
-        for beta in AgentKind.betas {
-            await w.agent(beta, .working)
-            #expect(await told() == [beta])
+        for agent in AgentKind.newer {
+            await w.agent(agent, .working)
+            #expect(await told() == [agent])
         }
         w.agents.input.yield([AgentKind.opencode, .claude].map { AgentSession(id: "\($0)", agent: $0, state: .working, since: w.clock.now) })
         await w.settle()
@@ -356,8 +356,8 @@ private struct FakeSensors: MacSensing {
     @Test func everyAnswerAboutAgentsHasASentenceOnTheIPhone() async throws {
         let script = try String(contentsOf: URL(filePath: #filePath).deletingLastPathComponent().appending(path: "../../iphone/make-shortcuts.py"), encoding: .utf8)
         let w = await World()
-        for some in 1..<(1 << AgentKind.withBetas.count) {
-            let working = AgentKind.withBetas.enumerated().filter { some >> $0.offset & 1 == 1 }.map(\.element)
+        for some in 1..<(1 << AgentKind.allCases.count) {
+            let working = AgentKind.allCases.enumerated().filter { some >> $0.offset & 1 == 1 }.map(\.element)
             w.agents.input.yield(working.map { AgentSession(id: "\($0)", agent: $0, state: .working, since: w.clock.now) })
             await w.settle()
             let told = try #require(await w.phone.ask?(.wake(w.clock.now)).agents)

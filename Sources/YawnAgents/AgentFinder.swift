@@ -55,7 +55,7 @@ public struct AgentFinder: Sendable {
     /// answer is about to be shown.
     public func installed() -> [InstalledAgent] {
         let folders = folders()
-        return AgentKind.allCases.compactMap { agent in
+        return AgentKind.main.compactMap { agent in
             guard let command = Self.known[agent]?.command else { return nil }
             let found = InstalledAgent(agent: agent, command: folders.lazy.map { $0.appending(path: command) }.first(where: isProgram),
                                        app: app(of: agent))

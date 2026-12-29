@@ -208,7 +208,7 @@ private struct Desk: Surroundings {
         await settle()
     }
     private func tellMac() { senses.lidIsClosed = state.lidClosedSince != nil; senses.mac.continuation.yield(state) }
-    private func tellAgents() { senses.agents.continuation.yield(AgentKind.allCases.compactMap { sessions[$0] }) }
+    private func tellAgents() { senses.agents.continuation.yield(AgentKind.main.compactMap { sessions[$0] }) }
 
     /// Lets everything that is ready run, here and on other threads.
     private func settle(_ turns: Int = 60) async {
@@ -264,7 +264,7 @@ private struct Desk: Surroundings {
         func last(_ says: Bool, _ isTrue: Bool, _ what: String) { if says, !isTrue { lies.append("the last page says that \(what)") } }
         last(page.ending == .notAllowed && !page.isUpdate, maybeHelper, "Yawn can't keep the Mac awake")
         last(page.ending == .ready, helperIs == .works, "Yawn is ready")
-        last(page.ending == .notConnected, !AgentKind.allCases.contains { hooks.status(of: $0) == .installed }, "no agent is connected")
+        last(page.ending == .notConnected, !AgentKind.main.contains { hooks.status(of: $0) == .installed }, "no agent is connected")
         last(phone == .works, !isOffline, "the iPhone can wake the Mac")
         last(phone == .later, isOffline, "the iPhone can't wake the Mac now")
         return lies

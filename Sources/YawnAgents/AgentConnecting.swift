@@ -3,8 +3,8 @@ import Foundation
 /// An agent whose connection is a type of its own. Everything here reads or changes files.
 ///
 /// To add one, write a type like `OpenCode`. Then add it to `AgentKind`, to `SetupStep`, to `AgentPaths.standard`, to
-/// `HookInstaller.betas`, and its sessions to `AgentMonitor`. YawnHook has to understand what it sends.
-public protocol BetaConnecting: Sendable {
+/// `HookInstaller.newer`, and its sessions to `AgentMonitor`. YawnHook has to understand what it sends.
+public protocol AgentConnecting: Sendable {
     /// Whether it's on this Mac, or something of Yawn's is left from when it was.
     var isFound: Bool { get }
     /// Whether it was opened on this Mac before. Until then, it has no folder for Yawn's settings.
@@ -19,8 +19,8 @@ public protocol BetaConnecting: Sendable {
     func refresh()
 }
 
-/// How long a beta counts as working if nothing says that it's done.
-enum BetaLimits {
+/// How long one of the newer agents counts as working if nothing says that it's done.
+enum AgentLimits {
     /// A chat without news. The agent may hang, or the last event got lost. Nothing tells that apart from a long answer.
     static let patience: TimeInterval = 900
     /// A command that the chat waits for, and what goes on in the background after a reply. Longer only if it keeps the
@@ -28,8 +28,8 @@ enum BetaLimits {
     static let longest: TimeInterval = 3600
 }
 
-/// What the betas share with the other agents.
-struct BetaTools: Sendable {
+/// What the newer agents share with the other agents.
+struct AgentTools: Sendable {
     let paths: AgentPaths
     let finder: AgentFinder
     let installProgram: @Sendable () throws -> Void

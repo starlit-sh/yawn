@@ -6,13 +6,13 @@ public struct AgentPaths: Sendable, Equatable {
     public var claude, codex, yawn: URL
     /// Where Yawn looks for more folders of Claude Code, such as `~/.claude-work`. Nil if only `claude` counts.
     var home: URL?
-    /// The folder of each beta. Yawn has nothing to do with one that is missing here.
-    var betas: [AgentKind: URL]
-    /// The folder of Grok Build's app. The one in `betas` is that of its Terminal program.
+    /// The folder of each of the newer agents. Yawn has nothing to do with one that is missing here.
+    var newer: [AgentKind: URL]
+    /// The folder of Grok Build's app. The one in `newer` is that of its Terminal program.
     var grokApp: URL?
 
-    public init(claude: URL, codex: URL, yawn: URL, home: URL? = nil, betas: [AgentKind: URL] = [:], grokApp: URL? = nil) {
-        self.claude = claude; self.codex = codex; self.yawn = yawn; self.home = home; self.betas = betas; self.grokApp = grokApp
+    public init(claude: URL, codex: URL, yawn: URL, home: URL? = nil, newer: [AgentKind: URL] = [:], grokApp: URL? = nil) {
+        self.claude = claude; self.codex = codex; self.yawn = yawn; self.home = home; self.newer = newer; self.grokApp = grokApp
     }
 
     /// Uses the folders set in CLAUDE_CONFIG_DIR, CODEX_HOME, GROK_HOME and XDG_CONFIG_HOME. Yawn doesn't see these variables if they are only set in a shell
@@ -24,7 +24,7 @@ public struct AgentPaths: Sendable, Equatable {
             return URL(fileURLWithPath: custom, isDirectory: true)
         }
         return AgentPaths(claude: folder("CLAUDE_CONFIG_DIR", ".claude"), codex: folder("CODEX_HOME", ".codex"), yawn: usualYawn, home: home,
-                          betas: [.antigravity: home.appending(path: ".gemini"), .grok: folder("GROK_HOME", ".grok"), .opencode: folder("XDG_CONFIG_HOME", ".config").appending(path: "opencode")],
+                          newer: [.antigravity: home.appending(path: ".gemini"), .grok: folder("GROK_HOME", ".grok"), .opencode: folder("XDG_CONFIG_HOME", ".config").appending(path: "opencode")],
                           grokApp: home.appending(path: ".cursor"))
     }
 

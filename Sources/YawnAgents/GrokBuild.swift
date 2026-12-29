@@ -23,7 +23,7 @@ public struct GrokBuild: GrokPart {
 
     /// `~/.grok`. Grok Build makes it at its first start.
     let home: URL
-    let tools: BetaTools
+    let tools: AgentTools
 
     private var paths: AgentPaths { tools.paths }
     private var folder: URL { home.appending(path: "hooks") }
@@ -100,7 +100,7 @@ public struct GrokBuild: GrokPart {
 
     /// Each chat, by the last thing that YawnHook made of its events: "Works", "Asks", "Waits" or "Ended". A subagent has a session
     /// of its own that doesn't say whose it is. So its news counts for every chat of the same process that is at work, and it is
-    /// never listed itself. `BetaLimits` end a turn whose end never comes. A minute after the end, Grok Build also says that it
+    /// never listed itself. `AgentLimits` end a turn whose end never comes. A minute after the end, Grok Build also says that it
     /// is idle. The app says less: neither that it asks something, nor what still runs, nor that it is idle.
     static func sessions(_ events: [AgentEvent], _ clock: Clock, isRunning: (pid_t, TimeInterval) -> Bool = ProcessSnapshot.isRunning,
                          runsCommand: (_ pid: pid_t, _ since: TimeInterval, _ hard: Bool) -> Bool = { ProcessSnapshot.runsCommand($0, since: $1, hard: $2) }) -> [AgentSession] {
@@ -116,14 +116,14 @@ public struct GrokBuild: GrokPart {
             let id = "grok-\(last.session)", isGone = last.pid.map { !isRunning($0, last.started ?? 0) } ?? false
             let news = known.filter { ($0.by != nil || last.app == true && $0.event == "Works" && isHelper($0)) && $0.app == last.app && $0.pid == last.pid && $0.started == last.started }.map(\.awake).reduce(last.awake, max)
             let age = clock.now.awake - news, goesOn = last.event == "Waits" && last.goesOn == true
-            func runs(since: TimeInterval) -> Bool { last.pid.map { runsCommand($0, since, age >= BetaLimits.longest) } ?? false }
+            func runs(since: TimeInterval) -> Bool { last.pid.map { runsCommand($0, since, age >= AgentLimits.longest) } ?? false }
             let works = switch last.event {
             case _ where isGone: false
             // What still runs after a reply. Grok Build doesn't say what it is, and it may have begun long ago.
-            case "Waits" where goesOn: age < BetaLimits.longest || runs(since: 0)
-            case "Works": age < BetaLimits.patience || runs(since: last.began ?? last.awake)
+            case "Waits" where goesOn: age < AgentLimits.longest || runs(since: 0)
+            case "Works": age < AgentLimits.patience || runs(since: last.began ?? last.awake)
             // Nothing says that the user has allowed a command, but then it runs. Or a subagent goes on meanwhile.
-            case "Asks": news > last.awake && age < BetaLimits.patience || runs(since: last.began ?? last.awake)
+            case "Asks": news > last.awake && age < AgentLimits.patience || runs(since: last.began ?? last.awake)
             default: false
             }
             // The time of the last event would look like news every time, so it's only there once the work is over.

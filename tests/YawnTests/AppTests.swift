@@ -64,7 +64,7 @@ private final class Hooks: HookInstalling, @unchecked Sendable {
     private let now = OSAllocatedUnfairLock<[AgentKind: HookStatus]>(initialState: [.claude: .notInstalled, .codex: .agentMissing])
     var afterInstall = HookStatus.installed, fails = false, looks = 0
     func status(of agent: AgentKind) -> HookStatus { looks += 1; return states[agent] ?? .agentMissing }
-    func refresh() { slow?.wait(); note("refresh"); for agent in AgentKind.allCases where states[agent] == .outdated { states[agent] = .installed } }
+    func refresh() { slow?.wait(); note("refresh"); for agent in AgentKind.main where states[agent] == .outdated { states[agent] = .installed } }
     func install(for agent: AgentKind) throws { note("install"); if fails { throw Failure() }; states[agent] = afterInstall }
     func uninstall(for agent: AgentKind) throws {
         note("uninstall")
@@ -2229,7 +2229,7 @@ private final class StoppedClock: TimeKeeping, @unchecked Sendable {
         #expect(w.hooks.order.isEmpty)
         slow.signal()
         await change.value
-        #expect(w.hooks.order == ["refresh"] + (removes ? AgentKind.withBetas.map { _ in "uninstall" } : ["install"]) && w.hooks.onMain.isEmpty)
+        #expect(w.hooks.order == ["refresh"] + (removes ? AgentKind.allCases.map { _ in "uninstall" } : ["install"]) && w.hooks.onMain.isEmpty)
         await w.end()
     }
 

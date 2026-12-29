@@ -89,7 +89,7 @@ public struct HookInstaller: HookInstalling {
 
     /// `paths.claude` is Claude Code's usual folder. `others` has the rest.
     private(set) var paths: AgentPaths
-    /// Only one thread at a time may change Claude Code's or a beta's settings.
+    /// Only one thread at a time may change Claude Code's or a newer agent's settings.
     private let lock = NSRecursiveLock()
     private let program: URL
     private let codex: @Sendable ([String]) throws -> Void
@@ -128,30 +128,30 @@ public struct HookInstaller: HookInstalling {
                     codex: codex, codexVersion: codexVersion, save: { try save($0, to: $1, replacing: $2) })
     }
 
-    /// The betas on this Mac.
-    public func foundBetas() -> [AgentKind] { AgentKind.offered.filter { betas[$0]?.isFound == true } }
+    /// The newer agents on this Mac.
+    public func foundNewer() -> [AgentKind] { AgentKind.offered.filter { newer[$0]?.isFound == true } }
 
-    /// The rest of this file isn't about the betas. They only run the same YawnHook.
-    public var betas: [AgentKind: any BetaConnecting] {
-        var all: [AgentKind: any BetaConnecting] = [:]
+    /// The rest of this file isn't about the newer agents. They only run the same YawnHook.
+    public var newer: [AgentKind: any AgentConnecting] {
+        var all: [AgentKind: any AgentConnecting] = [:]
         all[.antigravity] = antigravity
         all[.grok] = grok
         all[.opencode] = opencode
         return all
     }
-    var antigravity: Antigravity? { paths.betas[.antigravity].map { Antigravity(home: $0, tools: betaTools) } }
+    var antigravity: Antigravity? { paths.newer[.antigravity].map { Antigravity(home: $0, tools: agentTools) } }
 
     var grok: GrokBoth? {
         let both: [(any GrokPart)?] = [grokTerminal, grokApp], parts = both.compactMap { $0 }
         return parts.isEmpty ? nil : GrokBoth(parts: parts)
     }
-    var grokTerminal: GrokBuild? { paths.betas[.grok].map { GrokBuild(home: $0, tools: betaTools) } }
-    var grokApp: GrokApp? { paths.grokApp.map { GrokApp(home: $0, tools: betaTools) } }
+    var grokTerminal: GrokBuild? { paths.newer[.grok].map { GrokBuild(home: $0, tools: agentTools) } }
+    var grokApp: GrokApp? { paths.grokApp.map { GrokApp(home: $0, tools: agentTools) } }
 
-    var opencode: OpenCode? { paths.betas[.opencode].map { OpenCode(home: $0, tools: betaTools) } }
+    var opencode: OpenCode? { paths.newer[.opencode].map { OpenCode(home: $0, tools: agentTools) } }
 
-    private var betaTools: BetaTools {
-        BetaTools(paths: paths, finder: AgentFinder(), installProgram: { try installProgram(); paths.noteApp(program) }, removeProgram: removeProgram,
+    private var agentTools: AgentTools {
+        AgentTools(paths: paths, finder: AgentFinder(), installProgram: { try installProgram(); paths.noteApp(program) }, removeProgram: removeProgram,
                   save: { try save($0, to: $1, replacing: $2) })
     }
 
@@ -159,9 +159,9 @@ public struct HookInstaller: HookInstalling {
 
     /// An agent that works without sending events doesn't count as connected, whatever its settings say.
     public func status(of agent: AgentKind) -> HookStatus {
-        if AgentKind.betas.contains(agent) {
-            guard let beta = betas[agent] else { return .agentMissing }
-            return beta.isOn ? .installed : beta.isOpened ? .notInstalled : .agentMissing
+        if AgentKind.newer.contains(agent) {
+            guard let newer = newer[agent] else { return .agentMissing }
+            return newer.isOn ? .installed : newer.isOpened ? .notInstalled : .agentMissing
         }
         let status = settingsStatus(of: agent)
         return status == .installed && heard(agent) == false ? .silent : status
@@ -241,9 +241,9 @@ public struct HookInstaller: HookInstalling {
     // MARK: Install and uninstall
 
     public func install(for agent: AgentKind) throws {
-        if AgentKind.betas.contains(agent) {
-            guard let beta = betas[agent] else { throw HookError.agentMissing(agent) }
-            return try lock.withLock { do { try beta.turnOn() } catch { throw HookError(error) ?? error } }
+        if AgentKind.newer.contains(agent) {
+            guard let newer = newer[agent] else { throw HookError.agentMissing(agent) }
+            return try lock.withLock { do { try newer.turnOn() } catch { throw HookError(error) ?? error } }
         }
         do {
             if heard(agent) == false {      // the user tries again
@@ -307,9 +307,9 @@ public struct HookInstaller: HookInstalling {
     /// different entries and the ones Yawn added before are all still there. Entries the user removed are never put back.
     public func refresh() {
         if plugin.isInstalled { try? add(to: .codex) }
-        guard ([self] + others).contains(where: \.hasEntries) || hasBeta else { return }
+        guard ([self] + others).contains(where: \.hasEntries) || hasNewer else { return }
         try? installProgram()
-        lock.withLock { betas.values.forEach { $0.refresh() } }
+        lock.withLock { newer.values.forEach { $0.refresh() } }
         followClaudeCode()
     }
 
@@ -340,7 +340,7 @@ public struct HookInstaller: HookInstalling {
     }
 
     public func uninstall(for agent: AgentKind) throws {
-        if AgentKind.betas.contains(agent) { return try lock.withLock { try betas[agent]?.turnOff() ?? () } }
+        if AgentKind.newer.contains(agent) { return try lock.withLock { try newer[agent]?.turnOff() ?? () } }
         try? FileManager.default.removeItem(at: paths.heard(agent))
         defer { removeProgram() }
         if agent == .codex { return exists(paths.codex) ? try plugin.uninstall() : () }
@@ -369,10 +369,10 @@ public struct HookInstaller: HookInstalling {
     }
 
     private func removeProgram() {
-        if !isUsed, !hasBeta { for file in [paths.hook, paths.app, paths.events] { try? FileManager.default.removeItem(at: file) } }
+        if !isUsed, !hasNewer { for file in [paths.hook, paths.app, paths.events] { try? FileManager.default.removeItem(at: file) } }
     }
 
-    private var hasBeta: Bool { betas.values.contains(where: \.isThere) }
+    private var hasNewer: Bool { newer.values.contains(where: \.isThere) }
 
     private var isUsed: Bool {
         plugin.isInstalled || hasEntries || exists(paths.settings(.claude)) && (try? read(.claude, allowingExtraComma: true)) == nil || others.contains { $0.hasEntries || $0.isKnown }

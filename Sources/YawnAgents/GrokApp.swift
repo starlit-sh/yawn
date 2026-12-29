@@ -18,7 +18,7 @@ struct GrokApp: GrokPart {
 
     /// `~/.cursor`. The app makes it at its first start.
     let home: URL
-    let tools: BetaTools
+    let tools: AgentTools
 
     var file: URL { home.appending(path: "hooks.json") }
     var record: URL { tools.paths.yawn.appending(path: "hooks-grok-app.json") }
@@ -142,13 +142,13 @@ struct GrokApp: GrokPart {
 }
 
 /// One of the two forms of Grok Build. Each has its own file for hooks.
-protocol GrokPart: BetaConnecting {
+protocol GrokPart: AgentConnecting {
     var home: URL { get }
     var record: URL { get }
 }
 
 /// Both have the same name, so they count as one agent. It connects those that have been opened on this Mac, all or none of them.
-public struct GrokBoth: BetaConnecting {
+public struct GrokBoth: AgentConnecting {
     let parts: [any GrokPart]
 
     private func exists(_ url: URL) -> Bool { FileManager.default.fileExists(atPath: url.path) }

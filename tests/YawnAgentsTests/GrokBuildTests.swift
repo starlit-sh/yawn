@@ -11,14 +11,14 @@ private struct Box {
     var home: URL { root.appending(path: ".grok") }
     var folder: URL { home.appending(path: "hooks") }
     var paths: AgentPaths {
-        AgentPaths(claude: root.appending(path: "claude"), codex: root.appending(path: "codex"), yawn: root.appending(path: "it's \"Yawn\""), betas: [.grok: home])
+        AgentPaths(claude: root.appending(path: "claude"), codex: root.appending(path: "codex"), yawn: root.appending(path: "it's \"Yawn\""), newer: [.grok: home])
     }
     var hooks: HookInstaller {
         var hooks = HookInstaller(paths: paths, program: program) { _ in throw HookError.agentMissing(.codex) }
         hooks.claudeCode = { AgentVersion(3, 0, 0) }
         return hooks
     }
-    var beta: GrokBuild { hooks.grokTerminal! }
+    var agent: GrokBuild { hooks.grokTerminal! }
     let program: URL
 
     init(program: URL? = nil, opened: Bool = true, hasHooks: Bool = false) throws {
@@ -29,11 +29,11 @@ private struct Box {
     /// Turned on, with the real YawnHook and an app that is there.
     static func connected() throws -> Box {
         let box = try Box(program: HookTests.hook)
-        try box.beta.turnOn()
+        try box.agent.turnOn()
         try Data(box.program.path.utf8).write(to: box.paths.app)
         return box
     }
-    func text(_ file: URL? = nil) throws -> String { try String(contentsOf: file ?? beta.file, encoding: .utf8) }
+    func text(_ file: URL? = nil) throws -> String { try String(contentsOf: file ?? agent.file, encoding: .utf8) }
     func has(_ url: URL) -> Bool { FileManager.default.fileExists(atPath: url.path) }
     func everything() throws -> [String: Data?] {
         Dictionary(uniqueKeysWithValues: try FileManager.default.subpathsOfDirectory(atPath: root.path).map { ($0, FileManager.default.contents(atPath: "\(root.path)/\($0)")) })
@@ -48,7 +48,7 @@ private struct Box {
                  as: event, shell)
     }
     func send(_ json: String, as event: String, _ shell: String = "/bin/sh") throws {
-        let all = try JSONSerialization.jsonObject(with: Data(contentsOf: beta.file)) as! [String: [String: [[String: [[String: Any]]]]]]
+        let all = try JSONSerialization.jsonObject(with: Data(contentsOf: agent.file)) as! [String: [String: [[String: [[String: Any]]]]]]
         try run(all["hooks"]![event]![0]["hooks"]![0]["command"] as! String, json, shell)
     }
     /// Must print nothing and end with 0, because Grok Build could take anything else for a decision.
@@ -86,26 +86,26 @@ private struct Box {
         try Data("[ui]\n# mine\n".utf8).write(to: box.home.appending(path: "config.toml"))
         if hasHooks { try Data("{ \"hooks\": {} }".utf8).write(to: box.folder.appending(path: "mine.json")) }
         let before = try box.everything()
-        #expect(!box.beta.isOn)
-        try box.beta.turnOn()
-        #expect(box.beta.isOn && box.beta.isFound && box.beta.isThere && box.hooks.status(of: .grok) == .installed)
+        #expect(!box.agent.isOn)
+        try box.agent.turnOn()
+        #expect(box.agent.isOn && box.agent.isFound && box.agent.isThere && box.hooks.status(of: .grok) == .installed)
         let on = try box.everything()
         #expect(Set(on.keys).subtracting(before.keys).filter { $0.hasPrefix(".grok") } == Set([".grok/hooks/yawn.json"] + (hasHooks ? [] : [".grok/hooks"])))
         #expect(before.allSatisfy { on[$0] == $1 })
-        let noted = try FileManager.default.attributesOfItem(atPath: box.beta.record.path)[.modificationDate] as? Date
-        try box.beta.turnOn(); box.hooks.refresh()
+        let noted = try FileManager.default.attributesOfItem(atPath: box.agent.record.path)[.modificationDate] as? Date
+        try box.agent.turnOn(); box.hooks.refresh()
         #expect(try box.everything().filter { $0.key.hasPrefix(".grok") } == on.filter { $0.key.hasPrefix(".grok") }, "once is enough")
-        #expect(try FileManager.default.attributesOfItem(atPath: box.beta.record.path)[.modificationDate] as? Date == noted, "YawnHook goes by this date")
-        try box.beta.turnOff()
+        #expect(try FileManager.default.attributesOfItem(atPath: box.agent.record.path)[.modificationDate] as? Date == noted, "YawnHook goes by this date")
+        try box.agent.turnOff()
         #expect(try box.everything().filter { !["it's \"Yawn\"", "it's \"Yawn\"/bin"].contains($0.key) } == before)
-        try box.beta.turnOff()
+        try box.agent.turnOff()
     }
 
     /// As in the guide: events, groups, commands with seconds.
     @Test func looksLikeInTheGuide() throws {
         let box = try Box(); defer { box.remove() }
-        try box.beta.turnOn()
-        let all = try JSONSerialization.jsonObject(with: Data(contentsOf: box.beta.file)) as? [String: [String: [[String: Any]]]]
+        try box.agent.turnOn()
+        let all = try JSONSerialization.jsonObject(with: Data(contentsOf: box.agent.file)) as? [String: [String: [[String: Any]]]]
         #expect(all?.keys.sorted() == ["hooks"] && all?["hooks"]?.keys.sorted() == GrokBuild.events.sorted())
         for (event, groups) in all?["hooks"] ?? [:] {
             let handlers = groups[0]["hooks"] as? [[String: Any]]
@@ -117,48 +117,48 @@ private struct Box {
 
     @Test func leavesAFolderThatIsInUseByNow() throws {
         let box = try Box(); defer { box.remove() }
-        try box.beta.turnOn()
+        try box.agent.turnOn()
         try Data("{}".utf8).write(to: box.folder.appending(path: "mine.json"))
-        try box.beta.turnOff()
+        try box.agent.turnOff()
         #expect(try FileManager.default.contentsOfDirectory(atPath: box.folder.path) == ["mine.json"])
     }
 
     @Test(arguments: ["", "{ \"hooks\": {} }", "{"]) func neverTouchesAFileThatIsNotItsOwn(text: String) throws {
         let box = try Box(hasHooks: true); defer { box.remove() }
-        try Data(text.utf8).write(to: box.beta.file)
+        try Data(text.utf8).write(to: box.agent.file)
         let before = try box.everything()
-        #expect(throws: HookError.unreadable("yawn.json")) { try box.beta.turnOn() }
-        #expect(!box.beta.isOn)
+        #expect(throws: HookError.unreadable("yawn.json")) { try box.agent.turnOn() }
+        #expect(!box.agent.isOn)
         box.hooks.refresh()
-        try box.beta.turnOff()
+        try box.agent.turnOff()
         #expect(try box.everything() == before)
         // Somebody changed Yawn's own.
-        try FileManager.default.removeItem(at: box.beta.file)
-        try box.beta.turnOn()
+        try FileManager.default.removeItem(at: box.agent.file)
+        try box.agent.turnOn()
         let changed = try box.text().replacing("\"timeout\": 3", with: "\"timeout\": 9")
-        try Data(changed.utf8).write(to: box.beta.file)
-        #expect(!box.beta.isOn)
-        try box.beta.turnOff()
+        try Data(changed.utf8).write(to: box.agent.file)
+        #expect(!box.agent.isOn)
+        try box.agent.turnOff()
         #expect(try box.text() == changed)
     }
 
     @Test func linksAndFoldersItMayNotChange() throws {
         let box = try Box(hasHooks: true), files = FileManager.default; defer { box.remove() }
         let away = box.root.appending(path: "a drive that isn't there")
-        try files.createSymbolicLink(at: box.beta.file, withDestinationURL: away)
-        #expect(throws: HookError.unreadable("yawn.json")) { try box.beta.turnOn() }
-        #expect(try files.destinationOfSymbolicLink(atPath: box.beta.file.path) == away.path && !box.has(away))
-        try files.removeItem(at: box.beta.file)
+        try files.createSymbolicLink(at: box.agent.file, withDestinationURL: away)
+        #expect(throws: HookError.unreadable("yawn.json")) { try box.agent.turnOn() }
+        #expect(try files.destinationOfSymbolicLink(atPath: box.agent.file.path) == away.path && !box.has(away))
+        try files.removeItem(at: box.agent.file)
         try files.setAttributes([.posixPermissions: 0o500], ofItemAtPath: box.folder.path)
         defer { try? files.setAttributes([.posixPermissions: 0o700], ofItemAtPath: box.folder.path) }
-        #expect(throws: HookError.self) { try box.beta.turnOn() }
-        #expect(!box.beta.isOn && !box.has(box.beta.record) && !box.has(box.paths.hook))
+        #expect(throws: HookError.self) { try box.agent.turnOn() }
+        #expect(!box.agent.isOn && !box.has(box.agent.record) && !box.has(box.paths.hook))
     }
 
     /// Before its first start there is nothing to connect to.
     @Test func neverMakesGrokBuildsOwnFolder() throws {
         let box = try Box(opened: false); defer { box.remove() }
-        #expect(throws: HookError.agentMissing(.grok)) { try box.beta.turnOn() }
+        #expect(throws: HookError.agentMissing(.grok)) { try box.agent.turnOn() }
         #expect(!box.has(box.home))
         #expect(HookError.agentMissing(.grok).errorDescription == "Open Grok Build once so it can set itself up, then try again.")
         #expect(HookError.unreadable("yawn.json").errorDescription?.contains("a file that Grok Build uses (yawn.json)") == true)
@@ -166,18 +166,18 @@ private struct Box {
 
     @Test func anUpdateBringsItsOldFileUpToDate() throws {
         let box = try Box(); defer { box.remove() }
-        try box.beta.turnOn()
+        try box.agent.turnOn()
         let new = try box.text(), old = new.replacing("\"timeout\": 3", with: "\"timeout\": 5")
-        try Data(old.utf8).write(to: box.beta.file)
-        var note = try JSONSerialization.jsonObject(with: Data(contentsOf: box.beta.record)) as! [String: Any]
+        try Data(old.utf8).write(to: box.agent.file)
+        var note = try JSONSerialization.jsonObject(with: Data(contentsOf: box.agent.record)) as! [String: Any]
         note["text"] = old
-        try JSONSerialization.data(withJSONObject: note).write(to: box.beta.record)
-        #expect(box.beta.isOn, "it still works")
+        try JSONSerialization.data(withJSONObject: note).write(to: box.agent.record)
+        #expect(box.agent.isOn, "it still works")
         box.hooks.refresh()
         #expect(try box.text() == new)
-        try FileManager.default.removeItem(at: box.beta.file)
+        try FileManager.default.removeItem(at: box.agent.file)
         box.hooks.refresh()
-        #expect(!box.has(box.beta.file), "somebody deleted it")
+        #expect(!box.has(box.agent.file), "somebody deleted it")
     }
 
     @Test func isOnlyFoundWhereItIs() throws {
@@ -195,8 +195,8 @@ private struct Box {
 
     @Test func itsFolderCanBeElsewhere() {
         let home = FileManager.default.homeDirectoryForCurrentUser
-        #expect(AgentPaths.standard(environment: [:]).betas[.grok] == home.appending(path: ".grok"))
-        #expect(AgentPaths.standard(environment: ["GROK_HOME": "/elsewhere"]).betas[.grok]?.path == "/elsewhere")
+        #expect(AgentPaths.standard(environment: [:]).newer[.grok] == home.appending(path: ".grok"))
+        #expect(AgentPaths.standard(environment: ["GROK_HOME": "/elsewhere"]).newer[.grok]?.path == "/elsewhere")
     }
 
     /// All agents run the same program.
@@ -204,13 +204,13 @@ private struct Box {
         let box = try Box(); defer { box.remove() }
         try FileManager.default.createDirectory(at: box.paths.claude, withIntermediateDirectories: true)
         try box.hooks.install(for: .claude)
-        try box.beta.turnOn()
-        try box.beta.turnOff()
+        try box.agent.turnOn()
+        try box.agent.turnOff()
         #expect(box.hooks.status(of: .claude) == .installed && box.has(box.paths.hook))
-        try box.beta.turnOn()
+        try box.agent.turnOn()
         try box.hooks.uninstall(for: .claude)
-        #expect(box.beta.isOn && box.has(box.paths.hook))
-        try box.beta.turnOff()
+        #expect(box.agent.isOn && box.has(box.paths.hook))
+        try box.agent.turnOff()
         #expect(!box.has(box.paths.hook))
     }
 }
@@ -409,8 +409,8 @@ private struct Box {
         let box = try Box.connected(); defer { box.remove() }
         try FileManager.default.createDirectory(at: box.paths.claude, withIntermediateDirectories: true)
         try box.hooks.install(for: .claude)     // so YawnHook stays
-        let command = box.beta.tools.command("grok UserPromptSubmit")
-        try box.beta.turnOff()
+        let command = box.agent.tools.command("grok UserPromptSubmit")
+        try box.agent.turnOff()
         try Data(box.program.path.utf8).write(to: box.paths.app)
         try box.run(command, #"{ "sessionId": "a" }"#)
         #expect(AgentEvent.read(from: box.paths.events).isEmpty)
@@ -432,7 +432,7 @@ private struct Box {
         try claude(#"{ "hook_event_name": "UserPromptSubmit", "session_id": "real" }"#)
         #expect(Set(agents()) == [.grok, .claude], "Claude Code itself")
         // Somebody deleted the file, or emptied it.
-        try Data("{}".utf8).write(to: box.beta.file)
+        try Data("{}".utf8).write(to: box.agent.file)
         try claude(grok)
         #expect(agents().filter { $0 == .claude }.count == 2)
     }
@@ -454,7 +454,7 @@ private struct Box {
         let hook = "'\(box.paths.hook.path.replacing("'", with: "'\\''"))' claude '\(box.paths.events.path.replacing("'", with: "'\\''"))'"
         try box.run(hook, grok, program.path)
         #expect(!AgentEvent.read(from: box.paths.events).contains { $0.event.agent == .claude })
-        try FileManager.default.setAttributes([.modificationDate: Date.now + 60], ofItemAtPath: box.beta.record.path)
+        try FileManager.default.setAttributes([.modificationDate: Date.now + 60], ofItemAtPath: box.agent.record.path)
         try box.run(hook, grok, program.path)
         #expect(AgentEvent.read(from: box.paths.events).contains { $0.event.agent == .claude })
     }
@@ -532,7 +532,7 @@ private struct Box {
         var updates = monitor.sessions().makeAsyncIterator()
         #expect(await updates.next()?.map(\.id) == ["claude-a", "grok-a"])
         #expect(!box.has(box.paths.heard(.grok)))
-        try box.beta.turnOff()
+        try box.agent.turnOff()
         #expect(await updates.next()?.map(\.id) == ["claude-a"], "off is off at once")
     }
 }

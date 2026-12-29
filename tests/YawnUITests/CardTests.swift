@@ -8,7 +8,7 @@ import YawnCore
 @MainActor struct CardTests {
     private static let codex = StepState.needsYou("In ChatGPT’s settings, choose Hooks, then Yawn, and click “Trust all”.")
     private static func all(_ agents: [AgentKind], on: Bool = true) -> SetupPicture { .agents(agents.map { .init(kind: $0, isOn: on) }) }
-    private static func some(_ count: Int) -> [AgentKind] { Array(AgentKind.withBetas.prefix(count)) }
+    private static func some(_ count: Int) -> [AgentKind] { Array(AgentKind.allCases.prefix(count)) }
 
     private func flow(_ steps: [SetupStep: StepState], _ page: SetupFlow.Page = .agents) -> SetupFlow {
         SetupFlow(controller: FakeController(steps: [.keepAwake: .done, .claude: .notNeeded, .codex: .notNeeded].merging(steps) { $1 }), page: page)
@@ -66,7 +66,7 @@ import YawnCore
         let stage = Stage()
         stage.show(.allowed, atOnce: true)
         stage.show(Self.all(Self.some(5)))
-        #expect(AgentKind.withBetas.allSatisfy { !(0...500).contains(stage.card($0).place.y) }, "all wait outside the window")
+        #expect(AgentKind.allCases.allSatisfy { !(0...500).contains(stage.card($0).place.y) }, "all wait outside the window")
         for _ in 0..<300 { stage.advance(by: 1 / 60) }
         let cards = Cards(5)
         #expect(abs(stage.card(.claude).place.x - cards.places[0].x) < 1 && abs(stage.card(.opencode).place.y - cards.places[4].y) < 1)
@@ -85,7 +85,7 @@ import YawnCore
     }
 
     /// Every sign can be read and drawn, also the picture that make-app.sh copies.
-    @Test(arguments: AgentKind.withBetas) func everyAgentHasItsSign(agent: AgentKind) throws {
+    @Test(arguments: AgentKind.allCases) func everyAgentHasItsSign(agent: AgentKind) throws {
         let view = Canvas { context, _ in AgentLogo.draw(agent, in: context.at(60, 60), size: 90) }.frame(width: 120, height: 120).background(.white)
         let image = NSBitmapImageRep(cgImage: try #require(ImageRenderer(content: view).cgImage))
         let inked = (0..<120).flatMap { x in (0..<120).map { (x, $0) } }.filter { x, y in
@@ -98,7 +98,7 @@ import YawnCore
     }
 
     @Test func settingsHasNoRowForThem() {
-        let few = FakeController(), many = FakeController(steps: Dictionary(uniqueKeysWithValues: AgentKind.withBetas.map { (SetupStep($0), .done) }))
+        let few = FakeController(), many = FakeController(steps: Dictionary(uniqueKeysWithValues: AgentKind.allCases.map { (SetupStep($0), .done) }))
         func words(_ fake: FakeController) -> [String] { Accessible.elements(SettingsView(controller: fake)).map(\.label) }
         #expect(words(few) == words(many) && !words(many).contains { $0.contains("Grok") || $0.lowercased().contains("beta") })
     }

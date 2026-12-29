@@ -9,14 +9,14 @@ private struct Box {
     let root = FileManager.default.temporaryDirectory.appending(path: "yawn-tests-\(UUID().uuidString)")
     var gemini: URL { root.appending(path: ".gemini") }
     var paths: AgentPaths {
-        AgentPaths(claude: root.appending(path: "claude"), codex: root.appending(path: "codex"), yawn: root.appending(path: "it's Yawn"), betas: [.antigravity: gemini])
+        AgentPaths(claude: root.appending(path: "claude"), codex: root.appending(path: "codex"), yawn: root.appending(path: "it's Yawn"), newer: [.antigravity: gemini])
     }
     var hooks: HookInstaller {
         var hooks = HookInstaller(paths: paths, program: program) { _ in throw HookError.agentMissing(.codex) }
         hooks.claudeCode = { AgentVersion(3, 0, 0) }
         return hooks
     }
-    var beta: Antigravity { hooks.antigravity! }
+    var agent: Antigravity { hooks.antigravity! }
     let program: URL
 
     init(_ text: String? = nil, program: URL? = nil, opened: Bool = true) throws {
@@ -26,10 +26,10 @@ private struct Box {
         if let text { try write(text) }
     }
     func write(_ text: String) throws {
-        try FileManager.default.createDirectory(at: beta.file.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try Data(text.utf8).write(to: beta.file)
+        try FileManager.default.createDirectory(at: agent.file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data(text.utf8).write(to: agent.file)
     }
-    func text() throws -> String { try String(contentsOf: beta.file, encoding: .utf8) }
+    func text() throws -> String { try String(contentsOf: agent.file, encoding: .utf8) }
     func has(_ url: URL) -> Bool { FileManager.default.fileExists(atPath: url.path) }
     func everything() throws -> Set<String> { Set(try FileManager.default.subpathsOfDirectory(atPath: root.path)) }
     func remove() { try? FileManager.default.removeItem(at: root) }
@@ -44,24 +44,24 @@ private struct Box {
 
     @Test(arguments: files) func takesOutExactlyWhatItPutIn(before: String) throws {
         let box = try Box(before); defer { box.remove() }
-        #expect(!box.beta.isOn && !box.beta.isThere)
-        try box.beta.turnOn()
-        #expect(box.beta.isOn && box.hooks.status(of: .antigravity) == .installed)
+        #expect(!box.agent.isOn && !box.agent.isThere)
+        try box.agent.turnOn()
+        #expect(box.agent.isOn && box.hooks.status(of: .antigravity) == .installed)
         let on = try box.text()
-        try box.beta.turnOn()
+        try box.agent.turnOn()
         #expect(try box.text() == on, "once is enough")
         box.hooks.refresh()
         #expect(try box.text() == on)
-        try box.beta.turnOff()
+        try box.agent.turnOff()
         #expect(try box.text() == before)
-        #expect(!box.has(box.paths.hook) && !box.has(box.paths.events) && !box.has(box.beta.record))
+        #expect(!box.has(box.paths.hook) && !box.has(box.paths.events) && !box.has(box.agent.record))
     }
 
     /// Antigravity is said to ignore the whole file if an entry has another shape: these three have no "hooks" around the command.
     @Test func looksLikeInTheGuide() throws {
         let box = try Box(Self.files[1]); defer { box.remove() }
-        try box.beta.turnOn()
-        let all = try JSONSerialization.jsonObject(with: Data(contentsOf: box.beta.file)) as? [String: [String: [[String: Any]]]]
+        try box.agent.turnOn()
+        let all = try JSONSerialization.jsonObject(with: Data(contentsOf: box.agent.file)) as? [String: [String: [[String: Any]]]]
         #expect(all?.keys.sorted() == ["my-linter-hook", "yawn"])
         #expect(all?["yawn"]?.keys.sorted() == ["PostInvocation", "PreInvocation", "Stop"], "nothing that decides about a tool")
         for handlers in (all?["yawn"] ?? [:]).values {
@@ -72,55 +72,55 @@ private struct Box {
     @Test func makesTheFileAndItsFolderAndRemovesBoth() throws {
         let box = try Box(); defer { box.remove() }
         let before = try box.everything()
-        try box.beta.turnOn()
-        #expect(box.beta.isOn)
-        try box.beta.turnOff()
+        try box.agent.turnOn()
+        #expect(box.agent.isOn)
+        try box.agent.turnOff()
         #expect(try box.everything().subtracting(["it's Yawn", "it's Yawn/bin"]) == before)
     }
 
     /// Antigravity saves the file too, in its own way, and somebody may have added more.
     @Test func leavesAFileThatIsInUseByNow() throws {
         let box = try Box(); defer { box.remove() }
-        try box.beta.turnOn()
-        var all = try JSONSerialization.jsonObject(with: Data(contentsOf: box.beta.file)) as! [String: Any]
+        try box.agent.turnOn()
+        var all = try JSONSerialization.jsonObject(with: Data(contentsOf: box.agent.file)) as! [String: Any]
         all["mine"] = ["Stop": [["command": "say done"]]]
-        try JSONSerialization.data(withJSONObject: all, options: [.prettyPrinted, .sortedKeys]).write(to: box.beta.file)
-        #expect(box.beta.isOn)
-        try box.beta.turnOff()
-        let left = try JSONSerialization.jsonObject(with: Data(contentsOf: box.beta.file)) as? NSDictionary
+        try JSONSerialization.data(withJSONObject: all, options: [.prettyPrinted, .sortedKeys]).write(to: box.agent.file)
+        #expect(box.agent.isOn)
+        try box.agent.turnOff()
+        let left = try JSONSerialization.jsonObject(with: Data(contentsOf: box.agent.file)) as? NSDictionary
         #expect(left == ["mine": ["Stop": [["command": "say done"]]]])
     }
 
     @Test func switchedOffInAntigravityIsOff() throws {
         let box = try Box("{ \"mine\": {} }"); defer { box.remove() }
-        try box.beta.turnOn()
+        try box.agent.turnOn()
         try box.write(try box.text().replacing("\"yawn\": {", with: "\"yawn\": { \"enabled\": false,"))
-        #expect(!box.beta.isOn && box.beta.isThere)
-        try box.beta.turnOn()
-        #expect(box.beta.isOn)
+        #expect(!box.agent.isOn && box.agent.isThere)
+        try box.agent.turnOn()
+        #expect(box.agent.isOn)
         try box.write(try box.text().replacing("\"yawn\": {", with: "\"yawn\": { \"enabled\": false,"))
-        try box.beta.turnOff()
+        try box.agent.turnOff()
         #expect(try box.text() == "{ \"mine\": {} }")
     }
 
     @Test func aCommandSomebodyChangedIsTheirs() throws {
         let box = try Box("{}"); defer { box.remove() }
-        try box.beta.turnOn()
+        try box.agent.turnOn()
         let changed = try box.text().replacing("antigravity ", with: "antigravity --mine ")
         try box.write(changed)
-        #expect(!box.beta.isOn)
-        #expect(throws: HookError.unreadable("antigravity")) { try box.beta.turnOn() }
-        try box.beta.turnOff()
+        #expect(!box.agent.isOn)
+        #expect(throws: HookError.unreadable("antigravity")) { try box.agent.turnOn() }
+        try box.agent.turnOff()
         #expect(try box.text() == changed)
     }
 
     /// As in Claude Code's settings: there is nothing in it, so nothing can get lost.
     @Test func anEmptyFileHasNoEntries() throws {
         let box = try Box(""); defer { box.remove() }
-        try box.beta.turnOn()
-        #expect(box.beta.isOn)
-        try box.beta.turnOff()
-        #expect(try box.text() == "{}\n" && !box.beta.isThere)
+        try box.agent.turnOn()
+        #expect(box.agent.isOn)
+        try box.agent.turnOff()
+        #expect(try box.text() == "{}\n" && !box.agent.isThere)
     }
 
     @Test(arguments: [
@@ -129,32 +129,32 @@ private struct Box {
     ]) func neverChangesWhatItCannotRead(text: String) throws {
         let box = try Box(text); defer { box.remove() }
         let before = try box.everything()
-        #expect(throws: HookError.unreadable("antigravity")) { try box.beta.turnOn() }
-        #expect(!box.beta.isOn && !box.beta.isThere)
+        #expect(throws: HookError.unreadable("antigravity")) { try box.agent.turnOn() }
+        #expect(!box.agent.isOn && !box.agent.isThere)
         box.hooks.refresh()
-        try box.beta.turnOff()      // removing Yawn, although nobody ever turned it on
+        try box.agent.turnOff()      // removing Yawn, although nobody ever turned it on
         #expect(try box.text() == text && box.everything() == before)
     }
 
     @Test func aFileThatBrokeLaterStaysAsItIs() throws {
         let box = try Box("{}"); defer { box.remove() }
-        try box.beta.turnOn()
+        try box.agent.turnOn()
         let broken = try box.text() + "x"
         try box.write(broken)
-        #expect(!box.beta.isOn && box.beta.isThere)
-        #expect(throws: HookError.unreadable("antigravity")) { try box.beta.turnOff() }
+        #expect(!box.agent.isOn && box.agent.isThere)
+        #expect(throws: HookError.unreadable("antigravity")) { try box.agent.turnOff() }
         #expect(try box.text() == broken && box.has(box.paths.hook), "it may still run that")
     }
 
     @Test func readOnlyLinksAndOtherSaves() throws {
         let box = try Box("{}"), files = FileManager.default; defer { box.remove() }
-        try files.setAttributes([.posixPermissions: 0o444], ofItemAtPath: box.beta.file.path)
-        #expect(throws: HookError.readOnly("antigravity")) { try box.beta.turnOn() }
-        #expect(try box.text() == "{}" && !box.has(box.beta.record) && !box.has(box.paths.hook))
-        try files.setAttributes([.posixPermissions: 0o600], ofItemAtPath: box.beta.file.path)
+        try files.setAttributes([.posixPermissions: 0o444], ofItemAtPath: box.agent.file.path)
+        #expect(throws: HookError.readOnly("antigravity")) { try box.agent.turnOn() }
+        #expect(try box.text() == "{}" && !box.has(box.agent.record) && !box.has(box.paths.hook))
+        try files.setAttributes([.posixPermissions: 0o600], ofItemAtPath: box.agent.file.path)
 
         var hooks = box.hooks
-        let file = box.beta.file
+        let file = box.agent.file
         hooks.beforeSaving = { try? Data("{ \"new\": {} }".utf8).write(to: file) }
         #expect(throws: HookError.changedMeanwhile("antigravity")) { try hooks.antigravity!.turnOn() }
         #expect(try box.text() == "{ \"new\": {} }")
@@ -162,19 +162,19 @@ private struct Box {
         let real = box.root.appending(path: "dotfiles.json")
         try files.moveItem(at: file, to: real)
         try files.createSymbolicLink(at: file, withDestinationURL: real)
-        try box.beta.turnOn()
-        #expect(try files.destinationOfSymbolicLink(atPath: file.path) == real.path && box.beta.isOn)
-        try box.beta.turnOff()
+        try box.agent.turnOn()
+        #expect(try files.destinationOfSymbolicLink(atPath: file.path) == real.path && box.agent.isOn)
+        try box.agent.turnOff()
         #expect(try String(contentsOf: real, encoding: .utf8) == "{ \"new\": {} }")
         try files.removeItem(at: real)
-        #expect(throws: HookError.unreadable("antigravity")) { try box.beta.turnOn() }
+        #expect(throws: HookError.unreadable("antigravity")) { try box.agent.turnOn() }
         #expect(try files.destinationOfSymbolicLink(atPath: file.path) == real.path && !box.has(real))
     }
 
     /// Before its first start there is nothing to connect to.
     @Test func neverMakesAntigravitysOwnFolder() throws {
         let box = try Box(opened: false); defer { box.remove() }
-        #expect(throws: HookError.agentMissing(.antigravity)) { try box.beta.turnOn() }
+        #expect(throws: HookError.agentMissing(.antigravity)) { try box.agent.turnOn() }
         #expect(!box.has(box.gemini))
         #expect(HookError.agentMissing(.antigravity).errorDescription == "Open Antigravity once so it can set itself up, then try again.")
         #expect(HookError.unreadable("antigravity").errorDescription?.contains("Antigravity's settings (hooks.json)") == true)
@@ -186,14 +186,14 @@ private struct Box {
         try FileManager.default.createDirectory(at: box.paths.claude, withIntermediateDirectories: true)
         try box.hooks.install(for: .claude)
         let claude = try Data(contentsOf: box.paths.settings(.claude))
-        try box.beta.turnOn()
+        try box.agent.turnOn()
         #expect(try Data(contentsOf: box.paths.settings(.claude)) == claude)
-        try box.beta.turnOff()
+        try box.agent.turnOff()
         #expect(box.hooks.status(of: .claude) == .installed && box.has(box.paths.hook))
-        try box.beta.turnOn()
+        try box.agent.turnOn()
         try box.hooks.uninstall(for: .claude)
-        #expect(box.beta.isOn && box.has(box.paths.hook))
-        try box.beta.turnOff()
+        #expect(box.agent.isOn && box.has(box.paths.hook))
+        try box.agent.turnOff()
         #expect(!box.has(box.paths.hook))
     }
 
@@ -216,7 +216,7 @@ private struct Box {
         let with = try filesOf(true)
         #expect(with.keys.contains("claude/settings.json") && !with.keys.contains { $0.contains("gemini") || $0.contains("antigravity") })
         #expect(try filesOf(false) == with)
-        #expect(AgentKind.allCases == [.claude, .codex], "setup and the pop-ups only know these")
+        #expect(AgentKind.main == [.claude, .codex], "setup and the pop-ups only know these")
     }
 
     @Test func isOnlyFoundWhereItIs() throws {
@@ -238,18 +238,18 @@ private struct Box {
     /// Yawn's own path never changes, but what it writes may, with a new version.
     @Test func anUpdateBringsItsOldEntriesUpToDate() throws {
         let box = try Box("{}"); defer { box.remove() }
-        try box.beta.turnOn()
+        try box.agent.turnOn()
         let new = try box.text(), old = new.replacing("antigravity ", with: "antigravity --old ")
         func write(_ text: String) throws {
             try box.write(text)
-            var note = try JSONSerialization.jsonObject(with: Data(contentsOf: box.beta.record)) as! [String: Any]
+            var note = try JSONSerialization.jsonObject(with: Data(contentsOf: box.agent.record)) as! [String: Any]
             note["commands"] = (note["commands"] as! [String]).map { $0.replacing("antigravity ", with: "antigravity --old ") }
-            try JSONSerialization.data(withJSONObject: note).write(to: box.beta.record)
+            try JSONSerialization.data(withJSONObject: note).write(to: box.agent.record)
         }
         try write(old)
-        #expect(!box.beta.isOn)
+        #expect(!box.agent.isOn)
         box.hooks.refresh()
-        #expect(try box.text() == new && box.beta.isOn)
+        #expect(try box.text() == new && box.agent.isOn)
         let off = old.replacing("\"yawn\": {", with: "\"yawn\": { \"enabled\": false,")
         try write(off)
         box.hooks.refresh()
@@ -273,7 +273,7 @@ private struct Box {
     /// Runs the event's command from the file as Antigravity does, and gives back what it says.
     private func fire(_ box: Box, _ json: String, as event: String? = nil, _ how: String = "") throws -> String {
         let event = event ?? ["PreInvocation", "PostInvocation", "Stop"].first { json.contains("\"\($0)\"") } ?? "PreInvocation"
-        let all = try JSONSerialization.jsonObject(with: Data(contentsOf: box.beta.file)) as! [String: [String: [[String: Any]]]]
+        let all = try JSONSerialization.jsonObject(with: Data(contentsOf: box.agent.file)) as! [String: [String: [[String: Any]]]]
         let run = Process(), input = Pipe(), output = Pipe()
         run.executableURL = URL(filePath: "/bin/sh"); run.arguments = ["-c", how + (all["yawn"]![event]![0]["command"] as! String)]
         run.standardInput = input; run.standardOutput = output; run.standardError = output
@@ -286,7 +286,7 @@ private struct Box {
     }
     private func connected() throws -> Box {
         let box = try Box("{}", program: HookTests.hook)
-        try box.beta.turnOn()
+        try box.agent.turnOn()
         try Data(box.program.path.utf8).write(to: box.paths.app)
         return box
     }
@@ -576,7 +576,7 @@ private struct Box {
         var updates = monitor.sessions().makeAsyncIterator()
         #expect(await updates.next()?.map(\.id) == ["claude-a", "antigravity-a"])
         #expect(!box.has(box.paths.heard(.antigravity)))
-        try box.beta.turnOff()
+        try box.agent.turnOff()
         #expect(await updates.next()?.map(\.id) == ["claude-a"], "off is off at once")
     }
 }

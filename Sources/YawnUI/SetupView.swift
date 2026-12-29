@@ -83,7 +83,7 @@ struct SetupView: View {
             switch flow.ending {
             case .notAllowed: return .notAllowed
             // The cards of what is on this Mac, unplugged like on the page about the agents.
-            case .notConnected: return flow.present == AgentKind.allCases ? .notConnected : .agents(flow.present.map { .init(kind: $0, isOn: false) })
+            case .notConnected: return flow.present == AgentKind.main ? .notConnected : .agents(flow.present.map { .init(kind: $0, isOn: false) })
             case .ready: return .ready(phone: flow.phone.map { $0 == .works })
             }
         }
@@ -465,7 +465,7 @@ enum PhoneWords {
     }
 
     /// For VoiceOver, which can't see the picture.
-    static func all(_ part: SetupFlow.PhonePart, _ app: String, _ agents: [AgentKind] = AgentKind.allCases) -> String {
+    static func all(_ part: SetupFlow.PhonePart, _ app: String, _ agents: [AgentKind] = AgentKind.main) -> String {
         switch part {
         case .automate: "\(long(part, app)). The switch is next to Wake Mac on your iPhone. \(automation(agents))"
         case .again, .add, .code, .press, .send, .find: long(part, app)

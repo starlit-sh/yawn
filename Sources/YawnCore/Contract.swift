@@ -6,9 +6,9 @@ public enum AgentKind: String, Codable, CaseIterable, Sendable {
     case claude, codex, grok, antigravity, opencode
 
     /// The two that Yawn began with. Most of what watches them is only about these.
-    public static let allCases: [AgentKind] = [.claude, .codex]
-    /// Each of these has a type of its own that connects it, see `BetaConnecting`.
-    public static let betas: [AgentKind] = [.grok, .antigravity, .opencode]
+    public static let main: [AgentKind] = [.claude, .codex]
+    /// Each of these has a type of its own that connects it, see `AgentConnecting`.
+    public static let newer: [AgentKind] = [.grok, .antigravity, .opencode]
     /// The agents that Yawn connects, in the order setup shows them. Without its line, an agent isn't connected and appears nowhere.
     public static let offered: [AgentKind] = [
         .claude,
@@ -17,9 +17,6 @@ public enum AgentKind: String, Codable, CaseIterable, Sendable {
         .antigravity,
         .opencode,
     ]
-    /// Everyone who may keep the Mac awake.
-    public static let withBetas = allCases + betas
-
     public var name: String {
         switch self {
         case .claude: "Claude Code"

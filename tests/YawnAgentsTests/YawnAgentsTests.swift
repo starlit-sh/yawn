@@ -116,11 +116,11 @@ extension SessionTracker {
 @Suite struct TrackerTests {
     private func look(_ events: [AgentEvent], _ processes: [AgentProcess]? = nil, _ time: Clock = clock()) -> [AgentSession] {
         var tracker = SessionTracker()
-        let running = processes ?? AgentKind.allCases.filter { kind in events.contains { $0.agent == kind } }.map { process($0) }
+        let running = processes ?? AgentKind.main.filter { kind in events.contains { $0.agent == kind } }.map { process($0) }
         return tracker.sessions(events: events, processes: running, hooked: [.claude, .codex], clock: time)
     }
 
-    @Test(arguments: AgentKind.allCases) func ordinaryTurn(agent: AgentKind) {
+    @Test(arguments: AgentKind.main) func ordinaryTurn(agent: AgentKind) {
         let working = look([event("Stop", 90, agent), event("UserPromptSubmit", 30, agent), event("PreModelRequest", 5, agent)])
         #expect(working.map(\.state) == [.working])
         #expect(working[0].since == now.addingTimeInterval(-30))
@@ -194,7 +194,7 @@ extension SessionTracker {
     }
 
     /// Codex says the same however it is closed, and Claude Code when its Terminal window is.
-    @Test(arguments: AgentKind.allCases) func anAgentThatIsGoneIsNotWaiting(agent: AgentKind) {
+    @Test(arguments: AgentKind.main) func anAgentThatIsGoneIsNotWaiting(agent: AgentKind) {
         let done = [event("UserPromptSubmit", 60, agent), event("Stop", 30, agent)]
         #expect(decision(look(done)) == .hold(.waitingForYou))
         #expect(decision(look(done + [event("SessionEnd", 10, agent)], [])) == .hold(.agentEnded))
@@ -215,7 +215,7 @@ extension SessionTracker {
         #expect(two.map(\.runningCommands) == [0, 1])
     }
 
-    @Test(arguments: AgentKind.allCases) func crashedAgentDisappears(agent: AgentKind) {
+    @Test(arguments: AgentKind.main) func crashedAgentDisappears(agent: AgentKind) {
         let events = [event("UserPromptSubmit", 30, agent)]
         let other = process(agent, pid: 2, commands: [command()])          // another session of the same agent, hard at work
         #expect(look(events, [process(agent), other]).contains { $0.id == "\(agent.rawValue)-s" })
@@ -243,7 +243,7 @@ extension SessionTracker {
     }
 
     /// Some networks take a request and never answer, and Codex waits for good. The sign in its window that it works keeps moving.
-    @Test(arguments: AgentKind.allCases) func aRequestThatNeverEndsStopsCountingAfterThreeHours(agent: AgentKind) {
+    @Test(arguments: AgentKind.main) func aRequestThatNeverEndsStopsCountingAfterThreeHours(agent: AgentKind) {
         let turn = [event("UserPromptSubmit", 0, agent)], hour = 3600.0
         func state(after end: Double, _ commands: @escaping (Double) -> [AgentProcess.Command] = { _ in [] }) -> [AgentSession.State] {
             var tracker = SessionTracker()
@@ -269,7 +269,7 @@ extension SessionTracker {
     }
 
     /// Blocked prompts and, before Claude 2.1.335, interrupts leave no event behind.
-    @Test(arguments: AgentKind.allCases) func turnThatNeverSaysItEnded(agent: AgentKind) {
+    @Test(arguments: AgentKind.main) func turnThatNeverSaysItEnded(agent: AgentKind) {
         var idle = SessionTracker(), streaming = SessionTracker(), command = SessionTracker()
         let events = [event("UserPromptSubmit", 0, agent)]
         #expect(idle.watch(events, for: 3500) { [process(agent, cpu: $0 * 0.001)] }.map(\.state) == [.working])
@@ -298,7 +298,7 @@ extension SessionTracker {
     }
 
     /// Nothing says when one is approved, and unlike a command it has no process to see.
-    @Test(arguments: AgentKind.allCases) func toolThatMayBeRunningHoldsForAnHour(agent: AgentKind) {
+    @Test(arguments: AgentKind.main) func toolThatMayBeRunningHoldsForAnHour(agent: AgentKind) {
         let request = [event("UserPromptSubmit", 1, agent), event("ToolRequest", 0, agent)]
         var tracker = SessionTracker()
         func after(_ seconds: Double, from: Double, _ events: [AgentEvent]) -> Decision {
@@ -312,14 +312,14 @@ extension SessionTracker {
         #expect(decision(look([event("PermissionRequest", 610, agent), event("RequestReminder", 604, agent)])) == .allowSleep(.agentsDone))
     }
 
-    @Test(arguments: AgentKind.allCases) func clearedContextLeavesNothingBehind(agent: AgentKind) {
+    @Test(arguments: AgentKind.main) func clearedContextLeavesNothingBehind(agent: AgentKind) {
         let new = [event("UserPromptSubmit", 650, agent, session: "new"), event("Stop", 620, agent, session: "new")]
         #expect(decision(look([event("UserPromptSubmit", 700, agent), event("SessionEnd", 690, agent)] + new)) == .allowSleep(.agentsDone))
         // Even if the old session never says it ended, its last question runs out.
         #expect(decision(look([event("PermissionRequest", 690, agent)] + new)) == .allowSleep(.agentsDone))
     }
 
-    @Test(arguments: AgentKind.allCases) func workThatOutlivesTheReplyKeepsHolding(agent: AgentKind) {
+    @Test(arguments: AgentKind.main) func workThatOutlivesTheReplyKeepsHolding(agent: AgentKind) {
         let reply = event("Stop", 1000, agent, shells: agent == .claude ? 1 : nil, tasks: agent == .claude ? 0 : nil)
         #expect(decision(look([reply], [process(agent, commands: [command()])])) == .hold(.agentsWorking))
         #expect(decision(look([reply], [process(agent)])) == .allowSleep(.agentsDone))
@@ -328,7 +328,7 @@ extension SessionTracker {
         #expect(decision(look(subagent + [event("SubagentStop", 700, agent)])) == .allowSleep(.agentsDone))
     }
 
-    @Test(arguments: AgentKind.allCases) func forgottenCommandsStopHoldingButABuildDoesNot(agent: AgentKind) {
+    @Test(arguments: AgentKind.main) func forgottenCommandsStopHoldingButABuildDoesNot(agent: AgentKind) {
         let reply = event("Stop", 0, agent, shells: agent == .claude ? 1 : nil)
         func after(_ seconds: Double, cpu: Double, listens: Bool, prints: Bool = false, writes: Bool = false, isConnected: Bool = false) -> Decision {
             var tracker = SessionTracker()
@@ -430,7 +430,7 @@ extension SessionTracker {
     }
 
     /// Neither what it takes of the processor nor that it reads and writes nothing ends that sooner. The second is a subagent whose chat is done.
-    @Test(arguments: AgentKind.allCases, [false, true]) func aCommandThatAnAgentWaitsForKeepsItsHours(agent: AgentKind, bySubagent: Bool) {
+    @Test(arguments: AgentKind.main, [false, true]) func aCommandThatAnAgentWaitsForKeepsItsHours(agent: AgentKind, bySubagent: Bool) {
         var step = event("PostToolBatch", 0, agent); step.by = "one"
         let turn = bySubagent ? [event("UserPromptSubmit", 20, agent), event("Stop", 10, agent, tasks: agent == .claude ? 1 : nil), step] : [event("UserPromptSubmit", 0, agent)]
         func after(_ seconds: Double, cpu: Double, goesOn: Bool = false) -> Decision {
@@ -444,7 +444,7 @@ extension SessionTracker {
     }
 
     /// A slow download with `curl -s`, or a loop with `sleep 60`, takes too little of the processor to show that it does something.
-    @Test(arguments: AgentKind.allCases) func aCommandThatDoesLittleButGoesOnKeepsHolding(agent: AgentKind) {
+    @Test(arguments: AgentKind.main) func aCommandThatDoesLittleButGoesOnKeepsHolding(agent: AgentKind) {
         let reply = event("Stop", 0, agent, shells: agent == .claude ? 1 : nil)
         func after(_ seconds: Double, listens: Bool = false, isConnected: Bool = false, steps: @escaping (Double) -> UInt64) -> Decision {
             var tracker = SessionTracker()
@@ -471,7 +471,7 @@ extension SessionTracker {
         #expect(look([stop], from: 202, for: 1200) == [true], "the chat and the other one work")
     }
 
-    @Test(arguments: AgentKind.allCases, [true, false]) func agentWithoutEvents(agent: AgentKind, hooksInstalled: Bool) {
+    @Test(arguments: AgentKind.main, [true, false]) func agentWithoutEvents(agent: AgentKind, hooksInstalled: Bool) {
         var tracker = SessionTracker()
         let hooked: Set<AgentKind> = hooksInstalled ? [.claude, .codex] : []
         // Another session that does send events must not hide it.
@@ -2480,7 +2480,7 @@ extension SessionTracker {
     }
 
     /// Installed a moment ago and never opened, so there is no folder yet.
-    @Test(arguments: AgentKind.allCases) func connectsAnAgentBeforeItsFirstStart(agent: AgentKind) throws {
+    @Test(arguments: AgentKind.main) func connectsAnAgentBeforeItsFirstStart(agent: AgentKind) throws {
         let box = try Sandbox(), folder = box.paths.folder(agent), files = FileManager.default; defer { box.remove() }
         try files.removeItem(at: folder)
         #expect(box.installer.status(of: agent) == .agentMissing)
@@ -2506,7 +2506,7 @@ extension SessionTracker {
         #expect(files.fileExists(atPath: box.paths.claude.path))
     }
 
-    @Test(arguments: AgentKind.allCases) func leavesNoFolderIfItDidNotWork(agent: AgentKind) throws {
+    @Test(arguments: AgentKind.main) func leavesNoFolderIfItDidNotWork(agent: AgentKind) throws {
         let box = try Sandbox(), folder = box.paths.folder(agent), files = FileManager.default; defer { box.remove() }
         try files.removeItem(at: folder)
         // Codex isn't there any more, or a part of Yawn is missing.

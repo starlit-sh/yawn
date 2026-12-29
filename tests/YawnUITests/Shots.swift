@@ -69,7 +69,7 @@ import YawnCore
             Moment(picture: "phonecode", view: setup(.phone, part: .code, scale: scale)),
             Moment(picture: "phoned", view: setup(.phone, [.phone: .done], movesOn: true, part: .press, scale: scale)),
             Moment(picture: "phoneautomation", view: setup(.phone, [.phone: .done], part: .automate, scale: scale)),
-            Moment(picture: "phoneautomationbeta", view: setup(.phone, [.claude: .notNeeded, .codex: .notNeeded, .grok: .done, .antigravity: .done, .opencode: .done, .phone: .done], part: .automate, scale: scale)),
+            Moment(picture: "phoneautomationgrok", view: setup(.phone, [.claude: .notNeeded, .codex: .notNeeded, .grok: .done, .antigravity: .done, .opencode: .done, .phone: .done], part: .automate, scale: scale)),
             Moment(picture: "taken", view: setup(.phone, [.phone: .needsYou("")], taken: true, part: .code, scale: scale)),
             Moment(picture: "ready", view: setup(.finish, everything, scale: scale)),
             Moment(picture: "readyfour", view: setup(.finish, everything.merging([.grok: .done, .antigravity: .done]) { $1 }, scale: scale)),
@@ -140,7 +140,7 @@ import YawnCore
     static var smallShots: [Shot] {
         [
             Shot(name: "Menu: working", view: menu(.init(decision: .hold(.agentsWorking), workingAgents: [.claude, .codex]))),
-            Shot(name: "Menu: a beta is working", view: menu(.init(decision: .hold(.agentsWorking), workingAgents: [.opencode]))),
+            Shot(name: "Menu: OpenCode is working", view: menu(.init(decision: .hold(.agentsWorking), workingAgents: [.opencode]))),
             Shot(name: "Menu: waiting for you", view: menu(.init(decision: .hold(.waitingForYou)))),
             Shot(name: "Menu: planned soon", view: menu(planned(.hold(.plannedRun), in: 300))),
             Shot(name: "Menu: planned later", view: menu(planned(.allowSleep(.agentsDone), in: 3 * 3600))),

@@ -41,7 +41,7 @@ extension Pieces {
             hooks: hooks,
             installedAgents: {
                 if ProcessInfo.processInfo.systemUptime - looked > 0.2 {
-                    found = Dictionary(AgentFinder().installed().map { ($0.agent, $0.app == nil ? .command : .app) } + hooks.foundBetas().map { ($0, .app) }, uniquingKeysWith: { $1 })
+                    found = Dictionary(AgentFinder().installed().map { ($0.agent, $0.app == nil ? .command : .app) } + hooks.foundNewer().map { ($0, .app) }, uniquingKeysWith: { $1 })
                     looked = ProcessInfo.processInfo.systemUptime
                 }
                 return found
@@ -132,7 +132,7 @@ extension Pieces {
         let (page, help) = switch agent {
         case .claude: ("claude://claude.ai/settings/claude-code", "https://code.claude.com/docs/en/remote-control")
         case .codex: ("codex://settings/connections/computer", "https://learn.chatgpt.com/docs/remote-connections")
-        default: ("", "")       // a beta, which nobody asks for
+        default: ("", "")       // the newer agents, which nobody asks for
         }
         return (app.map { [Place(app: $0, page: URL(string: page)), Place(app: $0)] } ?? []) + [Place(page: URL(string: help))]
     }

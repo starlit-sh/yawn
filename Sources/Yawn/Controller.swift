@@ -250,7 +250,7 @@ struct NoPhone: PhoneLinking {
     @ObservationIgnored private var watching: Task<Void, Never>?
     /// Agents that are still installed but not connected to Yawn any more, and the user hasn't been told yet.
     @ObservationIgnored private var lost: Set<SetupStep> = []
-    /// Agents that Yawn has tried to connect by itself since it was opened, see `connectBetas`.
+    /// Agents that Yawn has tried to connect by itself since it was opened, see `connectNewer`.
     @ObservationIgnored private var tried: Set<AgentKind> = []
     @ObservationIgnored private var updating: Task<Void, Never>?
     @ObservationIgnored private var counting: Task<Void, Never>?
@@ -401,7 +401,7 @@ struct NoPhone: PhoneLinking {
                 await checkSteps()
                 updatePopUp()
             }
-            if AgentKind.betas.contains(where: { steps[SetupStep($0)] == .notNeeded && pieces.installedAgents()[$0] != nil && hookState($0) == .waiting }) { await checkSteps() }
+            if AgentKind.newer.contains(where: { steps[SetupStep($0)] == .notNeeded && pieces.installedAgents()[$0] != nil && hookState($0) == .waiting }) { await checkSteps() }
             do { try await pieces.clock.sleep(now == sure ? 600 : 60) } catch { return }
         }
     }
@@ -740,16 +740,16 @@ struct NoPhone: PhoneLinking {
             if step == .keepAwake, found == .done { coordinator.recheck() }
         }
         readPairing()
-        connectBetas()
+        connectNewer()
         openAtLoginOnce()
         checkHelper()
     }
 
     /// Once setup is over, an agent that came later, or that Yawn only knows since an update, is connected without a click. If that
     /// fails, the menu says to finish setup, and there is why. One that was connected before stays as somebody left it.
-    private func connectBetas() {
+    private func connectNewer() {
         guard refreshed, removal == .no, coordinator.setupWasFinished else { return }
-        for agent in AgentKind.betas {
+        for agent in AgentKind.newer {
             let step = SetupStep(agent)
             guard steps[step] == .waiting, running[step, default: 0] == 0, !coordinator.stepsThatWorked.contains(step.rawValue),
                   tried.insert(agent).inserted else { continue }
@@ -893,10 +893,10 @@ struct NoPhone: PhoneLinking {
     /// this agent is an app and the other one a command in Terminal, because nobody only chats there. If nothing tells
     /// the two apart, both are connected before their first start.
     ///
-    /// A beta can only be connected after its first start. Until then, setup only says so if there is no other agent.
+    /// A newer agent can only be connected after its first start. Until then, setup only says so if there is no other agent.
     private func otherAgentIsUsed(than agent: AgentKind) -> Bool {
         let installed = pieces.installedAgents()
-        if AgentKind.betas.contains(agent) { return installed.count > 1 }
+        if AgentKind.newer.contains(agent) { return installed.count > 1 }
         return AgentKind.offered.contains { other in
             guard other != agent, installed[other] != nil else { return false }
             let isUsed = !neverOpened.contains(other) && pieces.hooks.status(of: other) != .agentMissing
@@ -973,7 +973,7 @@ struct NoPhone: PhoneLinking {
 
     private func setUpHooks(_ agent: AgentKind, _ step: SetupStep) async throws {
         if hookState(agent) == .notNeeded { return show(.notNeeded, for: step) }
-        if AgentKind.allCases.contains(agent), pieces.hooks.status(of: agent) == .agentMissing { neverOpened.insert(agent) }
+        if AgentKind.main.contains(agent), pieces.hooks.status(of: agent) == .agentMissing { neverOpened.insert(agent) }
         await refreshing?.value
         try await Task.detached { [hooks = pieces.hooks] in try hooks.install(for: agent) }.value     // may run Codex for a moment
         while true {
@@ -1221,7 +1221,7 @@ struct NoPhone: PhoneLinking {
 
         await refreshing?.value
         var hooksGone = true
-        for agent in AgentKind.withBetas {
+        for agent in AgentKind.allCases {
             do { try await Task.detached { [hooks = pieces.hooks] in try hooks.uninstall(for: agent) }.value } catch {
                 hooksGone = false
                 left.append("Yawn is still in \(agent.name)'s settings. That does nothing once the app is gone.")

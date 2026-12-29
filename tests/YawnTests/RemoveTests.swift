@@ -12,7 +12,7 @@ import YawnCore
     defer { try? files.removeItem(at: home) }
     let paths = AgentPaths(claude: home.appending(path: ".claude"), codex: home.appending(path: ".codex"),
                            yawn: home.appending(path: "Library/Application Support/Yawn"), home: home,
-                           betas: [.antigravity: home.appending(path: ".gemini"), .grok: home.appending(path: ".grok"), .opencode: home.appending(path: ".config/opencode")],
+                           newer: [.antigravity: home.appending(path: ".gemini"), .grok: home.appending(path: ".grok"), .opencode: home.appending(path: ".config/opencode")],
                            grokApp: home.appending(path: ".cursor"))
     let shortcuts = home.appending(path: "Shortcuts"), program = home.appending(path: "YawnHook"), config = paths.codex.appending(path: "config.toml")
     func write(_ text: String, _ file: URL) throws {
@@ -62,7 +62,7 @@ import YawnCore
                                 phone: (link, URL(filePath: "/")), login: PretendLogin(), folder: paths.yawn, sleepIsOff: { false }, open: { _ in },
                                 forgetPreferences: { forgot = true }, trashYawn: { trashed = true }, quit: { quit = true }))
     await app.run(.claude)
-    for beta in hooks.betas.values { try beta.turnOn() }
+    for agent in hooks.newer.values { try agent.turnOn() }
     try await link.pair()       // through setup, the keys would go again without a press
     let codex = Task { await app.run(.codex) }      // waits for the user
     let codexNote = paths.codex.appending(path: ".hook-trust/" + CodexPlugin.note(for: config.path))

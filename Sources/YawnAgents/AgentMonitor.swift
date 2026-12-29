@@ -131,13 +131,13 @@ private final class Watch: @unchecked Sendable {
         if clock.now.total - (lastHour ?? clock.now.total) >= pace.hour { monitor.hourly(); lastHour = nil }
         lastHour = lastHour ?? clock.now.total
         // An event from an agent whose hooks didn't work may mean that they do now.
-        if clock.now.total - checkedHooks > 30 || (changed && hooked.count < AgentKind.allCases.count) {
-            let working = AgentKind.allCases.filter(monitor.hooksWork)
+        if clock.now.total - checkedHooks > 30 || (changed && hooked.count < AgentKind.main.count) {
+            let working = AgentKind.main.filter(monitor.hooksWork)
             for agent in working { worked[agent] = clock.now.awake }
             // The settings may be unreadable for a moment. If the agent's events stopped counting at once, a closed Mac could
             // fall asleep in the middle of the work.
             hooked = hooked.filter { clock.now.awake - (worked[$0] ?? 0) < pace.forget }.union(working); checkedHooks = clock.now.total
-            tracker.silentAboutInterrupts = Set(AgentKind.allCases.filter { !monitor.tellsInterrupts($0) })
+            tracker.silentAboutInterrupts = Set(AgentKind.main.filter { !monitor.tellsInterrupts($0) })
             tracker.expected = Dictionary(uniqueKeysWithValues: hooked.compactMap { agent in monitor.installed(agent).map { (agent, $0.timeIntervalSince1970) } })
         }
         changed = false
@@ -145,12 +145,12 @@ private final class Watch: @unchecked Sendable {
         // first event, and look like one whose hooks don't work. In this order it is only missed until the next look, and its
         // event causes that at once.
         let running = monitor.processes()
-        let all = AgentEvent.readAndTidy(paths.events, clock, running), events = AgentEvent.withoutStopped(all.filter { AgentKind.allCases.contains($0.agent) })
+        let all = AgentEvent.readAndTidy(paths.events, clock, running), events = AgentEvent.withoutStopped(all.filter { AgentKind.main.contains($0.agent) })
         if clock.now.total - checkedUpdates > 30 {
             monitor.connectNew()
             let versions = events.compactMap(\.version).map { AgentVersion($0) }
             if !versions.isEmpty { monitor.noteVersion(versions.contains(nil) ? nil : versions.compactMap { $0 }.min()) }
-            updated = Dictionary(uniqueKeysWithValues: AgentKind.allCases.compactMap { agent in monitor.updated(agent).map { (agent, $0) } })
+            updated = Dictionary(uniqueKeysWithValues: AgentKind.main.compactMap { agent in monitor.updated(agent).map { (agent, $0) } })
             checkedUpdates = clock.now.total
         }
         // An agent that was started before its update still runs the old version, so its events say nothing about the new one.

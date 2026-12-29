@@ -35,7 +35,7 @@ private func command(_ pid: pid_t = 9, at start: Double, cpu: Double = 0, listen
     }
 
     /// Claude goes on by itself when a command it left running ends.
-    @Test(arguments: AgentKind.allCases, [420.0, 10_800.0]) mutating func startsWhenTheLastCommandEnds(agent: AgentKind, end: Double) {
+    @Test(arguments: AgentKind.main, [420.0, 10_800.0]) mutating func startsWhenTheLastCommandEnds(agent: AgentKind, end: Double) {
         let events = [event("UserPromptSubmit", 0, agent), event("Stop", 3, agent, shells: 1)]
         let slept = asleep(agent, until: end + 1000, events) { $0 < end ? [command(at: 1, cpu: $0 * 0.1)] : [] }
         #expect(slept.first.map { abs($0 - end - Self.grace) <= 4 } ?? false)
@@ -43,20 +43,20 @@ private func command(_ pid: pid_t = 9, at start: Double, cpu: Double = 0, listen
     }
 
     /// The same if nothing said that the turn ended, however long ago that was.
-    @Test(arguments: AgentKind.allCases, [5000.0, 9000]) mutating func startsWhenTheLastCommandOfAForgottenTurnEnds(agent: AgentKind, end: Double) {
+    @Test(arguments: AgentKind.main, [5000.0, 9000]) mutating func startsWhenTheLastCommandOfAForgottenTurnEnds(agent: AgentKind, end: Double) {
         let slept = asleep(agent, until: end + 1000, [event("UserPromptSubmit", 0, agent)]) { $0 < end ? [command(at: 1, cpu: $0 * 0.1)] : [] }
         #expect(slept.first.map { abs($0 - end - Self.grace) <= 4 } ?? false && slept.count > 300)
     }
 
     /// Yawn gave up on it, so its end is no news either.
-    @Test(arguments: AgentKind.allCases, [false, true]) mutating func notWhenAForgottenCommandEnds(agent: AgentKind, listens: Bool) {
+    @Test(arguments: AgentKind.main, [false, true]) mutating func notWhenAForgottenCommandEnds(agent: AgentKind, listens: Bool) {
         let events = [event("UserPromptSubmit", 0, agent), event("Stop", 3, agent, shells: 1)]
         #expect(!asleep(agent, until: 3700, events) { _ in [command(at: 1, listens: listens)] }.isEmpty)
         #expect(asleep(agent, until: 5000, events) { $0 < 4000 ? [command(at: 1, listens: listens)] : [] }.count == 650)
     }
 
     /// Whatever an idle agent starts now and then, such as a slow status line, isn't the work that was asked for.
-    @Test(arguments: AgentKind.allCases, ["Stop", "PermissionRequest"]) mutating func notForWhatStartsLater(agent: AgentKind, last: String) {
+    @Test(arguments: AgentKind.main, ["Stop", "PermissionRequest"]) mutating func notForWhatStartsLater(agent: AgentKind, last: String) {
         let events = [event("UserPromptSubmit", 0, agent), event(last, 3, agent, shells: 1)]
         let slept = asleep(agent, until: 8000, events) { t in
             t.truncatingRemainder(dividingBy: 60) < 4 ? [command(pid_t(100 + t / 60), at: (t / 60).rounded(.down) * 60)] : []
@@ -65,7 +65,7 @@ private func command(_ pid: pid_t = 9, at start: Double, cpu: Double = 0, listen
     }
 
     /// The agent's next event comes a moment after its command ended, and a look may fall in between.
-    @Test(arguments: AgentKind.allCases, ["UserPromptSubmit", "PermissionRequest"]) mutating func notBetweenACommandAndTheNextEvent(agent: AgentKind, last: String) {
+    @Test(arguments: AgentKind.main, ["UserPromptSubmit", "PermissionRequest"]) mutating func notBetweenACommandAndTheNextEvent(agent: AgentKind, last: String) {
         let events = [event("UserPromptSubmit", 0, agent), event(last, 1, agent)]
         #expect(asleep(agent, until: 9008, events) { t in t < 4500 ? [command(at: 2, cpu: t)] : t > 4504 && t < 9000 ? [command(10, at: 4503, cpu: t)] : [] }.isEmpty)
         #expect(!asleep(agent, until: 9400, events) { _ in [] }.isEmpty)
@@ -154,7 +154,7 @@ private func command(_ pid: pid_t = 9, at start: Double, cpu: Double = 0, listen
     }
 
     /// The reply came long after the command.
-    @Test(arguments: AgentKind.allCases) mutating func notFromACommandThatEndedBeforeTheReply(agent: AgentKind) {
+    @Test(arguments: AgentKind.main) mutating func notFromACommandThatEndedBeforeTheReply(agent: AgentKind) {
         let events = [event("UserPromptSubmit", 0, agent), event("PostToolBatch", 60, agent), event("Stop", 700, agent)]
         let slept = asleep(agent, until: 1500, events) { $0 < 60 ? [command(at: 2, cpu: $0)] : [] }
         #expect(slept.first.map { abs($0 - 700 - Self.grace) <= 4 } ?? false)
@@ -198,7 +198,7 @@ private func command(_ pid: pid_t = 9, at start: Double, cpu: Double = 0, listen
     }
 
     /// Yawn was opened again and doesn't know how long the agent has been idle. An agent that works shows it within minutes.
-    @Test(arguments: AgentKind.allCases, ["UserPromptSubmit", "ToolRequest"]) mutating func openingYawnDoesNotReviveAnOldTurn(agent: AgentKind, last: String) {
+    @Test(arguments: AgentKind.main, ["UserPromptSubmit", "ToolRequest"]) mutating func openingYawnDoesNotReviveAnOldTurn(agent: AgentKind, last: String) {
         now = 4000
         let slept = asleep(agent, until: 5000, [event("UserPromptSubmit", 0, agent), event(last, 1, agent)]) { _ in [] }
         #expect(slept.first.map { $0 < 4310 } ?? false && slept.count > 340)

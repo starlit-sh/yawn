@@ -113,7 +113,7 @@ enum ProcessSnapshot {
         return session > 1 && session != pid && !living.contains(session)
     }
 
-    /// Whether a command runs that a beta has started since then. Nobody knows which programs below it are commands, so this
+    /// Whether a command runs that one of the newer agents has started since then. Nobody knows which programs below it are commands, so this
     /// leaves out the agents' own parts. `hard` is for one that has run for very long, see `isWorking`.
     static func runsCommand(_ pid: pid_t, since: TimeInterval, hard: Bool = false) -> Bool {
         let children = children()

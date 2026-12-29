@@ -11,7 +11,7 @@ private extension PopUp {
     var title: String {
         switch self {
         case .agents(let askers):
-            let names = AgentKind.allCases.filter { kind in askers.contains { $0.agent == kind } }.map(\.name)
+            let names = AgentKind.main.filter { kind in askers.contains { $0.agent == kind } }.map(\.name)
             if names.count > 1 { return "\(names.joined(separator: " and ")) need answers" }
             return "\(names.first ?? "An agent") needs \(askers.count > 1 ? "\(askers.count) answers" : "an answer")"
         case .yawn(.password): return "Yawn needs your password again"

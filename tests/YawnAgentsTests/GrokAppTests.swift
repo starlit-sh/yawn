@@ -10,7 +10,7 @@ private struct Box {
     let root = FileManager.default.temporaryDirectory.appending(path: "yawn-tests-\(UUID().uuidString)")
     var paths: AgentPaths {
         AgentPaths(claude: root.appending(path: "claude"), codex: root.appending(path: "codex"), yawn: root.appending(path: "it's \"Yawn\""),
-                   betas: [.grok: root.appending(path: ".grok")], grokApp: root.appending(path: ".cursor"))
+                   newer: [.grok: root.appending(path: ".grok")], grokApp: root.appending(path: ".cursor"))
     }
     var hooks: HookInstaller {
         var hooks = HookInstaller(paths: paths, program: program) { _ in throw HookError.agentMissing(.codex) }

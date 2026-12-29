@@ -31,7 +31,7 @@ import YawnCore
     }
     private static let hour = 3600.0
 
-    @Test(arguments: AgentKind.allCases, [false, true]) mutating func aHangingCommandStopsCountingAfterThreeHours(agent: AgentKind, listens: Bool) throws {
+    @Test(arguments: AgentKind.main, [false, true]) mutating func aHangingCommandStopsCountingAfterThreeHours(agent: AgentKind, listens: Bool) throws {
         #expect(try holds(agent, to: 2.95 * Self.hour, listens: listens) { _ in (0, nil) })
         #expect(try !holds(agent, from: 2.95 * Self.hour + 10, to: 3.05 * Self.hour, listens: listens) { _ in (0, nil) })
     }

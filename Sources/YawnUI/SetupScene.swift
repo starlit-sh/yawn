@@ -320,12 +320,12 @@ struct SetupScene: View {
 
     /// The two that Yawn offers to get.
     private static func missing(_ winks: Bool) -> [Part: Double] {
-        agents(AgentKind.allCases.map { .init(kind: $0, isOn: false) }).merging([.right: winks ? 1 : 0, .lookX: -0.3, .lookY: 1]) { $1 }
+        agents(AgentKind.main.map { .init(kind: $0, isOn: false) }).merging([.right: winks ? 1 : 0, .lookX: -0.3, .lookY: 1]) { $1 }
     }
 
     /// The agents of a picture, in the order of their places.
     private static func kinds(_ scene: SetupPicture) -> [AgentKind] {
-        if case .agents(let agents) = scene { agents.map(\.kind) } else { isAgents(scene) ? AgentKind.allCases : [] }
+        if case .agents(let agents) = scene { agents.map(\.kind) } else { isAgents(scene) ? AgentKind.main : [] }
     }
 
     private static func isAgents(_ scene: SetupPicture) -> Bool { if case .agents = scene { true } else { scene == .noAgents || scene == .notConnected } }
@@ -386,7 +386,7 @@ struct SetupScene: View {
     /// Cards come from the nearest edge, below or above their own place, and leave the same way. They never slide across.
     private func moveCards(to places: [Part: Double], from old: SetupPicture) {
         let shown = Self.kinds(scene), top = -130.0, bottom = 700.0
-        for agent in AgentKind.withBetas {
+        for agent in AgentKind.allCases {
             let card = Self.parts(agent), wasHere = springs[card.y.rawValue].x > top && springs[card.y.rawValue].x < bottom
             func edge(_ y: Double) -> Double { y < 200 ? top : bottom }
             if shown.contains(agent) {

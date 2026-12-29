@@ -39,7 +39,7 @@ private struct Mac {
 
 @Suite struct AwakeTests {
     /// `claude -p "one"; claude -p "two"` or `codex exec`, with 20 s in between (a push, a test, starting up).
-    @Test(arguments: AgentKind.allCases, [true, false]) func aScriptThatStartsAnAgentSeveralTimes(agent: AgentKind, tells: Bool) {
+    @Test(arguments: AgentKind.main, [true, false]) func aScriptThatStartsAnAgentSeveralTimes(agent: AgentKind, tells: Bool) {
         var mac = Mac()
         mac.events = [Mac.event("UserPromptSubmit", 1, agent, session: "one"), Mac.event("Stop", 60, agent, session: "one"),
                       Mac.event("UserPromptSubmit", 81, agent, session: "two", pid: 8)]
@@ -49,7 +49,7 @@ private struct Mac {
     }
 
     /// The last run is over, so the Mac may sleep 5 minutes later, and nothing is left in the list after an hour.
-    @Test(arguments: AgentKind.allCases, [true, false]) func aScriptThatIsDone(agent: AgentKind, tells: Bool) {
+    @Test(arguments: AgentKind.main, [true, false]) func aScriptThatIsDone(agent: AgentKind, tells: Bool) {
         var mac = Mac()
         mac.events = [Mac.event("UserPromptSubmit", 1, agent), Mac.event("Stop", 60, agent)]
         if tells { mac.events.append(Mac.event("SessionEnd", 60.2, agent)) }

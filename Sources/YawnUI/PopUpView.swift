@@ -35,7 +35,7 @@ import YawnCore
             let agents = askers.map(\.agent), isMixed = Set(agents).count > 1
             self.init(text: agents.waiting(for: "your answer"),
                       // In the order the words name them.
-                      buttons: AgentKind.withBetas.flatMap { agent in shown.filter { $0.agent == agent } }.map { asker in
+                      buttons: AgentKind.allCases.flatMap { agent in shown.filter { $0.agent == agent } }.map { asker in
                           .init(title: "Open \(asker.app?.name ?? "")") { open(asker) }
                       }, width: isMixed ? 416 : agents.first == .claude ? 330 : 318)      // the longer name would touch the pillow
         }

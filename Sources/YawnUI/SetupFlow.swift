@@ -183,7 +183,7 @@ import YawnCore
     /// Which agents the iPhone can start, or nil while it can't wake the Mac.
     var remoteStart: RemoteStart? {
         guard phone == .works else { return nil }
-        return RemoteStart(connected.filter(AgentKind.allCases.contains), inTerminal: { [controller] in $0 == .claude ? controller.claudeIsInTerminal : controller.codexIsInTerminal })
+        return RemoteStart(connected.filter(AgentKind.main.contains), inTerminal: { [controller] in $0 == .claude ? controller.claudeIsInTerminal : controller.codexIsInTerminal })
     }
 
     /// The pages with a progress star.
@@ -229,12 +229,12 @@ import YawnCore
     /// The agents that are on this Mac, or Claude Code and Codex if none is. Nobody needs to hear about the others.
     var present: [AgentKind] {
         let found = AgentKind.offered.filter { controller.steps[SetupStep($0)] != .notNeeded }
-        return found.isEmpty ? AgentKind.allCases : found
+        return found.isEmpty ? AgentKind.main : found
     }
 
-    /// Whose apps to open on the iPhone. That is about the betas only if the user has nothing else.
+    /// Whose apps to open on the iPhone. That is about the newer agents only if the user has nothing else.
     var onPhone: [AgentKind] {
-        let first = present.filter(AgentKind.allCases.contains)
+        let first = present.filter(AgentKind.main.contains)
         return first.isEmpty ? present : first
     }
 

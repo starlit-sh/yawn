@@ -4,7 +4,7 @@ import YawnCore
 /// Google's Antigravity. Written from Google's guide (antigravity.google/docs/hooks, December 2026) and never tried with
 /// Antigravity itself. Its app, editor and Terminal command all read the same file. That is a list of named entries, and Yawn's
 /// is "yawn".
-public struct Antigravity: BetaConnecting {
+public struct Antigravity: AgentConnecting {
     /// Before and after each request to the model, and when it stops. It has no event for a question or an approval. One before
     /// each tool would come close, but Antigravity takes its answer for a decision about the tool.
     private static let events = ["PreInvocation", "PostInvocation", "Stop"]
@@ -18,7 +18,7 @@ public struct Antigravity: BetaConnecting {
 
     /// `~/.gemini`. Antigravity makes it at its first start.
     let home: URL
-    let tools: BetaTools
+    let tools: AgentTools
 
     private var paths: AgentPaths { tools.paths }
     private var folder: URL { home.appending(path: "config") }
@@ -157,7 +157,7 @@ public struct Antigravity: BetaConnecting {
 
     // MARK: What it does
 
-    /// Google's guide has an event for a turn that the user stopped, but people report that it doesn't come. So `BetaLimits` end it.
+    /// Google's guide has an event for a turn that the user stopped, but people report that it doesn't come. So `AgentLimits` end it.
     /// Antigravity wakes a chat with something in the background only every 30 minutes, and until then that is no news.
     static let untilWoken: TimeInterval = 2100
 
@@ -181,13 +181,13 @@ public struct Antigravity: BetaConnecting {
             let works: Bool, over: Moment
             if last.goesOn == true {
                 let began = last.goesOnSince ?? last.awake
-                works = age < untilWoken && (clock.now.awake - began < BetaLimits.longest || runs(since: 0, hard: true))
-                    || last.event != "Stop" && runs(since: last.awake, hard: age >= BetaLimits.longest)
+                works = age < untilWoken && (clock.now.awake - began < AgentLimits.longest || runs(since: 0, hard: true))
+                    || last.event != "Stop" && runs(since: last.awake, hard: age >= AgentLimits.longest)
                 // Later events only say that the same thing still runs. The wait for the user must not begin again with each.
-                let late = max(0, last.awake - (began + BetaLimits.longest))
+                let late = max(0, last.awake - (began + AgentLimits.longest))
                 over = Moment(time: last.time - late, total: last.total - late, awake: last.awake - late)
             } else {
-                works = age < BetaLimits.patience || runs(since: last.awake, hard: age >= BetaLimits.longest)
+                works = age < AgentLimits.patience || runs(since: last.awake, hard: age >= AgentLimits.longest)
                 over = last.moment
             }
             // The time of the last event would look like news every time, so it's only there once the work is over.

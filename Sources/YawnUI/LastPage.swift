@@ -104,7 +104,7 @@ struct RemoteStart: Equatable {
         case .claude: Setting(name: "Use Remote Control from your phone and other devices", act: "Choose", choice: ["Continue and start new sessions"])
         // The button has the second name once there is a device.
         case .codex: Setting(name: "Devices that can control this Mac", act: "Click", choice: ["Set up", "Add"])
-        default: Setting(name: "", act: "", choice: [])       // a beta, which this page never shows
+        default: Setting(name: "", act: "", choice: [])       // the newer agents, which this page never shows
         }
     }
 

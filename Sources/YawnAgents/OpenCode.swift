@@ -4,7 +4,7 @@ import YawnCore
 /// OpenCode. Written from its guide and its public source, and never tried with OpenCode itself.
 /// It runs every file in its folder for plugins, without asking anybody and without a line in its settings. So Yawn's own
 /// file is all there is. Its Terminal command, app and web page share one program in the background, which has the plugin.
-public struct OpenCode: BetaConnecting {
+public struct OpenCode: AgentConnecting {
     private struct Record: Codable {
         /// The file as Yawn wrote it. A newer Yawn may write another one.
         var plugin: String
@@ -14,7 +14,7 @@ public struct OpenCode: BetaConnecting {
 
     /// `~/.config/opencode`. OpenCode makes it at its first start.
     let home: URL
-    let tools: BetaTools
+    let tools: AgentTools
 
     private var paths: AgentPaths { tools.paths }
     private var folder: URL { home.appending(path: "plugins") }
@@ -86,17 +86,17 @@ public struct OpenCode: BetaConnecting {
 
     /// Each OpenCode, by the last thing it said. It says when it begins, and when it is done or waits for an answer, whichever
     /// way that came about. It also says every minute or so that it goes on. Only a crash, a long command or a tool that hangs
-    /// says nothing, and for those there are `BetaLimits`.
+    /// says nothing, and for those there are `AgentLimits`.
     static func sessions(_ events: [AgentEvent], _ clock: Clock, isRunning: (pid_t, TimeInterval) -> Bool = ProcessSnapshot.isRunning,
                          runsCommand: (_ pid: pid_t, _ since: TimeInterval, _ hard: Bool) -> Bool = { ProcessSnapshot.runsCommand($0, since: $1, hard: $2) },
                          isWorking: (_ command: pid_t, _ toldAt: TimeInterval, _ hard: Bool) -> Bool = { ProcessSnapshot.isWorking($0, toldAt: $1, hard: $2) }) -> [AgentSession] {
         events.compactMap { last in
             let age = clock.age(of: last.moment), id = "opencode-\(last.session)"
             guard last.agent == .opencode, last.boot == clock.boot, age > -60, ["Works", "Waits"].contains(last.event) else { return nil }
-            let isGone = last.pid.map { !isRunning($0, last.started ?? 0) } ?? false, isOpen = last.event == "Works", hard = age >= BetaLimits.longest
+            let isGone = last.pid.map { !isRunning($0, last.started ?? 0) } ?? false, isOpen = last.event == "Works", hard = age >= AgentLimits.longest
             if isOpen, isGone { return nil }        // closed or crashed in the middle
             // Before version 2, commands ran below OpenCode itself, and nothing told their numbers.
-            let works = isOpen && (age < BetaLimits.patience || last.pid.map { runsCommand($0, last.awake, hard) } ?? false)
+            let works = isOpen && (age < AgentLimits.patience || last.pid.map { runsCommand($0, last.awake, hard) } ?? false)
                 || !isGone && (last.commands ?? []).contains { isWorking($0, last.awake, hard) }
             // The time of the last event would look like news every time, so it's only there once the work is over.
             if works { return AgentSession(id: id, agent: .opencode, state: .working, since: Date(timeIntervalSince1970: last.started ?? 0)) }

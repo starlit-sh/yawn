@@ -239,7 +239,7 @@ struct SessionTracker {
             sessions.append(session)
         }
         isUnsure = false
-        for agent in AgentKind.allCases {
+        for agent in AgentKind.main {
             // These count even if the hooks are installed, because hooks may be blocked and the agent may use another settings
             // folder. A `doorman` never works itself, but asking for news every 2 seconds is enough to look like it.
             let unknown = processes.filter { $0.agent == agent && $0.role != .doorman && !covered.contains($0.pid) && !covered.contains($0.parent) }

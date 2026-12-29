@@ -15,7 +15,7 @@ private func session(_ agent: AgentKind, _ state: AgentSession.State, _ minutes:
 
 @Test func nothingRunningSleeps() { #expect(run() == .allowSleep(.agentsDone)) }
 
-@Test(arguments: AgentKind.allCases) func bothAgentsAreTreatedTheSame(agent: AgentKind) {
+@Test(arguments: AgentKind.main) func bothAgentsAreTreatedTheSame(agent: AgentKind) {
     #expect(run([session(agent, .working, 90)]) == .hold(.agentsWorking))
     #expect(run([session(agent, .waitingForUser, 4)]) == .hold(.waitingForYou))
     #expect(run([session(agent, .waitingForUser, 6)]) == .allowSleep(.agentsDone))

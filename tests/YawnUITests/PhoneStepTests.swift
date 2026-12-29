@@ -383,9 +383,9 @@ import YawnCore
     }
 
     /// They may not have Claude on the iPhone. Opening their own app ends this page just as well.
-    @Test func whoOnlyHasABetaOpensThatOne() async throws {
-        for beta in AgentKind.betas where AgentKind.offered.contains(beta) {
-            let fake = FakeController(steps: [.keepAwake: .done, .claude: .notNeeded, .codex: .notNeeded, SetupStep(beta): .waiting])
+    @Test func whoOnlyHasOneOfTheNewerAgentsOpensThatOne() async throws {
+        for agent in AgentKind.newer where AgentKind.offered.contains(agent) {
+            let fake = FakeController(steps: [.keepAwake: .done, .claude: .notNeeded, .codex: .notNeeded, SetupStep(agent): .waiting])
             (fake.delay, fake.results[.phone]) = (.zero, [.needsYou("")])
             let flow = SetupFlow(controller: fake, pace: quick)
             flow.start()
@@ -393,7 +393,7 @@ import YawnCore
             try await wait { flow.page == .phone && fake.steps[.phone] == .needsYou("") }
             fake.steps[.phone] = .done
             try await wait { flow.phonePart == .automate }
-            #expect(words(flow).contains("Turn on Wake Mac, then open \(beta.name)") && words(flow).contains("Opening \(beta.name) will then wake your Mac too."))
+            #expect(words(flow).contains("Turn on Wake Mac, then open \(agent.name)") && words(flow).contains("Opening \(agent.name) will then wake your Mac too."))
             fake.steps[.claude] = .done
             #expect(flow.phoneApp == "Claude")
             flow.close()
