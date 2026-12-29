@@ -329,7 +329,9 @@ public final class PhoneLink: PhoneLinking {
     public func events() -> AsyncStream<PhoneEvent> {
         AsyncStream { continuation in
             let id = UUID()
-            continuation.onTermination = { [weak self] _ in self?.state.withLock { $0.listeners[id] = nil } }
+            // Later, because Swift holds a lock of the cancelled task here. Whoever tells it something has both locks, in the
+            // other order, and then neither would ever go on.
+            continuation.onTermination = { [weak self] _ in Task { self?.state.withLock { $0.listeners[id] = nil } } }
             state.withLock {
                 $0.listeners[id] = continuation
                 continuation.yield(.connected($0.live != nil))
@@ -341,7 +343,7 @@ public final class PhoneLink: PhoneLinking {
     public func liveConnections() -> AsyncStream<LiveConnection?> {
         AsyncStream { continuation in
             let id = UUID()
-            continuation.onTermination = { [weak self] _ in self?.state.withLock { $0.liveListeners[id] = nil } }
+            continuation.onTermination = { [weak self] _ in Task { self?.state.withLock { $0.liveListeners[id] = nil } } }
             state.withLock {
                 $0.liveListeners[id] = continuation
                 continuation.yield($0.live)
