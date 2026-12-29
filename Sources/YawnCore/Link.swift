@@ -8,6 +8,9 @@ public enum PhoneEvent: Equatable, Sendable {
     /// iOS 27 or newer. Otherwise it may be a tap or the iPhone's automation, and `Coordinator` decides which of them
     /// it counts as.
     case wake(Date, byHand: Bool = false)
+    /// An agent in the cloud asked for this Mac, with a key that was checked and within its limits. The date is when the wake
+    /// was counted, so the same call a moment later has the same date.
+    case agentWake(Date, WakeAgent)
     /// Whether the server can reach this Mac right now.
     case connected(Bool)
 }

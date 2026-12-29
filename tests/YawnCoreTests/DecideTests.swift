@@ -83,3 +83,18 @@ private func session(_ agent: AgentKind, _ state: AgentSession.State, _ minutes:
         #expect(decision == (heat >= limit ? .allowSleep(.heat) : .hold(.agentsWorking)))
     }
 }
+
+/// Fifteen minutes, also with "Keep my Mac awake while agents work" off, and never against a limit.
+@Test func anAgentInTheCloudKeepsTheMacAwakeForAWhile() {
+    func woken(_ minutes: Double, _ sessions: [AgentSession] = [], phone: Date? = nil, mac: MacState = .init(), isOn: Bool = false) -> Decision {
+        var settings = YawnSettings()
+        settings.enabled = isOn
+        return decide(sessions: sessions, phoneSeen: phone.map { [.tap: $0] }, agentWoke: ago(minutes), mac: mac, settings: settings, now: now)
+    }
+    #expect(woken(14) == .hold(.agentWoke) && woken(16) == .allowSleep(.turnedOff) && woken(16, isOn: true) == .allowSleep(.agentsDone))
+    #expect(woken(1, phone: ago(1)) == .hold(.phoneInUse))
+    #expect(woken(1, [session(.claude, .working, 1)], isOn: true) == .hold(.agentsWorking))
+    #expect(woken(1, [session(.claude, .waitingForUser, 1)], isOn: true) == .hold(.agentWoke))
+    #expect(woken(1, mac: MacState(onBattery: true, batteryPercent: 20)) == .allowSleep(.batteryFloor))
+    #expect(woken(1, mac: MacState(heat: .critical)) == .allowSleep(.heat))
+}

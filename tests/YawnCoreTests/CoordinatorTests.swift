@@ -3014,3 +3014,163 @@ private extension World {
         #expect(w.blocker.wakes.isEmpty)
     }
 }
+
+// MARK: - Agents in the cloud
+
+/// They may wake the Mac and nothing else.
+@MainActor struct AgentWakeTests {
+    private func agent(_ id: String = "one", _ platform: WakePlatform = .claude, wakes: [Date] = []) -> WakeAgent {
+        WakeAgent(id: id, platform: platform, added: .distantPast, wakes: wakes)
+    }
+    private func world(phone: Bool = true, closed: Bool = true) async -> World {
+        let w = await World()
+        w.yawn.settings.wakesFromPhone = phone
+        w.yawn.hasWakeAgents = true
+        if closed { await w.lid(closed: true) }
+        return w
+    }
+    private func wake(_ w: World, _ agent: WakeAgent, at date: Date? = nil) async -> Bool? {
+        let event = PhoneEvent.agentWake(date ?? w.clock.now, agent)
+        w.phone.input.yield(event)
+        let reply = await w.phone.ask?(event)
+        await w.settle()
+        return reply?.awake
+    }
+
+    @Test(arguments: [true, false]) func keepsTheMacAwakeForFifteenMinutes(phone: Bool) async {
+        let w = await world(phone: phone)
+        #expect(await wake(w, agent()) == true)
+        #expect(w.yawn.status.decision == .hold(.agentWoke) && w.yawn.status.agentWake == AgentWake(platform: .claude, at: w.clock.now))
+        await w.wait(14 * 60)
+        #expect(w.yawn.status.decision == .hold(.agentWoke) && w.blocker.count(.sleep) == 0)
+        await w.wait(90)
+        #expect(w.yawn.status.decision == .allowSleep(.agentsDone) && w.yawn.status.agentWake == nil && w.blocker.count(.sleep) == 1)
+    }
+
+    /// The same call once more isn't a new wake, but another one starts the time again.
+    @Test func onlyANewWakeStartsTheTimeAgain() async {
+        let w = await world(), first = w.clock.now
+        _ = await wake(w, agent())
+        await w.wait(50)
+        #expect(await wake(w, agent(), at: first) == true && w.yawn.status.agentWake?.at == first)
+        await w.wait(600)
+        #expect(await wake(w, agent("two", .chatgpt)) == true)
+        #expect(w.yawn.status.agentWake?.platform == .chatgpt)
+        await w.wait(600)
+        #expect(w.yawn.status.decision == .hold(.agentWoke))
+        await w.wait(330)
+        #expect(w.yawn.status.decision == .allowSleep(.agentsDone))
+    }
+
+    @Test func batteryAndHeatComeFirst() async {
+        let w = await world()
+        w.change { $0.onBattery = true; $0.batteryPercent = 15 }
+        await w.settle()
+        #expect(await wake(w, agent()) == false && w.blocker.count(.block) == 0)
+        w.change { $0.onBattery = false; $0.heat = .critical }
+        await w.settle()
+        w.clock.jump(100)
+        #expect(await wake(w, agent()) == false && w.blocker.count(.block) == 0)
+    }
+
+    /// Setup must not take an agent for the iPhone, and the iPhone must not miss a notice because of one.
+    @Test func changesNothingAboutTheIPhone() async throws {
+        let w = await world()
+        w.change { $0.onBattery = true; $0.batteryPercent = 15 }
+        await w.settle()
+        w.yawn.madeWakeMac()
+        func saved() throws -> [String: String] {
+            let all = try #require(try JSONSerialization.jsonObject(with: Data(contentsOf: w.file)) as? [String: Any])
+            return all.filter { ["heardFromPhone", "pressed", "opened", "wokenBy", "saysTaps", "awaitsFirstPress", "saidNoStay"].contains($0.key) }.mapValues { "\($0)" }
+        }
+        let before = try saved()
+        #expect(await wake(w, agent()) == false)
+        #expect(!w.yawn.heardFromPhone && w.yawn.lastPress == nil && w.yawn.lastAutomation == nil && !w.yawn.lastWasFirst)
+        w.change { $0.batteryPercent = 90 }
+        await w.settle()
+        w.clock.jump(100)
+        await w.settle()        // The Mac is asked to sleep after a refused wake. That comes first.
+        #expect(await wake(w, agent()) == true)
+        #expect(try saved() == before && before["awaitsFirstPress"] == "1" && before["saidNoStay"] == "0")
+        // The next tap is still the first one.
+        let press = PhoneEvent.wake(w.clock.now, byHand: true)
+        let reply = await w.phone.ask?(press)
+        #expect(reply?.first == true && reply?.again != true)
+    }
+
+    /// And the other way round: a refused agent isn't a notice that the iPhone has had.
+    @Test func aRefusedAgentIsNoNoticeForTheIPhone() async {
+        let w = await world()
+        w.change { $0.onBattery = true; $0.batteryPercent = 15 }
+        await w.settle()
+        _ = await wake(w, agent())
+        let first = await w.phone.ask?(.wake(w.clock.now, byHand: true)), second = await w.phone.ask?(.wake(w.clock.now + 1, byHand: true))
+        #expect(first?.awake == false && first?.again != true && second?.again == true)
+    }
+
+    @Test func aRemovedAgentLetsTheMacSleep() async {
+        let w = await world()
+        _ = await wake(w, agent())
+        w.yawn.forgetAgentWake("one")
+        await w.wait(60)
+        #expect(w.yawn.status.decision == .allowSleep(.agentsDone) && w.blocker.count(.sleep) == 1)
+        // News from before that comes too late.
+        #expect(await wake(w, agent()) == false)
+    }
+
+    /// The connection is only there for the agents, so the iPhone's requests don't count.
+    @Test func theConnectionStaysWithoutTheIPhone() async {
+        let w = await World()
+        #expect(w.phone.ask != nil && w.phone.starts == 1)
+        w.yawn.hasWakeAgents = true
+        w.yawn.settings.wakesFromPhone = false
+        await w.settle()
+        #expect(w.phone.ask != nil && w.phone.starts == 1)
+        await w.pressWake()
+        #expect(!w.yawn.heardFromPhone && w.yawn.status.decision == .allowSleep(.agentsDone))
+        w.yawn.hasWakeAgents = false
+        await w.settle()
+        #expect(w.phone.ask == nil)
+        #expect(w.yawn.settings.wakesFromPhone == false)
+        w.yawn.hasWakeAgents = true
+        await w.settle()
+        #expect(w.phone.ask != nil && w.phone.starts == 2)
+    }
+
+    /// As after the iPhone: nobody can reach the Mac, so it doesn't stay awake for long on battery.
+    @Test func endsEarlyWithoutAConnection() async {
+        let w = await world()
+        w.change { $0.onBattery = true; $0.batteryPercent = 90 }
+        w.phone.input.yield(.connected(true))
+        await w.settle()
+        _ = await wake(w, agent())
+        w.phone.input.yield(.connected(false))
+        await w.wait(290)
+        #expect(w.yawn.status.decision == .hold(.agentWoke))
+        await w.wait(30)
+        #expect(w.yawn.status.decision == .allowSleep(.agentsDone))
+    }
+
+    @Test func aWakeFromJustBeforeYawnWasOpenedStillCounts() async {
+        for (ago, holds) in [(300.0, true), (1000, false), (-300, false)] {
+            let w = await World()
+            w.yawn.remember([agent(wakes: [w.clock.now - 5000, w.clock.now - ago])])
+            w.yawn.hasWakeAgents = true
+            await w.lid(closed: true)
+            #expect((w.yawn.status.decision == .hold(.agentWoke)) == holds, "\(ago)")
+        }
+    }
+
+    /// Without agents, state.json is what it was.
+    @Test func nothingIsSavedForPeopleWithoutAgents() async throws {
+        let w = await World()
+        await w.pressWake()
+        #expect(try !String(contentsOf: w.file, encoding: .utf8).lowercased().contains("agents\""))
+        w.yawn.keysAreForAgents = true
+        #expect(try String(contentsOf: w.file, encoding: .utf8).contains("keysAreForAgents"))
+        let again = await World(file: w.file)
+        #expect(again.yawn.keysAreForAgents)
+        again.yawn.deletedPhoneKeys()
+        #expect(!again.yawn.keysAreForAgents)
+    }
+}

@@ -249,6 +249,8 @@ public enum HoldReason: String, Codable, Sendable {
     case agentEnded
     /// Claude Code continues within minutes, for example with `/loop` or because a usage limit resets. See `Plans`.
     case plannedRun
+    /// An agent in the cloud woke the Mac. See WakeAgents.swift.
+    case agentWoke
 }
 public enum SleepReason: String, Codable, Sendable {
     case agentsDone, batteryFloor, heat
@@ -263,6 +265,12 @@ public enum SleepReason: String, Codable, Sendable {
 public enum Decision: Equatable, Sendable {
     case hold(HoldReason)
     case allowSleep(SleepReason)
+}
+
+/// A wake by an agent in the cloud.
+public struct AgentWake: Equatable, Sendable {
+    public let platform: WakePlatform, at: Date
+    public init(platform: WakePlatform, at: Date) { self.platform = platform; self.at = at }
 }
 
 /// Everything the menu bar shows.
@@ -284,6 +292,8 @@ public struct YawnStatus: Equatable, Sendable {
     public var nextRun: Date?
     /// What the iPhone did that keeps the Mac awake for longest. Only with `phoneInUse`.
     public var phoneWay: PhoneWay?
+    /// Which agent woke the Mac last. Only with `agentWoke`.
+    public var agentWake: AgentWake?
     /// How many minutes the Mac stays awake after an agent stops. Only set during that wait, also if `decision` is
     /// `plannedRun` because no agent needs a reply. It can be longer than the user's setting if the iPhone woke the Mac.
     public var wait: Double?

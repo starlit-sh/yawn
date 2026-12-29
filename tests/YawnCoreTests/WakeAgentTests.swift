@@ -1,0 +1,163 @@
+import Foundation
+import Testing
+@testable import YawnCore
+
+private let server = URL(string: "https://wake.example.com")!
+private let challenge = "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM"
+
+/// The numbers that the server's tests use too.
+nonisolated(unsafe) private let vectors: [String: Any] = {
+    let file = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent().appending(path: "YawnLinkTests/agent-vectors.json")
+    return try! JSONSerialization.jsonObject(with: Data(contentsOf: file)) as! [String: Any]
+}()
+nonisolated(unsafe) private let signIn = vectors["signIn"] as! [String: Any]
+
+private func link(_ change: (inout [(String, String)]) -> Void = { _ in }, start: String = "sh.starlit.yawn://agent?") -> URL {
+    var fields = [("v", "1"), ("server", "https%3A%2F%2Fwake.example.com"), ("return", "https%3A%2F%2Fclaude.ai%2Fapi%2Fmcp%2Fauth_callback"),
+                  ("client", "a"), ("challenge", challenge), ("state", "b")]
+    change(&fields)
+    return URL(string: start + fields.map { "\($0)=\($1)" }.joined(separator: "&"))!
+}
+private func with(_ name: String, _ value: String) -> URL { link { fields in for i in fields.indices where fields[i].0 == name { fields[i].1 = value } } }
+private func fault(_ link: URL, _ picked: WakePlatform = .claude, server: URL = server) -> AgentRequest.Fault? {
+    if case .failure(let fault) = AgentRequest.read(link, server: server, picked: picked) { fault } else { nil }
+}
+
+/// A new version must not offer one by accident. Turn one on after it has passed a real test, and change this with it.
+@Test func noAgentIsOfferedYet() { #expect(WakePlatform.allCases.filter(\.isOffered) == []) }
+
+@Test func theLimitsAreTheSameAsTheServersNumbers() throws {
+    let all = try #require(vectors["limits"] as? [[String: Any]])
+    #expect(all.count == 7)
+    for one in all {
+        let wakes = (one["wakes"] as! [Double]).map { Date(timeIntervalSince1970: $0) }
+        #expect(AgentLimits.rest(after: wakes.shuffled(), now: Date(timeIntervalSince1970: one["now"] as! Double)) == one["rest"] as! Double, "\(one)")
+    }
+}
+
+struct AgentLinkCheckTests {
+    @Test func theLinkOfTheVectorsIsRead() throws {
+        let text = try #require(signIn["link"] as? String), request = try AgentRequest.read(#require(URL(string: text)), server: server, picked: .claude).get()
+        #expect(request.state == signIn["state"] as? String && request.client == signIn["client"] as? String && request.challenge == signIn["challenge"] as? String)
+        #expect(request.returnAddress == signIn["return"] as? String && request.host == "claude.ai" && request.platform == .claude)
+        #expect(request.allowed(code: signIn["code"] as! String).absoluteString == signIn["location"] as? String)
+        #expect(request.refused.absoluteString == signIn["refused"] as? String)
+        // The user's own server may be saved with a slash at the end.
+        #expect(fault(link(), server: URL(string: "https://wake.example.com/")!) == nil)
+    }
+
+    @Test func anythingElseIsIgnored() {
+        #expect(fault(link()) == nil)
+        let bad: [(String, URL)] = [
+            ("scheme", link(start: "yawn://agent?")), ("capitals", link(start: "SH.starlit.yawn://agent?")), ("host", link(start: "sh.starlit.yawn://wake?")),
+            ("path", link(start: "sh.starlit.yawn://agent/?")), ("path 2", link(start: "sh.starlit.yawn://agent/x?")), ("port", link(start: "sh.starlit.yawn://agent:1?")),
+            ("user", link(start: "sh.starlit.yawn://a@agent?")), ("fragment", URL(string: link().absoluteString + "#x")!), ("too long", with("state", String(repeating: "a", count: 8200))),
+            ("no version", link { $0.removeFirst() }), ("two versions", link { $0.append(("v", "1")) }), ("version 0", with("v", "0")), ("version x", with("v", "x")), ("version 01", with("v", "01")),
+            ("one more", link { $0.append(("command", "ls")) }), ("minutes", link { $0.append(("minutes", "900")) }), ("twice", link { $0.append(("state", "c")) }), ("empty one", link { $0.append(("", "")) }),
+            ("one less", link { $0.removeLast() }), ("no state", with("state", "")), ("no client", with("client", "")), ("long client", with("client", String(repeating: "a", count: 513))),
+            ("long state", with("state", String(repeating: "a", count: 2049))), ("not ASCII", with("state", "%C3%A4")), ("a line", with("state", "a%0Ab")), ("broken", with("state", "%FF")),
+            ("challenge", with("challenge", String(challenge.dropLast()))), ("challenge 2", with("challenge", challenge.dropLast() + "%3D")),
+            ("another site", with("return", "https%3A%2F%2Fclaude.ai.example.com%2Fapi%2Fmcp%2Fauth_callback")), ("a slash more", with("return", "https%3A%2F%2Fclaude.ai%2Fapi%2Fmcp%2Fauth_callback%2F")),
+            ("this Mac", with("return", "http%3A%2F%2Flocalhost%3A8787%2Foauth%2Fcallback")), ("this Mac 2", with("return", "http%3A%2F%2F127.0.0.1%3A8787%2F")),
+            ("another agent", with("return", "https%3A%2F%2Fchatgpt.com%2Fconnector_platform_oauth_redirect")),
+        ]
+        for (name, link) in bad { #expect(fault(link) == .ignored, "\(name)") }
+        #expect(fault(link(), .chatgpt) == .ignored, "only the one that the user picked")
+        // A plus stays one.
+        #expect(try! AgentRequest.read(with("state", "a+b"), server: server, picked: .claude).get().state == "a+b")
+    }
+
+    @Test func saysWhenYawnOrTheServerIsTheWrongOne() {
+        #expect(fault(with("v", "2")) == .tooNew && fault(with("v", "10")) == .tooNew)
+        for other in ["https%3A%2F%2Fother.example.com", "https%3A%2F%2Fwake.example.com%2F", "http%3A%2F%2Fwake.example.com", "https%3A%2F%2FWAKE.example.com"] {
+            #expect(fault(with("server", other)) == .otherServer, "\(other)")
+        }
+    }
+
+    @Test func eachAgentOnlyGetsItsOwnAddresses() {
+        for agent in WakePlatform.allCases {
+            #expect(agent.returnAddresses.allSatisfy { $0.hasPrefix("https://") && !$0.contains("localhost") && !$0.contains("127.0.0.1") })
+            for other in WakePlatform.allCases {
+                for address in other.returnAddresses { #expect((fault(with("return", AgentRequest.encoded(address)), agent) == nil) == (agent == other)) }
+            }
+        }
+    }
+
+    /// Nobody wants to type all of this.
+    @Test func bringsEverythingToTheAgentsPage() {
+        let address = "https://wake.example.com/mcp"
+        #expect(WakePlatform.claude.place(for: address).absoluteString
+            == "https://claude.ai/customize/connectors?modal=add-custom-connector&connectorName=Wake%20Mac&connectorUrl=https%3A%2F%2Fwake.example.com%2Fmcp")
+        #expect(WakePlatform.claude.pasted(for: address) == nil, "the clipboard stays as it is")
+        #expect(WakePlatform.chatgpt.place(for: address).absoluteString == "https://chatgpt.com/plugins" && WakePlatform.chatgpt.pasted(for: address) == address)
+        let message = WakePlatform.grok.pasted(for: address) ?? "", link = WakePlatform.grok.place(for: address)
+        #expect(link.scheme == "grokbot" && link.host() == "app" && link.path() == "/v1/prompt")
+        #expect(URLComponents(url: link, resolvingAgainstBaseURL: false)?.queryItems == [URLQueryItem(name: "text", value: message)])
+        // Grok Bot takes up to 1,000 characters, and line breaks become spaces.
+        #expect(message.contains(address + " ") && message.hasSuffix(WakePlatform.hint) && message.count < 1000 && !message.contains("\n"))
+    }
+}
+
+/// `#expect` can't change a value.
+private final class Adding {
+    private var value = AgentAdding()
+    var page: AgentAdding.Page { value.page }
+    func open(_ agent: WakePlatform, at now: Double) { value.open(agent, at: now) }
+    func isReady(address: String) { value.isReady(address: address) }
+    func opened(_ link: URL, server: URL, at now: Double) -> Bool { value.opened(link, server: server, at: now) }
+    func answer(at now: Double) -> AgentRequest? { value.answer(at: now) }
+    func allowed() { value.allowed() }
+    func ended(_ problem: AgentProblem?) { value.ended(problem) }
+    func tick(at now: Double) { value.tick(at: now) }
+}
+
+struct AgentAddingTests {
+    private func waiting(at now: Double = 100) -> Adding {
+        let adding = Adding()
+        adding.open(.claude, at: now)
+        adding.isReady(address: "x")
+        return adding
+    }
+
+    @Test func nothingHappensUnlessTheUserAskedForIt() {
+        let adding = Adding()
+        #expect(!adding.opened(link(), server: server, at: 0) && adding.page == .closed)
+        adding.open(.chatgpt, at: 0)
+        #expect(!adding.opened(link(), server: server, at: 1) && adding.page == .preparing(.chatgpt))
+        adding.isReady(address: "x")
+        #expect(!adding.opened(link(), server: server, at: 1) && adding.page == .steps(.chatgpt, address: "x"), "that was the button of ChatGPT")
+    }
+
+    @Test func thereIsOneQuestionForEachClick() throws {
+        for allows in [true, false] {
+            let adding = waiting()
+            #expect(adding.opened(link(), server: server, at: 101))
+            let page = adding.page
+            #expect(!adding.opened(with("state", "other"), server: server, at: 102) && adding.page == page)
+            #expect(adding.answer(at: 103)?.state == "b" && adding.page == .finishing(.claude))
+            #expect(adding.answer(at: 103) == nil)
+            if allows { adding.allowed() } else { adding.ended(nil) }
+            #expect(adding.page == (allows ? .added(.claude) : .closed))
+            #expect(!adding.opened(link(), server: server, at: 104) && adding.page == (allows ? .added(.claude) : .closed))
+        }
+    }
+
+    @Test func itEndsAfterTenMinutes() {
+        var adding = waiting()
+        #expect(!adding.opened(link(), server: server, at: 700))
+        adding.tick(at: 699)
+        #expect(adding.page == .steps(.claude, address: "x"))
+        adding.tick(at: 700)
+        #expect(adding.page == .failed(.notFinished, .claude))
+        adding = waiting()
+        #expect(adding.opened(link(), server: server, at: 699))
+        #expect(adding.answer(at: 701) == nil && adding.page == .failed(.notFinished, .claude))
+    }
+
+    @Test func saysWhatIsWrongWithALink() {
+        var adding = waiting()
+        #expect(!adding.opened(with("v", "2"), server: server, at: 101) && adding.page == .failed(.yawnTooOld, .claude))
+        adding = waiting()
+        #expect(!adding.opened(link(), server: URL(string: "https://mine.example.com")!, at: 101) && adding.page == .failed(.otherServer, .claude))
+    }
+}

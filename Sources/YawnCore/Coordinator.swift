@@ -45,6 +45,7 @@ public struct SystemClock: TimeKeeping {
     /// no longer means that the internet is gone, so agents keep the whole wait.
     public func deletedPhoneKeys() {
         madePhoneKeys = false
+        keysAreForAgents = false
         (wasOnline, offlineSince) = (false, nil)
     }
 
@@ -74,6 +75,33 @@ public struct SystemClock: TimeKeeping {
     public var madePhoneKeys: Bool {
         get { saved.madePhoneKeys }
         set { saved.madePhoneKeys = newValue }
+    }
+
+    /// This Mac's keys were only made because an agent in the cloud needs them. So there is no iPhone, and setup must not
+    /// believe that one already has Wake Mac.
+    public var keysAreForAgents: Bool {
+        get { saved.keysAreForAgents ?? false }
+        set { if newValue != keysAreForAgents { saved.keysAreForAgents = newValue } }
+    }
+
+    /// Whether the connection to the server is needed for agents in the cloud, even if the iPhone may not wake this Mac.
+    @ObservationIgnored public var hasWakeAgents = false { didSet { if hasWakeAgents != oldValue { switchPhone(); act() } } }
+
+    /// Call this with the saved agents after Yawn was opened. A wake from just before still counts.
+    public func remember(_ agents: [WakeAgent]) {
+        guard !agents.isEmpty else { return }
+        for agent in agents {
+            guard let last = agent.wakes.max(), last <= clock.now, agentWakes[agent.id] == nil else { continue }
+            agentWakes[agent.id] = (agent.platform, last, clock.steady - clock.now.timeIntervalSince(last))
+        }
+        act()
+    }
+
+    /// Call this after an agent was removed. If it woke the Mac, that no longer counts.
+    public func forgetAgentWake(_ id: WakeAgent.ID) {
+        removedAgents.insert(id)
+        guard agentWakes.removeValue(forKey: id) != nil else { return }
+        act()
     }
 
     /// Whether opening at login was already turned on once, or changed by the user. After that it is the user's
@@ -165,7 +193,13 @@ public struct SystemClock: TimeKeeping {
     @ObservationIgnored private var clockThen = 0.0         // the value of `clockIs` that the dates in `sessions` belong to
     @ObservationIgnored private var mac: MacState?          // nil until the first reading, or if readings stop
     @ObservationIgnored private var phoneSeen: [PhoneWay: Double] = [:]
-    @ObservationIgnored private var wasOnline = false       // true once Yawn was connected to its server, so never without an iPhone
+    /// The last wake by each agent in the cloud: when, and the same in `steady` time.
+    @ObservationIgnored private var agentWakes: [WakeAgent.ID: (platform: WakePlatform, at: Date, steady: Double)] = [:]
+    /// News of a wake by one of these may still be on its way.
+    @ObservationIgnored private var removedAgents: Set<WakeAgent.ID> = []
+    /// Whether `phone` was last told to start.
+    @ObservationIgnored private var isLinked = false
+    @ObservationIgnored private var wasOnline = false       // true once Yawn was connected to its server, so never without an iPhone or an agent that may wake this Mac
     @ObservationIgnored private var offlineSince: Double?
     @ObservationIgnored private var problems: [Part: String] = [:]
 
@@ -306,16 +340,19 @@ public struct SystemClock: TimeKeeping {
             // about to connect. A time in the future means that the clock was turned back, so it is ignored.
             phoneSeen = [PhoneWay.tap: saved.pressed, .open: saved.opened].compactMapValues { $0 }.filter { $1 <= clock.now }
                 .mapValues { clock.steady - clock.now.timeIntervalSince($0) }
-            switchPhone()
         }
+        switchPhone()
         await phoneSwitch?.value
     }
 
-    /// Follows the setting. Off closes the connection and forgets what the iPhone asked for.
+    /// Follows the setting. Off forgets what the iPhone asked for, and closes the connection unless an agent needs it.
     private func switchPhone() {
         guard !listeners.isEmpty, !quitting else { return }
-        let isOn = settings.wakesFromPhone
-        if !isOn { phoneSeen = [:]; saved.pressed = nil; saved.opened = nil; saved.wokenBy = []; wasOnline = false; offlineSince = nil }
+        let isOn = settings.wakesFromPhone || hasWakeAgents
+        if !settings.wakesFromPhone { phoneSeen = [:]; saved.pressed = nil; saved.opened = nil; saved.wokenBy = [] }
+        guard isOn != isLinked else { return }
+        isLinked = isOn
+        if !isOn { wasOnline = false; offlineSince = nil }
         let answer: @Sendable (PhoneEvent) async -> PhoneReply = { [weak self] event in
             await self?.reply(to: event) ?? PhoneReply(battery: 0, charging: false, agents: [], lastSleep: nil)
         }
@@ -413,16 +450,34 @@ public struct SystemClock: TimeKeeping {
     }
 
     private func heard(_ event: PhoneEvent) {
-        guard settings.wakesFromPhone else { return }   // the last news of a connection that is closing
+        // Otherwise it is the last news of a connection that is closing.
+        guard settings.wakesFromPhone || hasWakeAgents else { return }
         switch event {
         case .wake(let date, let byHand):
+            guard settings.wakesFromPhone else { return }
             if byHand { saved.saysTaps = true }
             phoneUsed(at: date, by: byHand || !saved.saysTaps || !appsWakeIt ? .tap : .open)
             if !byHand { lastAutomation = date; return }
             if saved.awaitsFirstPress, setupWaitsForPress() { saved.awaitsFirstPress = false; firstPress = date }
             lastWasFirst = date == firstPress       // the same tap may come twice, see `phoneUsed`
+        case .agentWake(let date, let agent): if !removedAgents.contains(agent.id) { agentUsed(agent, at: date) }
         case .connected(let online): connectionChanged(online)
         }
+    }
+
+    /// An agent in the cloud woke the Mac. Nothing about the iPhone changes here: setup must not take an agent for it, and it
+    /// must not miss a notice because of one. The same wake may come twice, as with the iPhone, or be repeated by the agent.
+    private func agentUsed(_ agent: WakeAgent, at date: Date) {
+        noticeSleep()
+        let steady = clock.steady - max(0, clock.now.timeIntervalSince(date)), last = agentWakes[agent.id]
+        if last?.at != date, steady > last?.steady ?? -.infinity {
+            agentWakes[agent.id] = (agent.platform, date, steady)
+            // After a release, a new wake may start a new hold, even if a safety limit caused the release.
+            sleptAnyway = nil
+            if !held { stopped = nil; gaveUp = false }
+        }
+        sleepIfRefused()
+        act()
     }
 
     /// The same wake request may come twice: as an event, and with the question for an answer. Not every Wake Mac says
@@ -442,15 +497,19 @@ public struct SystemClock: TimeKeeping {
             sleptAnyway = nil
             if !held { stopped = nil; gaveUp = false }
         }
-        if !held, mac?.lidClosedSince != nil, case .allowSleep(let reason) = refresh() {
-            // The Mac was asleep, so the reason noted for that sleep stays, if the reason now is only `agentsDone`.
-            let why = whySleep(reason, at: clock.now)
-            if why != .agentsDone { saved.lastSleep = why }
-            // The iPhone woke the Mac, but Yawn doesn't hold it, for example because of a safety limit. macOS should
-            // fall asleep again by itself after the answer went out. If it doesn't, Yawn asks for sleep.
-            if sleeper == nil, reason != .turnedOff { fallAsleep(after: Self.timeToFallAsleep) }
-        }
+        sleepIfRefused()
         act()
+    }
+
+    /// For right after a wake request.
+    private func sleepIfRefused() {
+        guard !held, mac?.lidClosedSince != nil, case .allowSleep(let reason) = refresh() else { return }
+        // The Mac was asleep, so the reason noted for that sleep stays, if the reason now is only `agentsDone`.
+        let why = whySleep(reason, at: clock.now)
+        if why != .agentsDone { saved.lastSleep = why }
+        // The request woke the Mac, but Yawn doesn't hold it, for example because of a safety limit. macOS should
+        // fall asleep again by itself after the answer went out. If it doesn't, Yawn asks for sleep.
+        if sleeper == nil, reason != .turnedOff { fallAsleep(after: Self.timeToFallAsleep) }
     }
 
     /// The lid is open or an external display is connected, and the screen has turned on since the Mac last slept. If
@@ -498,6 +557,7 @@ public struct SystemClock: TimeKeeping {
         // A wake request may wake an open Mac for only a few seconds. If somebody is using
         // the Mac, it stays awake by itself.
         reply.awake = isInUse || (decision.isHold && held && failingSince == nil)
+        if case .agentWake = event { return reply }     // the rest is about what the iPhone was told
         if case .wake(let date, byHand: true) = event, date == firstPress { reply.first = true }
         if reply.awake { saved.saidNoStay = false } else if saved.saidNoStay { reply.again = true } else { saved.saidNoStay = true }
         return reply
@@ -556,9 +616,9 @@ public struct SystemClock: TimeKeeping {
             if !mac.onBattery, stopped == .batteryFloor { stopped = nil }
             if let told = saved.cutOffTold, isOver(told, for: mac) { saved.cutOffTold = nil }
 
-            decision = decide(sessions: sessions, phoneSeen: phoneSeen.mapValues(date), mac: mac, settings: limits, runIsNear: plans.needMac(at: now), now: now)
+            decision = decide(sessions: sessions, phoneSeen: phoneSeen.mapValues(date), agentWoke: lastAgentWake.map { date($0.steady) }, mac: mac, settings: limits, runIsNear: plans.needMac(at: now), now: now)
 
-            if [.hold(.phoneInUse), .hold(.waitingForYou), .hold(.agentEnded)].contains(decision), mac.lidClosedSince != nil, mac.onBattery,
+            if [.hold(.phoneInUse), .hold(.agentWoke), .hold(.waitingForYou), .hold(.agentEnded)].contains(decision), mac.lidClosedSince != nil, mac.onBattery,
                let offlineSince, steady - max(offlineSince, waitingSince(now)) >= Self.longestOffline {
                 // Only the wait for the user ends early, not the one for a planned run.
                 decision = plans.needMac(at: now) ? .hold(.plannedRun) : .allowSleep(settings.enabled ? .agentsDone : .turnedOff)
@@ -597,6 +657,7 @@ public struct SystemClock: TimeKeeping {
         if decision == .hold(.phoneInUse) {
             new.phoneWay = phoneSeen.max { $0.value + settings.minutes(after: $0.key) * 60 < $1.value + settings.minutes(after: $1.key) * 60 }?.key
         }
+        if decision == .hold(.agentWoke) { new.agentWake = lastAgentWake.map { AgentWake(platform: $0.platform, at: $0.at) } }
         if [.hold(.waitingForYou), .hold(.agentEnded)].contains(decision) { new.wait = limits.graceMinutes }
         if shown == .hold(.plannedRun) { new.nextRun = plans.next(at: now) }
         else if decision == .allowSleep(.agentsDone), let wake = plans.nextWake(after: now), wake == timedWake.date { new.nextRun = wake + Plans.ahead }
@@ -791,6 +852,8 @@ public struct SystemClock: TimeKeeping {
         saved.wokenBy = []
     }
 
+    private var lastAgentWake: (platform: WakePlatform, at: Date, steady: Double)? { agentWakes.values.max { $0.steady < $1.steady } }
+
     private var sinceAnAgentStopped: Double { sessions.map { abs(clock.now.timeIntervalSince($0.since)) }.min() ?? .infinity }
 
     /// Waits until the agent monitor has looked at the agents once more. On a busy Mac its news can be many seconds
@@ -960,6 +1023,8 @@ public struct SystemClock: TimeKeeping {
         var cutOffTold: SleepReason?
         var heardFromPhone = false
         var madePhoneKeys = false
+        /// Not in the file of someone who never added an agent.
+        var keysAreForAgents: Bool?
         var awaitsFirstPress = false
         /// The iPhone was told that this Mac can't stay awake, and nothing has changed that since.
         var saidNoStay = false
@@ -993,6 +1058,7 @@ public struct SystemClock: TimeKeeping {
             asleep = (try? saved.decode(Double.self, forKey: .asleep)) ?? 0
             heardFromPhone = (try? saved.decode(Bool.self, forKey: .heardFromPhone)) ?? false
             madePhoneKeys = (try? saved.decode(Bool.self, forKey: .madePhoneKeys)) ?? false
+            keysAreForAgents = try? saved.decode(Bool.self, forKey: .keysAreForAgents)
             awaitsFirstPress = (try? saved.decode(Bool.self, forKey: .awaitsFirstPress)) ?? false
             saidNoStay = (try? saved.decode(Bool.self, forKey: .saidNoStay)) ?? false
             pressed = try? saved.decode(Date.self, forKey: .pressed)

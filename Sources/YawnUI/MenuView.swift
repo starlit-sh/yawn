@@ -269,6 +269,9 @@ extension YawnStatus {
             return questions.isEmpty ? .init(title: awake, text: "For up to \(minutes(wait ?? settings.graceMinutes)) after an agent stops.") : .init(title: waiting, text: "\(awake).")
         case .hold(.phoneInUse):
             return questions.isEmpty ? .init(title: awake, text: "For up to \(phone(settings)) on your iPhone.") : .init(title: waiting, text: "\(awake).")
+        case .hold(.agentWoke):
+            guard let wake = agentWake, questions.isEmpty else { return .init(title: questions.isEmpty ? awake : waiting, text: "\(awake).") }
+            return .init(title: awake, text: "\(wake.platform.name) woke it \(WakeAgentWords.time(wake.at)).")
         case .hold(.plannedRun):
             // In one line it would touch the pillow.
             return .init(title: questions.isEmpty ? awake : waiting, text: "Claude Code continues\n\(nextRun.map { Self.when($0) } ?? "soon").")
