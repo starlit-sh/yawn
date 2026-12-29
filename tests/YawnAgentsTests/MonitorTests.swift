@@ -67,7 +67,7 @@ import YawnCore
     let paths = AgentPaths(claude: folder, codex: folder, yawn: folder)
     try FileManager.default.createDirectory(at: paths.events, withIntermediateDirectories: true)
     // By itself it would look again after hours.
-    var monitor = AgentMonitor(paths: paths, pace: .init(waiting: 9999, idle: 9999), hooksWork: { _ in true }) { seen.look(); return [] }
+    var monitor = AgentMonitor(paths: paths, pace: .init(waiting: 9999, idle: 9999, report: 9999), hooksWork: { _ in true }) { seen.look(); return [] }
     monitor.note = { agent, _, _ in seen.hears(agent); return false }
     var updates = monitor.sessions().makeAsyncIterator()
     #expect(await updates.next() == [])

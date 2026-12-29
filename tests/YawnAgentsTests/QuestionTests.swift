@@ -69,7 +69,7 @@ private func question(_ events: [(String, Double)], commandAt: Double? = nil) ->
     try FileManager.default.createDirectory(at: paths.events, withIntermediateDirectories: true)
     let event = AgentEvent(agent: .claude, session: "s", event: "Stop", time: now.now.time, total: now.now.total, awake: now.now.awake, boot: now.boot, pid: 7, started: 1)
     try JSONEncoder().encode(event).write(to: paths.events.appending(path: "claude_s_Stop.json"))
-    let monitor = AgentMonitor(paths: paths, pace: .init(working: 9999, waiting: 9999, idle: 9999), hooksWork: { _ in true }, processes: {
+    let monitor = AgentMonitor(paths: paths, pace: .init(working: 9999, waiting: 9999, idle: 9999, report: 9999), hooksWork: { _ in true }, processes: {
         [AgentProcess(agent: .claude, pid: 7, started: 1, commands: began.withLock { $0 } ? [.init(pid: 9, started: now.now.awake, cpu: 0, listens: false)] : [])]
     })
     #expect(await monitor.look() == nil, "nobody listens yet")

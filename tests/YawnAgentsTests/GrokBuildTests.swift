@@ -540,7 +540,7 @@ private struct Box {
         for (one, name) in [(event("Works", pid: nil), "grok_a_last.json"), (claude, "claude_a_UserPromptSubmit.json")] {
             try JSONEncoder().encode(one).write(to: box.paths.events.appending(path: name))
         }
-        var monitor = AgentMonitor(paths: box.paths, pace: .init(), hooksWork: { _ in true }, processes: { [AgentProcess(agent: .claude, pid: 7, started: 5)] })
+        var monitor = AgentMonitor(paths: box.paths, pace: .init(report: 9999), hooksWork: { _ in true }, processes: { [AgentProcess(agent: .claude, pid: 7, started: 5)] })
         monitor.note = box.hooks.note
         var updates = monitor.sessions().makeAsyncIterator()
         #expect(await updates.next()?.map(\.id) == ["claude-a", "grok-a"])

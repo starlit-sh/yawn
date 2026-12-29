@@ -640,7 +640,7 @@ extension SessionTracker {
         let alive: @Sendable () -> [AgentProcess] = {
             AgentEvent.read(from: events).prefix(1).compactMap { _, e in e.pid.map { process(e.agent, pid: $0, started: e.started, commands: [command()]) } }
         }
-        var updates = AgentMonitor(paths: box.paths, pace: .init(working: 0.02), hooksWork: { _ in true }, processes: alive).sessions().makeAsyncIterator()
+        var updates = AgentMonitor(paths: box.paths, pace: .init(working: 0.02, report: 9999), hooksWork: { _ in true }, processes: alive).sessions().makeAsyncIterator()
         #expect(await updates.next() == [])
         try fire(box, #"{"session_id":"../x/1","hook_event_name":"UserPromptSubmit","prompt":"SECRET","cwd":"/SECRET"}"#)
         let first = await updates.next()
@@ -976,7 +976,7 @@ extension SessionTracker {
         let alive: @Sendable () -> [AgentProcess] = {
             AgentEvent.read(from: events).prefix(1).compactMap { _, e in e.pid.map { process(e.agent, pid: $0, started: e.started, commands: [command()]) } }
         }
-        var updates = AgentMonitor(paths: box.paths, pace: .init(working: 0.02), hooksWork: { _ in true }, processes: alive).sessions().makeAsyncIterator()
+        var updates = AgentMonitor(paths: box.paths, pace: .init(working: 0.02, report: 9999), hooksWork: { _ in true }, processes: alive).sessions().makeAsyncIterator()
         _ = await updates.next()
         func send(_ event: String, _ more: String = "") throws { try fire(box, #"{"session_id":"s","hook_event_name":"\#(event)"\#(more)}"#) }
         let limit = #","error":"rate_limit","last_assistant_message":"You've hit your 5-hour limit · \#(inTwoHours())""#
@@ -1136,7 +1136,7 @@ extension SessionTracker {
     @Test func noticesThatHooksWorkNow() async throws {
         let box = try Sandbox(); defer { box.remove() }
         let trusted = Counter()
-        let monitor = AgentMonitor(paths: box.paths, pace: .init(working: 0.02), hooksWork: { _ in trusted.count > 0 }, processes: { [] })
+        let monitor = AgentMonitor(paths: box.paths, pace: .init(working: 0.02, report: 9999), hooksWork: { _ in trusted.count > 0 }, processes: { [] })
         var updates = monitor.sessions().makeAsyncIterator()
         #expect(await updates.next() == [])
         trusted.add()

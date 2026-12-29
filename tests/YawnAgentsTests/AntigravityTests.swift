@@ -590,7 +590,7 @@ extension Process {
         try save(event("PreInvocation", pid: nil), "antigravity_a_last.json")
         var claude = event("UserPromptSubmit"); claude.agent = .claude
         try save(claude, "claude_a_UserPromptSubmit.json")
-        var monitor = AgentMonitor(paths: box.paths, pace: .init(), hooksWork: { _ in true }, processes: { [AgentProcess(agent: .claude, pid: 7, started: 5)] })
+        var monitor = AgentMonitor(paths: box.paths, pace: .init(report: 9999), hooksWork: { _ in true }, processes: { [AgentProcess(agent: .claude, pid: 7, started: 5)] })
         monitor.note = box.hooks.note
         var updates = monitor.sessions().makeAsyncIterator()
         #expect(await updates.next()?.map(\.id) == ["claude-a", "antigravity-a"])
