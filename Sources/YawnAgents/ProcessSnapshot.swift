@@ -21,6 +21,10 @@ struct AgentProcess: Equatable {
         /// Whether its shell is gone, as after `nohup … &`. macOS doesn't keep who started such a program, so it is listed with every
         /// Claude Code that may have, see `SessionTracker.adopt`.
         var isDetached = false
+        /// Whether it is a part of the ChatGPT app that lets a chat in the cloud use this Mac's apps and browser. The app starts it as
+        /// it starts a command, but keeps it running for as long as it is connected, also when no chat does anything. Its `steps`
+        /// also change when any command of that chat ends, however short.
+        var isHelper = false
     }
     var agent: AgentKind
     var pid: pid_t, parent: pid_t = 0
@@ -80,7 +84,12 @@ enum ProcessSnapshot {
                 guard getsid(child) == child, !known.contains(child), let started = started(child), now - started > 1,
                       // Claude Code keeps Git's file watcher running, which looks just like a command.
                       !hasArgument("fsmonitor--daemon", child) else { continue }
-                agents[i].commands.append(command(child, started))
+                var command = command(child, started)
+                if agents[i].role == .hand, isPart(path(of: child), ofAppWith: path(of: agents[i].pid)) {
+                    command.isHelper = true
+                    command.steps &+= ended(agents[i].pid)
+                }
+                agents[i].commands.append(command)
             }
         }
         // Codex ends such programs together with their shell, so this is only for Claude Code.
@@ -102,6 +111,11 @@ enum ProcessSnapshot {
     static func isDetached(_ pid: pid_t, living: Set<pid_t>) -> Bool {
         let session = getsid(pid)
         return session > 1 && session != pid && !living.contains(session)
+    }
+
+    /// Whether a program is inside the same app as an agent. An app may contain others, so the outermost one counts.
+    static func isPart(_ program: String, ofAppWith agent: String) -> Bool {
+        agent.range(of: ".app/").map { program.hasPrefix(agent[..<$0.upperBound]) } ?? false
     }
 
     /// Which agent the program at this path is, if any. YawnHook has the same test, so change both.
@@ -173,6 +187,9 @@ enum ProcessSnapshot {
         guard let info = usage(of: pid) else { return places }
         return places &+ info.ri_logical_writes &+ info.ri_diskio_bytesread &+ info.ri_child_user_time &+ info.ri_child_system_time
     }
+
+    /// Changes when a program that this one started ends.
+    static func ended(_ pid: pid_t) -> UInt64 { usage(of: pid).map { $0.ri_child_user_time &+ $0.ri_child_system_time } ?? 0 }
 
     /// See `Command.started`. Nil if it is gone.
     static func started(_ pid: pid_t) -> TimeInterval? { usage(of: pid).map { seconds($0.ri_proc_start_abstime) } }

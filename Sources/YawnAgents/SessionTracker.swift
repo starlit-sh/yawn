@@ -14,6 +14,9 @@ struct SessionTracker {
     /// Below this, a command that also reads, writes and prints nothing isn't doing anything at all. Measured: `curl` takes less for
     /// a download at 1 MB/s, and so does a loop that asks once a minute whether something is done.
     var busyCommand = 0.001
+    /// Below this, a `Command.isHelper` isn't asked for anything. Measured: 0.0005% when idle. One click or picture takes a few
+    /// thousandths of a second, so one every 10 seconds is above it.
+    var busyHelper = 0.00003
     /// Agents that don't tell when the user stops them in the middle of a turn.
     var silentAboutInterrupts: Set<AgentKind> = []
     /// Since when each agent's events should arrive. One that starts later and works must send some.
@@ -504,6 +507,9 @@ struct SessionTracker {
             let quiet = min(quietTime(command.pid, busyCommand), lastOutput, still)
             // The command started after that event, so the agent is waiting for it. One that is quiet for 3 hours hangs.
             if let unfinishedSince, command.started > unfinishedSince, !command.isDetached, !(shared && command.listens) { return quiet < 3 * 3600 }
+            // Between two clicks, or two commands, a chat in the cloud may think for minutes, and nothing on this Mac shows that.
+            // But one that only keeps a connection or a timer going can also take more than `busyHelper`, so that alone counts for 3 hours.
+            if command.isHelper { return min(quietTime(command.pid, busyHelper), lastOutput, still) < 300 && quiet < 3 * 3600 }
             // The others were most likely left running in the background. A server that takes little CPU for 5 minutes is one
             // that nobody uses.
             if command.listens, quietTime(command.pid, busyServer) >= 300 { return false }
@@ -541,7 +547,7 @@ struct SessionTracker {
         // An agent seen for the first time may have been idle for hours before Yawn was opened. It gets 5 minutes to
         // show that it works, or each start of Yawn would give an old turn another hour.
         let all = processes.map { ($0.pid, $0.cpu, busyAgent, now - patience($0.agent) + 300) }
-            + commands.flatMap { [($0.pid, $0.cpu, busyServer, now), ($0.pid, $0.cpu, busyCommand, now)] }
+            + commands.flatMap { [($0.pid, $0.cpu, busyServer, now), ($0.pid, $0.cpu, busyCommand, now)] + ($0.isHelper ? [($0.pid, $0.cpu, busyHelper, now)] : []) }
         var next: [Limit: Load] = [:]
         for (pid, cpu, share, quietSince) in all {
             let limit = Limit(pid: pid, share: share)
