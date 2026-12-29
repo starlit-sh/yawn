@@ -84,10 +84,14 @@ extension NSScreen {
     static func middle(of icon: CGRect, on its: CGRect, seenOn screen: CGRect) -> CGFloat { screen.maxX - (its.maxX - icon.midX) }
 
     /// Nil while there is no menu bar, for example over a full-screen app. Needs no permission.
-    fileprivate var menuBarHeight: Double? {
-        for window in ScreenWindow.list() where window[kCGWindowLayer as String] as? Int == Int(CGWindowLevelForKey(.mainMenuWindow)) {
+    fileprivate var menuBarHeight: Double? { Self.menuBarHeight(on: frame, in: ScreenWindow.list()) }
+
+    /// Other windows can lie as high as the menu bar. macOS's Screenshot covers the whole screen there while its bar is
+    /// open, so only a flat one counts.
+    static func menuBarHeight(on screen: CGRect, in windows: [[String: Any]]) -> Double? {
+        for window in windows where window[kCGWindowLayer as String] as? Int == Int(CGWindowLevelForKey(.mainMenuWindow)) {
             guard let bounds = window[kCGWindowBounds as String] as? NSDictionary, let rect = CGRect(dictionaryRepresentation: bounds),
-                  abs(rect.minX - frame.minX) < 1, abs(rect.width - frame.width) < 1 else { continue }
+                  abs(rect.minX - screen.minX) < 1, abs(rect.width - screen.width) < 1, rect.height < 100 else { continue }
             return rect.height
         }
         return nil

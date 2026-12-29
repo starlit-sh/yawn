@@ -72,4 +72,14 @@ import Testing
         // Above the main screen.
         #expect(ScreenWindow.flipped(.init(x: 0, y: -500, width: 100, height: 200), mainHeight: 900) == .init(x: 0, y: 1200, width: 100, height: 200))
     }
+
+    @Test func theScreenshotToolIsNoMenuBar() {
+        let screen = CGRect(x: 0, y: 0, width: 1512, height: 982), level = Int(CGWindowLevelForKey(.mainMenuWindow))
+        func window(_ height: Double, _ level: Int) -> [String: Any] {
+            [kCGWindowLayer as String: level, kCGWindowBounds as String: CGRect(x: 0, y: 0, width: 1512, height: height).dictionaryRepresentation]
+        }
+        let screenshot = window(982, level), menuBar = window(33, level), dock = window(982, 20)
+        #expect(NSScreen.menuBarHeight(on: screen, in: [screenshot, menuBar, dock]) == 33, "otherwise the menu opens below the screen")
+        #expect(NSScreen.menuBarHeight(on: screen, in: [screenshot, dock]) == nil)
+    }
 }
