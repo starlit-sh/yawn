@@ -271,6 +271,7 @@ struct NoPhone: PhoneLinking {
     @ObservationIgnored private var isTurningSleepOn = false
     @ObservationIgnored private var sleepWatch: Task<Void, Never>?
     @ObservationIgnored private var sleepLook: Task<Void, Never>?
+    @ObservationIgnored private var newAgentLook: Task<Void, Never>?
     /// Something else had turned sleep off at both of the last two checks, ten minutes apart.
     @ObservationIgnored private var sleepStaysOff = false
     @ObservationIgnored private var removing: Task<Void, Never>?
@@ -321,6 +322,7 @@ struct NoPhone: PhoneLinking {
         }
         watching = Task { await watchAgents() }
         sleepLook = Task { await watchSleep() }
+        lookForNewAgents()
         popUps?.needWasSeen = { [weak self] in self?.wasSeen($0) }
         readLoginItem()
         pieces.ownShortcut?.clean()     // Yawn may have crashed
@@ -414,9 +416,27 @@ struct NoPhone: PhoneLinking {
                 await checkSteps()
                 updatePopUp()
             }
-            if AgentKind.newer.contains(where: { steps[SetupStep($0)] == .notNeeded && pieces.installedAgents()[$0] != nil && hookState($0) == .waiting }) { await checkSteps() }
             do { try await pieces.clock.sleep(now == sure ? 600 : 60) } catch { return }
         }
+    }
+
+    /// Often, because somebody may close the Mac soon after the first prompt. Only once Yawn runs and setup was finished.
+    private func lookForNewAgents() {
+        guard watching != nil, newAgentLook == nil, coordinator.setupWasFinished else { return }
+        newAgentLook = Task {
+            await refreshing?.value
+            while !Task.isCancelled {
+                if hasNewAgent { await checkSteps() }
+                do { try await pieces.clock.sleep(45) } catch { return }
+            }
+        }
+    }
+
+    /// Whether a newer agent came, or was opened for the first time. Only looks for the programs if one has a folder by now, or if
+    /// Yawn has no agent at all.
+    private var hasNewAgent: Bool {
+        let hasNone = !Self.agents.contains { steps[$0.0] == .done }
+        return AgentKind.newer.contains { steps[SetupStep($0)] == .notNeeded && (hasNone || pieces.hooks.status(of: $0) != .agentMissing) && hookState($0) == .waiting }
     }
 
     /// Looks now and then, because macOS tells nobody. Twice in a row, because an app may only do it for a moment.
@@ -552,9 +572,12 @@ struct NoPhone: PhoneLinking {
     private func stopWatching() {
         checker?.cancel()
         watching?.cancel()
+        watching = nil
         helperCheck?.cancel()
         sleepWatch?.cancel()
         sleepLook?.cancel()
+        newAgentLook?.cancel()
+        newAgentLook = nil
         reachable?.cancel()
         troubleLasts?.cancel()
         afterWake?.cancel()
@@ -636,6 +659,7 @@ struct NoPhone: PhoneLinking {
     func finishSetup() {
         if removed { return }       // or the deleted folder would come back
         coordinator.setupWasFinished = true
+        lookForNewAgents()
         openAtLoginOnce()
     }
 
@@ -915,14 +939,13 @@ struct NoPhone: PhoneLinking {
     /// this agent is an app and the other one a command in Terminal, because nobody only chats there. If nothing tells
     /// the two apart, both are connected before their first start.
     ///
-    /// A newer agent can only be connected after its first start. Until then, setup only says so if there is no other agent.
+    /// Nobody only chats in the app of a newer agent either.
     private func otherAgentIsUsed(than agent: AgentKind) -> Bool {
         let installed = pieces.installedAgents()
-        if AgentKind.newer.contains(agent) { return installed.count > 1 }
         return AgentKind.offered.contains { other in
             guard other != agent, installed[other] != nil else { return false }
             let isUsed = !neverOpened.contains(other) && pieces.hooks.status(of: other) != .agentMissing
-            return isUsed || installed[agent] == .app && installed[other] == .command
+            return isUsed || installed[agent] == .app && AgentKind.main.contains(agent) && (installed[other] == .command || AgentKind.newer.contains(other))
         }
     }
 
@@ -995,7 +1018,7 @@ struct NoPhone: PhoneLinking {
 
     private func setUpHooks(_ agent: AgentKind, _ step: SetupStep) async throws {
         if hookState(agent) == .notNeeded { return show(.notNeeded, for: step) }
-        if AgentKind.main.contains(agent), pieces.hooks.status(of: agent) == .agentMissing { neverOpened.insert(agent) }
+        if pieces.hooks.status(of: agent) == .agentMissing { neverOpened.insert(agent) }
         await refreshing?.value
         try await Task.detached { [hooks = pieces.hooks] in try hooks.install(for: agent) }.value     // may run Codex for a moment
         while true {

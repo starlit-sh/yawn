@@ -14,6 +14,8 @@ struct GrokApp: GrokPart {
         var commands: [String]
         /// The file didn't exist before, or it had no list of hooks.
         var madeFile, madeHooks: Bool
+        /// See `AgentTools.makeFolder`. Nil in a note from an earlier Yawn.
+        var madeHome: [String]?
     }
 
     /// `~/.cursor`. The app makes it at its first start.
@@ -39,10 +41,9 @@ struct GrokApp: GrokPart {
 
     func turnOn() throws {
         try explaining {
-            guard exists(home) else { throw HookError.agentMissing(.grok) }
             let original = try read(), known = ours(in: original).isEmpty ? nil : note
             if original.hasExtraComma { throw HookError.unreadable("") }        // the app may not read it either
-            let made = Record(file: file.path, commands: Self.events.map(command), madeFile: known?.madeFile ?? !exists(file), madeHooks: known?.madeHooks ?? (original.root["hooks"] == nil))
+            var made = Record(file: file.path, commands: Self.events.map(command), madeFile: known?.madeFile ?? !exists(file), madeHooks: known?.madeHooks ?? (original.root["hooks"] == nil), madeHome: known?.madeHome)
             var text = original
             if !isOn {
                 text = removingOurs(from: original)
@@ -54,9 +55,14 @@ struct GrokApp: GrokPart {
             }
             guard JSONText(text.data) != nil else { throw HookError.unreadable("") }
             try tools.installProgram()
-            if note != made { try JSONEncoder().encode(made).write(to: record, options: .atomic) }
-            do { if text.bytes != original.bytes { try tools.save(text.data, file, exists(file) ? original.source : Data()) } } catch {
+            let madeHome = try tools.makeFolder(home)
+            if !madeHome.isEmpty { made.madeHome = madeHome }
+            do {
+                if note != made { try JSONEncoder().encode(made).write(to: record, options: .atomic) }
+                if text.bytes != original.bytes { try tools.save(text.data, file, exists(file) ? original.source : Data()) }
+            } catch {
                 if known == nil { try? FileManager.default.removeItem(at: record) }
+                tools.removeFolders(madeHome)
                 tools.removeProgram()
                 throw error
             }
@@ -73,6 +79,7 @@ struct GrokApp: GrokPart {
                     if known?.madeFile == true, !isLink, text.root.children.allSatisfy({ $0.key == "version" || $0.key == "hooks" && $0.children.isEmpty }) {
                         guard try Data(contentsOf: file) == original.source else { throw HookError.changedMeanwhile("") }
                         try FileManager.default.removeItem(at: file)
+                        tools.removeFolders(known?.madeHome)
                     } else {
                         // Taking out the last entry also takes out the list, which the app may miss.
                         if text.root["hooks"] == nil, known?.madeHooks != true { text.append("\"hooks\": {}", to: text.root, level: 1) }
@@ -148,6 +155,7 @@ protocol GrokPart: AgentConnecting {
 }
 
 /// Both have the same name, so they count as one agent. It connects those that have been opened on this Mac, all or none of them.
+/// If none has been, it connects those that are installed.
 public struct GrokBoth: AgentConnecting {
     let parts: [any GrokPart]
 
@@ -156,15 +164,16 @@ public struct GrokBoth: AgentConnecting {
 
     public var isFound: Bool { parts.contains(where: \.isFound) }
     public var isOpened: Bool { !here.isEmpty }
-    /// Not if somebody took one of them out by hand. One that came later doesn't count until `refresh` has connected it.
+    /// Not if somebody took one of them out by hand. One that came later doesn't count until `connectNew` has connected it.
     public var isOn: Bool { here.contains(where: \.isOn) && here.allSatisfy { $0.isOn || !exists($0.record) } }
     public var isThere: Bool { parts.contains(where: \.isThere) }
 
     public func turnOn() throws {
-        if here.isEmpty { throw HookError.agentMissing(.grok) }
+        let parts = here.isEmpty ? parts.filter(\.isFound) : here
+        if parts.isEmpty { throw HookError.agentMissing(.grok) }
         var new: [any GrokPart] = []
         do {
-            for part in here {
+            for part in parts {
                 let wasOn = part.isOn
                 try part.turnOn()
                 if !wasOn { new.append(part) }
@@ -181,10 +190,14 @@ public struct GrokBoth: AgentConnecting {
 
     public func refresh() {
         let wasOn = isOn
-        for part in here {
-            part.refresh()
-            if wasOn, !exists(part.record) { try? part.turnOn() }
-        }
+        here.forEach { $0.refresh() }
+        if wasOn { connectNew() }
+    }
+
+    /// Call now and then: the app may have come after the Terminal command, or the other way round.
+    func connectNew() {
+        guard isOn else { return }
+        for part in here where !part.isOn && !exists(part.record) { try? part.turnOn() }
     }
 }
 

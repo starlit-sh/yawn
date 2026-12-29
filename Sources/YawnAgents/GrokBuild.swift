@@ -19,6 +19,8 @@ public struct GrokBuild: GrokPart {
         var text: String
         /// The folder for hooks didn't exist before.
         var madeFolder: Bool
+        /// See `AgentTools.makeFolder`. Nil in a note from an earlier Yawn.
+        var madeHome: [String]?
     }
 
     /// `~/.grok`. Grok Build makes it at its first start.
@@ -47,19 +49,22 @@ public struct GrokBuild: GrokPart {
 
     public func turnOn() throws {
         try explaining {
-            guard exists(home) else { throw HookError.agentMissing(.grok) }
             let old = exists(file) || isLink ? try read() : nil
             if let old, !isOurs(old) { throw HookError.unreadable("") }
-            let known = old == nil ? nil : note, made = Record(file: file.path, text: text, madeFolder: known?.madeFolder ?? !exists(folder))
+            let known = old == nil ? nil : note
+            var made = Record(file: file.path, text: text, madeFolder: known?.madeFolder ?? !exists(folder), madeHome: known?.madeHome)
             try tools.installProgram()
-            // Its date says which Grok Builds were started before, see YawnHook. So it only changes together with the file.
-            if known != made { try JSONEncoder().encode(made).write(to: record, options: .atomic) }
+            let madeHome = try tools.makeFolder(home)
+            if !madeHome.isEmpty { made.madeHome = madeHome }
             do {
+                // Its date says which Grok Builds were started before, see YawnHook. So it only changes together with the file.
+                if known != made { try JSONEncoder().encode(made).write(to: record, options: .atomic) }
                 try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
                 if old != text { try tools.save(Data(text.utf8), file, Data((old ?? "").utf8)) }
             } catch {
                 if let known { try? JSONEncoder().encode(known).write(to: record, options: .atomic) } else { try? FileManager.default.removeItem(at: record) }
                 if made.madeFolder { rmdir(folder.path) }        // only if it's empty
+                tools.removeFolders(madeHome)
                 tools.removeProgram()
                 throw error
             }
@@ -72,6 +77,7 @@ public struct GrokBuild: GrokPart {
             if isOn {
                 try FileManager.default.removeItem(at: file)
                 if note?.madeFolder == true { rmdir(folder.path) }
+                tools.removeFolders(note?.madeHome)
             }
             try? FileManager.default.removeItem(at: record)
             tools.forgetEvents(of: "grok")

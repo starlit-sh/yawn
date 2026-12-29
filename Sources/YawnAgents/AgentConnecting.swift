@@ -7,7 +7,7 @@ import Foundation
 public protocol AgentConnecting: Sendable {
     /// Whether it's on this Mac, or something of Yawn's is left from when it was.
     var isFound: Bool { get }
-    /// Whether it was opened on this Mac before. Until then, it has no folder for Yawn's settings.
+    /// Whether it was opened on this Mac before. Until then it has no folder, and `turnOn` makes that.
     var isOpened: Bool { get }
     /// Whether Yawn is connected to it.
     var isOn: Bool { get }
@@ -43,6 +43,18 @@ struct AgentTools: Sendable {
         let hook = quote(paths.hook.path), events = paths.yawn == AgentPaths.usualYawn ? "" : " " + quote(paths.events.path)
         return "if [ -x \(hook) ]; then \(hook) \(words)\(events); else cat >/dev/null; fi"
     }
+
+    /// Makes a folder that the agent would make at its first start, and returns what wasn't there before, the innermost first.
+    /// Agents keep their sign-in in there, so nobody else may look inside.
+    func makeFolder(_ folder: URL) throws -> [String] {
+        var missing: [URL] = [], next = folder
+        while !FileManager.default.fileExists(atPath: next.path), next.path != "/" { missing.append(next); next.deleteLastPathComponent() }
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+        return missing.map(\.path)
+    }
+
+    /// Only those that are empty. By now the agent may use them.
+    func removeFolders(_ made: [String]?) { made?.forEach { rmdir($0) } }
 
     /// What it did last no longer counts.
     func forgetEvents(of agent: String) {

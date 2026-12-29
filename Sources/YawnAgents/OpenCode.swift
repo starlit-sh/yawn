@@ -10,6 +10,8 @@ public struct OpenCode: AgentConnecting {
         var plugin: String
         /// The folder for plugins didn't exist before.
         var madeFolder: Bool
+        /// See `AgentTools.makeFolder`. Nil in a note from an earlier Yawn.
+        var madeHome: [String]?
     }
 
     /// `~/.config/opencode`. OpenCode makes it at its first start.
@@ -34,18 +36,21 @@ public struct OpenCode: AgentConnecting {
 
     public func turnOn() throws {
         try explaining {
-            guard exists(home) else { throw HookError.agentMissing(.opencode) }
             let old = exists(file) || isLink ? try text() : nil
             if let old, !isOurs(old) { throw HookError.unreadable("") }
-            let known = old == nil ? nil : note, made = Record(plugin: plugin, madeFolder: known?.madeFolder ?? !exists(folder))
+            let known = old == nil ? nil : note
+            var made = Record(plugin: plugin, madeFolder: known?.madeFolder ?? !exists(folder), madeHome: known?.madeHome)
             try tools.installProgram()
-            try JSONEncoder().encode(made).write(to: record, options: .atomic)
+            let madeHome = try tools.makeFolder(home)
+            if !madeHome.isEmpty { made.madeHome = madeHome }
             do {
+                try JSONEncoder().encode(made).write(to: record, options: .atomic)
                 try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
                 if old != plugin { try tools.save(Data(plugin.utf8), file, Data((old ?? "").utf8)) }
             } catch {
                 if let known { try? JSONEncoder().encode(known).write(to: record, options: .atomic) } else { try? FileManager.default.removeItem(at: record) }
                 if made.madeFolder { rmdir(folder.path) }        // only if it's empty
+                tools.removeFolders(madeHome)
                 tools.removeProgram()
                 throw error
             }
@@ -58,6 +63,7 @@ public struct OpenCode: AgentConnecting {
             if isOn {
                 try FileManager.default.removeItem(at: file)
                 if note?.madeFolder == true { rmdir(folder.path) }
+                tools.removeFolders(note?.madeHome)
             }
             try? FileManager.default.removeItem(at: record)
             tools.forgetEvents(of: "opencode")

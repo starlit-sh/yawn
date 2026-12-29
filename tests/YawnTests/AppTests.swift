@@ -63,7 +63,7 @@ private final class Hooks: HookInstalling, @unchecked Sendable {
     var states: [AgentKind: HookStatus] { get { now.withLock { $0 } } set { now.withLock { $0 = newValue } } }
     private let now = OSAllocatedUnfairLock<[AgentKind: HookStatus]>(initialState: [.claude: .notInstalled, .codex: .agentMissing])
     var afterInstall = HookStatus.installed, fails = false, looks = 0
-    func status(of agent: AgentKind) -> HookStatus { looks += 1; return states[agent] ?? .agentMissing }
+    func status(of agent: AgentKind) -> HookStatus { if AgentKind.main.contains(agent) { looks += 1 }; return states[agent] ?? .agentMissing }
     func refresh() { slow?.wait(); note("refresh"); for agent in AgentKind.main where states[agent] == .outdated { states[agent] = .installed } }
     func install(for agent: AgentKind) throws { note("install"); if fails { throw Failure() }; states[agent] = afterInstall }
     func uninstall(for agent: AgentKind) throws {

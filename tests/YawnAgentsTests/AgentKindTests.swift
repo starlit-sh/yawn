@@ -17,7 +17,6 @@ import YawnCore
         #expect(hooks([:]).status(of: agent) == .agentMissing && hooks([:]).foundNewer().isEmpty)
         let hooks = hooks([agent: home])
         #expect(hooks.status(of: agent) == .agentMissing, "never opened")
-        #expect(throws: HookError.agentMissing(agent)) { try hooks.install(for: agent) }
         #expect(HookError.agentMissing(agent).errorDescription == "Open \(agent.name) once so it can set itself up, then try again.")
         try FileManager.default.createDirectory(at: home, withIntermediateDirectories: true)
         #expect(hooks.status(of: agent) == .notInstalled)

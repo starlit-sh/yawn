@@ -14,6 +14,8 @@ public struct Antigravity: AgentConnecting {
         var commands: [String]
         /// Neither the file nor its folder existed before.
         var madeFile, madeFolder: Bool
+        /// See `AgentTools.makeFolder`. Nil in a note from an earlier Yawn.
+        var madeHome: [String]?
     }
 
     /// `~/.gemini`. Antigravity makes it at its first start.
@@ -39,7 +41,6 @@ public struct Antigravity: AgentConnecting {
 
     public func turnOn() throws {
         try explaining {
-            guard exists(home) else { throw HookError.agentMissing(.antigravity) }
             let original = try read(), known = ours(in: original).isEmpty ? nil : note
             let madeFile = known?.madeFile ?? !exists(file), madeFolder = known?.madeFolder ?? !exists(folder)
             var text = removingOurs(from: original)
@@ -50,12 +51,16 @@ public struct Antigravity: AgentConnecting {
             }
             guard JSONText(text.data) != nil else { throw HookError.unreadable("") }
             try tools.installProgram()
-            let new = try JSONEncoder().encode(Record(commands: Self.events.map(command), madeFile: madeFile, madeFolder: madeFolder))
-            try new.write(to: record, options: .atomic)
-            if madeFolder { try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700]) }
-            do { if text.bytes != original.bytes { try tools.save(text.data, file, original.source) } } catch {
+            let madeHome = try tools.makeFolder(home)
+            let new = try JSONEncoder().encode(Record(commands: Self.events.map(command), madeFile: madeFile, madeFolder: madeFolder, madeHome: madeHome.isEmpty ? known?.madeHome : madeHome))
+            do {
+                try new.write(to: record, options: .atomic)
+                if madeFolder { try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700]) }
+                if text.bytes != original.bytes { try tools.save(text.data, file, original.source) }
+            } catch {
                 if known == nil { try? FileManager.default.removeItem(at: record) }
                 if madeFolder { rmdir(folder.path) }        // only if it's empty
+                tools.removeFolders(madeHome)
                 tools.removeProgram()
                 throw error
             }
@@ -72,6 +77,7 @@ public struct Antigravity: AgentConnecting {
                         guard try Data(contentsOf: file) == original.source else { throw HookError.changedMeanwhile("") }
                         try FileManager.default.removeItem(at: file)
                         if known?.madeFolder == true { rmdir(folder.path) }
+                        tools.removeFolders(known?.madeHome)
                     } else { try tools.save(text.data, file, original.source) }
                 }
             }

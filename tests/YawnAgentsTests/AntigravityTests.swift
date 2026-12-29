@@ -171,13 +171,26 @@ private struct Box {
         #expect(try files.destinationOfSymbolicLink(atPath: file.path) == real.path && !box.has(real))
     }
 
-    /// Before its first start there is nothing to connect to.
-    @Test func neverMakesAntigravitysOwnFolder() throws {
-        let box = try Box(opened: false); defer { box.remove() }
-        #expect(throws: HookError.agentMissing(.antigravity)) { try box.agent.turnOn() }
-        #expect(!box.has(box.gemini))
-        #expect(HookError.agentMissing(.antigravity).errorDescription == "Open Antigravity once so it can set itself up, then try again.")
+    /// Someone may set up Yawn before the first start. Nobody else may read the folder, because the agent keeps its sign-in there.
+    @Test(arguments: [false, true]) func itWasNeverOpened(isUsedLater: Bool) throws {
+        let box = try Box(opened: false), files = FileManager.default; defer { box.remove() }
+        #expect(box.hooks.status(of: .antigravity) == .agentMissing)
+        try box.agent.turnOn()
+        #expect(box.agent.isOn && box.hooks.status(of: .antigravity) == .installed)
+        #expect(try files.attributesOfItem(atPath: box.gemini.path)[.posixPermissions] as? Int == 0o700)
+        try box.agent.turnOn(); box.hooks.refresh()        // it still knows who made the folder
+        let own = box.gemini.appending(path: "settings.json")
+        if isUsedLater { try Data("mine".utf8).write(to: own) }
+        try box.agent.turnOff()
+        #expect(box.has(box.gemini) == isUsedLater && box.has(own) == isUsedLater && !box.has(box.agent.file))
         #expect(HookError.unreadable("antigravity").errorDescription?.contains("Antigravity's settings (hooks.json)") == true)
+    }
+
+    @Test func aFailureLeavesNoFolder() throws {
+        let box = try Box(opened: false); defer { box.remove() }
+        try FileManager.default.createDirectory(at: box.agent.record, withIntermediateDirectories: true)       // so its note can't be written
+        #expect(throws: (any Error).self) { try box.agent.turnOn() }
+        #expect(!box.has(box.gemini))
     }
 
     /// All agents run the same program.

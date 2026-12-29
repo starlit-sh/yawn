@@ -132,12 +132,25 @@ private struct Box {
         #expect(!box.has(box.root.appending(path: "gone.js")) && !box.has(box.agent.record))
     }
 
-    /// Before its first start there is nothing to connect to.
-    @Test func neverMakesOpenCodesOwnFolder() throws {
+    /// Someone may set up Yawn before the first start. Nobody else may read the folder, because the agent keeps its sign-in there.
+    @Test(arguments: [false, true]) func itWasNeverOpened(isUsedLater: Bool) throws {
+        let box = try Box(opened: false), files = FileManager.default; defer { box.remove() }
+        #expect(box.hooks.status(of: .opencode) == .agentMissing)
+        try box.agent.turnOn()
+        #expect(box.agent.isOn && box.hooks.status(of: .opencode) == .installed)
+        #expect(try files.attributesOfItem(atPath: box.home.path)[.posixPermissions] as? Int == 0o700)
+        try box.agent.turnOn(); box.hooks.refresh()        // it still knows who made the folder
+        let own = box.home.appending(path: "settings.json")
+        if isUsedLater { try Data("mine".utf8).write(to: own) }
+        try box.agent.turnOff()
+        #expect(box.has(box.home) == isUsedLater && box.has(own) == isUsedLater && !box.has(box.agent.file))
+    }
+
+    @Test func aFailureLeavesNoFolder() throws {
         let box = try Box(opened: false); defer { box.remove() }
-        #expect(throws: HookError.agentMissing(.opencode)) { try box.agent.turnOn() }
+        try FileManager.default.createDirectory(at: box.agent.record, withIntermediateDirectories: true)       // so its note can't be written
+        #expect(throws: (any Error).self) { try box.agent.turnOn() }
         #expect(!box.has(box.home))
-        #expect(HookError.agentMissing(.opencode).errorDescription == "Open OpenCode once so it can set itself up, then try again.")
     }
 
     /// All agents run the same program.

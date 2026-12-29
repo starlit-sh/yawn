@@ -15,6 +15,7 @@ private struct Box {
     var hooks: HookInstaller {
         var hooks = HookInstaller(paths: paths, program: program) { _ in throw HookError.agentMissing(.codex) }
         hooks.claudeCode = { AgentVersion(3, 0, 0) }
+        hooks.finder = AgentFinder(home: root, root: root, path: "", apps: { _ in [] })
         return hooks
     }
     var app: GrokApp { hooks.grokApp! }
@@ -36,6 +37,11 @@ private struct Box {
         return box
     }
     func write(_ text: String) throws { try Data(text.utf8).write(to: app.file) }
+    func install(_ commands: [String]) throws {
+        let folder = root.appending(path: ".local/bin")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        for command in commands { #expect(FileManager.default.createFile(atPath: folder.appending(path: command).path, contents: nil, attributes: [.posixPermissions: 0o755])) }
+    }
     func text() throws -> String { try String(contentsOf: app.file, encoding: .utf8) }
     func has(_ url: URL) -> Bool { FileManager.default.fileExists(atPath: url.path) }
     func everything() throws -> [String: Data?] {
@@ -202,10 +208,19 @@ private struct Box {
         #expect(try box.everything().filter { !["it's \"Yawn\"", "it's \"Yawn\"/bin"].contains($0.key) } == before)
     }
 
-    @Test func neitherWasOpened() throws {
+    /// Then it connects what is installed.
+    @Test(arguments: [[], ["grok"], ["cursor-agent"], ["grok", "cursor-agent"]]) func neitherWasOpened(installed: [String]) throws {
         let box = try Box(opened: []); defer { box.remove() }
-        #expect(throws: HookError.agentMissing(.grok)) { try box.both.turnOn() }
-        #expect(!box.has(box.root.appending(path: ".grok")) && !box.has(box.root.appending(path: ".cursor")))
+        let terminal = box.root.appending(path: ".grok"), app = box.root.appending(path: ".cursor")
+        try box.install(installed)
+        if installed.isEmpty { #expect(throws: HookError.agentMissing(.grok)) { try box.both.turnOn() } } else {
+            try box.both.turnOn()
+            #expect(box.both.isOn && box.hooks.status(of: .grok) == .installed)
+        }
+        #expect(box.has(terminal) == installed.contains("grok") && box.has(app) == installed.contains("cursor-agent"))
+        for folder in [terminal, app] where box.has(folder) { #expect(try FileManager.default.attributesOfItem(atPath: folder.path)[.posixPermissions] as? Int == 0o700) }
+        try box.both.turnOff()
+        #expect(!box.has(terminal) && !box.has(app))
     }
 
     /// The sentence says that nothing was changed.
@@ -217,20 +232,21 @@ private struct Box {
         #expect(try box.everything().filter { !["it's \"Yawn\"", "it's \"Yawn\"/bin"].contains($0.key) } == before)
     }
 
-    /// The other one is connected when Yawn is opened again. One that somebody took out stays out.
-    @Test func theOtherOneCameLater() throws {
+    /// Yawn looks now and then, also when it is opened again. One that somebody took out stays out.
+    @Test(arguments: [false, true]) func theOtherOneCameLater(whileYawnIsOpen: Bool) throws {
         let box = try Box(opened: [".grok"]); defer { box.remove() }
+        func look() { if whileYawnIsOpen { box.hooks.connectNew() } else { box.hooks.refresh() } }
         try box.both.turnOn()
         try FileManager.default.createDirectory(at: box.root.appending(path: ".cursor"), withIntermediateDirectories: true)
         #expect(box.both.isOn && !box.app.isOn)
-        box.hooks.refresh()
+        look()
         #expect(box.both.isOn && box.app.isOn)
         try FileManager.default.removeItem(at: box.app.file)
-        box.hooks.refresh()
+        look()
         #expect(!box.app.isOn && !box.both.isOn && box.both.isThere, "the switch puts it back")
         try box.both.turnOn(); #expect(box.both.isOn && box.app.isOn)
         // Nobody turned it on.
-        try box.both.turnOff(); box.hooks.refresh()
+        try box.both.turnOff(); look()
         #expect(!box.both.isThere)
     }
 }

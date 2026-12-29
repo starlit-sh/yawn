@@ -97,6 +97,8 @@ public struct HookInstaller: HookInstalling {
     var beforeSaving: @Sendable () -> Void = {}
     /// The oldest Claude Code that must understand what Yawn writes into the settings. Nil if unknown.
     var claudeCode: @Sendable () -> AgentVersion? = { AgentFinder().oldestClaudeCode() }
+    /// Finds the newer agents.
+    var finder = AgentFinder()
     /// The version of the Codex that installs the plugin. Nil if unknown.
     var codexVersion: @Sendable () -> AgentVersion? = { nil }
     /// When Codex was last updated. Nil if unknown.
@@ -151,7 +153,7 @@ public struct HookInstaller: HookInstalling {
     var opencode: OpenCode? { paths.newer[.opencode].map { OpenCode(home: $0, tools: agentTools) } }
 
     private var agentTools: AgentTools {
-        AgentTools(paths: paths, finder: AgentFinder(), installProgram: { try installProgram(); paths.noteApp(program) }, removeProgram: removeProgram,
+        AgentTools(paths: paths, finder: finder, installProgram: { try installProgram(); paths.noteApp(program) }, removeProgram: removeProgram,
                   save: { try save($0, to: $1, replacing: $2) })
     }
 
@@ -423,6 +425,7 @@ public struct HookInstaller: HookInstalling {
     /// Call this now and then. If Claude Code is connected, this also connects folders that are new. If the user took Yawn's
     /// entries out of a folder, they stay out, unless the folder was deleted since.
     func connectNew() {
+        lock.withLock { grok?.connectNew() }
         guard let home = paths.home else { return }
         lock.withLock {
             for file in records {
