@@ -40,6 +40,7 @@ test("a press that arrived, but not smoothly", () => {
   assert.match(why([up, press, ["12:30:43", "connected: 50003"], ["12:30:43", "the same press again"], ["12:30:44", "answered"]]), /made again/);
   assert.match(why([up, press]), /didn't answer/);
   assert.match(why([up, ["12:30:41", "ignored something"]]), /old key/);
+  assert.match(why([up, ["12:30:41", "ignored a press"]]), /turned off in Yawn's Settings/);
 });
 test("a press that never arrived", () => {
   assert.match(why([up, ["12:20:00", "not connected: noAddress"]]), /no connection to the server since 12:20:00.*no internet/);
@@ -85,7 +86,7 @@ test("it knows every line and reason that Yawn writes", () => {
   const source = (name) => fs.readFileSync(new URL(`../../Sources/${name}.swift`, import.meta.url), "utf8");
   const link = source("YawnLink/Connection") + source("YawnLink/PhoneLink") + source("Yawn/Real"), script = fs.readFileSync(new URL("why.mjs", import.meta.url), "utf8");
   const lines = [...new Set([...link.matchAll(/\b(?:log|macOSLog)\("([^":]+)/g)].map((m) => m[1]))];
-  assert.deepEqual(lines.sort(), ["answered", "connected", "helper", "ignored something", "not connected", "not kept in sleep", "press", "the same press again"]);
+  assert.deepEqual(lines.sort(), ["answered", "connected", "helper", "ignored a press", "ignored something", "not connected", "not kept in sleep", "press", "the same press again"]);
   for (const line of lines) assert.ok(script.includes(`"${line}"`), line);
   const cases = /enum LinkFailure[^{]*\{([\s\S]*?)\n\}/.exec(link)[1].replace(/\/\/.*/g, "").match(/\w+(?=\(|,|\n)/g).filter((w) => !["case", "OSStatus", "tls"].includes(w));
   assert.ok(cases.length > 8, cases.join());

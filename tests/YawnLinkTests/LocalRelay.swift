@@ -22,6 +22,7 @@ final class LocalRelay: @unchecked Sendable {
         const pairs = new Set();
         let refused = -1, silentOverIPv4 = false, stuck = null;
         const count = {}, late = [];
+        let told = "", takesAgents = null, answersAgents = false;
         // Whole or not at all, because the tests may be reading it.
         const save = (name, value) => { fs.writeFileSync(dir + "/saving", String(value)); fs.renameSync(dir + "/saving", dir + "/" + name); };
         // Everything that goes to the Mac.
@@ -47,6 +48,7 @@ final class LocalRelay: @unchecked Sendable {
             if (!isMac) return;
             unread = readFrames(unread, (op, text) => {
               const kind = op === 10 ? "pongs" : op !== 1 ? "other" : text.toString() === "yawn-ping" ? "pings" : "answers";
+              if (op === 1 && text.includes('"t":"agent')) save("agents", (told += text + "\\n"));
               count[kind] = (count[kind] || 0) + 1;
               save(kind, count[kind]);
             });
@@ -58,6 +60,9 @@ final class LocalRelay: @unchecked Sendable {
             save("refused", ++refused);
             return client.once("data", () => client.end("HTTP/1.1 503 Service Unavailable\\r\\nContent-Type: text/html\\r\\n\\r\\n<html>Error 1101</html>"));
           }
+          if (takesAgents) client.once("data", (first) => {
+            if (first.toString().startsWith("GET /.well-known/oauth-authorization-server ")) client.end("HTTP/1.1 " + takesAgents);
+          });
           const inner = net.connect(Number(new URL(relay.url).port), "127.0.0.1");
           const pair = { client, inner };
           // Only the Mac's connections are broken on command, not the iPhone's requests.
@@ -72,7 +77,8 @@ final class LocalRelay: @unchecked Sendable {
             from.on("close", () => { if (!pair.frozen && !(silentOverIPv4 && to === client)) to.resetAndDestroy(); pairs.delete(pair); });
           }
           client.pipe(inner);
-          inner.on("data", (data) => give(pair, data));
+          // Most tests play the server's part for agents themselves, so its own words about them stay here.
+          inner.on("data", (data) => { if (answersAgents || !data.includes('"t":"agent')) give(pair, data); });
           // The local relay only hangs up on a connection it replaces. The real one says 4000 first.
           inner.on("end", () => { if (silentOverIPv4 || stuck) client.write(frame(8, Buffer.from([15, 160]), false)); if (!pair.lost) client.end(); });
         };
@@ -114,6 +120,8 @@ final class LocalRelay: @unchecked Sendable {
           else if (line === "macs") save("macs", [...relay.macs.values()].reduce((sum, mac) => sum + mac.sockets.size, 0));
           else if (line === "mute") for (const p of pairs) { p.client.unpipe(); p.client.resume(); }
           else if (line === "silent over IPv4") silentOverIPv4 = true;
+          else if (line === "answer agents") answersAgents = true;
+          else if (line.startsWith("agents ")) takesAgents = JSON.parse(line.slice(7));
           else if (line === "resend") for (const mac of relay.macs.values()) mac.core.macConnected("main");
           else if (line.startsWith("raw ")) for (const p of pairs) give(p, Buffer.from(line.slice(4), "hex"));
           else if (line.startsWith("frames ")) {
@@ -207,6 +215,13 @@ final class LocalRelay: @unchecked Sendable {
     func arrive() { command("arrive") }
     /// What the relay does when the Mac has a new connection: sends the requests again that still wait for an answer.
     func resend() { command("resend") }
+    /// From now on the Mac hears what the relay itself says about agents.
+    func answerAgents() { command("answer agents") }
+    /// Answers the question whether agents can sign in here.
+    func takeAgents(_ answer: String = #"{"issuer":"x","yawn_agents":1}"#, status: String = "200 OK") {
+        let text = "\(status)\r\nContent-Type: application/json\r\nContent-Length: \(answer.utf8.count)\r\nConnection: close\r\n\r\n\(answer)"
+        command("agents " + String(decoding: try! JSONEncoder().encode(text), as: UTF8.self))
+    }
     /// Closes the Mac's current connection.
     func cut() { command("cut") }
     /// Closes every connection and answers new ones with a web page, as Cloudflare does when something is wrong.
@@ -226,6 +241,8 @@ final class LocalRelay: @unchecked Sendable {
 
     /// What the Mac sent, on all of its connections.
     var answers: Int { saved("answers").flatMap(Int.init) ?? 0 }
+    /// What it said about agents, in order.
+    var aboutAgents: [String] { (saved("agents") ?? "").split(separator: "\n").map(String.init) }
     var pings: Int { saved("pings").flatMap(Int.init) ?? 0 }
     var pongs: Int { saved("pongs").flatMap(Int.init) ?? 0 }
     /// How many answers to its pings were passed on to the Mac.

@@ -104,6 +104,8 @@ export function explain({ at, yawn, sleeps, chip = { handovers: [], wakes: [] },
       ...(answer ? ["If the iPhone showed an error, the answer got lost on its way back."] : []),
     ];
   }
+  const off = near.find((e) => e.what === "ignored a press");
+  if (off) return [`The press reached Yawn at ${clock(off.at)}, but the iPhone may not wake this Mac: that is turned off in Yawn's Settings.`];
   const refused = near.find((e) => e.what === "ignored something");
   if (refused) return [`Something arrived at ${clock(refused.at)}, but Yawn refused it. The iPhone may still have an old key, or its clock is wrong.`];
 

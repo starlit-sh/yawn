@@ -29,12 +29,12 @@ public enum PhoneLinkError: LocalizedError, Equatable {
 /// This Mac's side of waking it from the iPhone: pairing, the connection to the server and the checks on what arrives.
 public final class PhoneLink: PhoneLinking {
     /// A message that was accepted, and what was answered once that is known.
-    private struct Answered {
+    struct Answered {
         let message: Data, at: Double
         var answer: String?
     }
 
-    private struct State {
+    struct State {
         var connection: Connection?
         /// The key that `connection` was started with.
         var key: String?
@@ -49,6 +49,8 @@ public final class PhoneLink: PhoneLinking {
         var turn = 0
         var listeners: [UUID: AsyncStream<PhoneEvent>.Continuation] = [:]
         var liveListeners: [UUID: AsyncStream<LiveConnection?>.Continuation] = [:]
+        /// The agents in the cloud, see AgentLink.swift.
+        var agents = AgentState()
 
         func tell(_ event: PhoneEvent) { listeners.values.forEach { $0.yield(event) } }
         mutating func set(_ new: LiveConnection?) {
@@ -65,10 +67,12 @@ public final class PhoneLink: PhoneLinking {
     private let ownFile: URL
     private var relay: URL { ownServer ?? usual }
     private let region: String?, folder: URL, history: URL
+    let agentsFile: URL
     /// `next` holds new secrets until the pairing file has them. See `current`.
-    private let store: any SecretStore, next: any SecretStore, clock: Clock, anchors: [SecCertificate]?, readAgain: Double
-    private let log: @Sendable (String) -> Void
-    private let state = OSAllocatedUnfairLock(initialState: State())
+    private let store: any SecretStore, next: any SecretStore, anchors: [SecCertificate]?, readAgain: Double
+    let clock: Clock, waits: AgentWaits
+    let log: @Sendable (String) -> Void
+    let state = OSAllocatedUnfairLock(initialState: State())
     /// Pairing, starting and stopping, one after the other.
     private let queue = DispatchQueue(label: "Yawn iPhone link", qos: .userInitiated)
     private static let lane = "main"
@@ -86,14 +90,15 @@ public final class PhoneLink: PhoneLinking {
     }
 
     init(relay: URL, region: String? = nil, pairingFolder: URL, supportFolder: URL, store: any SecretStore, next: any SecretStore, clock: Clock = Clock(),
-         anchors: [SecCertificate]? = nil, readAgain: Double = 60, log: @escaping @Sendable (String) -> Void = macOSLog) throws {
+         anchors: [SecCertificate]? = nil, readAgain: Double = 60, waits: AgentWaits = AgentWaits(), log: @escaping @Sendable (String) -> Void = macOSLog) throws {
         guard relay.scheme == "https" && relay.host() != nil || relay.scheme == "http" && relay.host() == "127.0.0.1" else {
             throw PhoneLinkError.badRelay
         }
         usual = relay; self.region = region; folder = pairingFolder
         ownFile = supportFolder.appending(path: "server.txt")
         own = .init(initialState: (try? String(contentsOf: ownFile, encoding: .utf8)).flatMap(Server.address))
-        self.store = store; self.next = next; self.clock = clock; self.anchors = anchors; self.readAgain = readAgain; self.log = log
+        self.store = store; self.next = next; self.clock = clock; self.anchors = anchors; self.readAgain = readAgain; self.waits = waits; self.log = log
+        agentsFile = supportFolder.appending(path: "agents.json")
         history = supportFolder.appending(path: "messages.json")
     }
 
@@ -231,7 +236,7 @@ public final class PhoneLink: PhoneLinking {
     /// count, and the new ones are kept until there is a file again.
     ///
     /// Only used inside `inOrder`.
-    private func current() throws -> Secrets? {
+    func current() throws -> Secrets? {
         if let new = try next.load() {
             PairingFile.removeUnfinished(in: folder)
             guard let key = try PairingFile.key(in: folder) else { return try store.load() }
@@ -249,10 +254,11 @@ public final class PhoneLink: PhoneLinking {
     /// because iCloud Drive is off.
     @discardableResult public func unpair() async throws -> Bool? { try await inOrder { [self] in try removePairing() } }
 
-    /// Like `unpair`, but does nothing if a wake request was accepted since the secrets were made.
+    /// Like `unpair`, but does nothing if a wake request was accepted since the secrets were made, or if an agent needs them.
     /// Returns whether they are gone.
     public func unpairIfUnused() async throws -> Bool {
         try await inOrder { [self] in
+            if agentsNeedKeys { return false }
             // `handle` uses the same lock. So a wake request either came first, and the secrets stay, or it is ignored.
             let (isUsed, check) = state.withLock { state in
                 // `check` is still nil if Yawn was only just opened.
@@ -313,7 +319,7 @@ public final class PhoneLink: PhoneLinking {
     }
 
     /// Runs one change at a time, away from the caller's thread: iCloud Drive can be slow.
-    private func inOrder<Answer: Sendable>(_ work: @escaping @Sendable () throws -> Answer) async throws -> Answer {
+    func inOrder<Answer: Sendable>(_ work: @escaping @Sendable () throws -> Answer) async throws -> Answer {
         try await withCheckedThrowingContinuation { done in
             queue.async {
                 done.resume(with: Result(catching: work).mapError { error in
@@ -386,6 +392,7 @@ public final class PhoneLink: PhoneLinking {
             state.turn += 1
             return state.turn
         }
+        if !failed { readAgents(for: secrets) }
         // Try again later in two cases. If the secrets couldn't be read, there may still be some. And if new ones still
         // wait for the pairing file, the iPhone may no longer have the old ones.
         if failed || (try? next.load()) != nil {
@@ -425,9 +432,12 @@ public final class PhoneLink: PhoneLinking {
             // This connection was just replaced, so nothing that comes from it counts.
             guard let connection = state.connection, connection === id.connection else { return true }
             switch event {
-            case .up(let live): state.set(live)
+            case .up(let live):
+                tellServer(&state, isNew: true)      // before anything else
+                state.set(live)
             case .down: state.set(nil)
             case .message(let text):
+                if let message = AgentMessage(text) { return heard(message, &state, key: key) }
                 let now = clock.now(), uptime = clock.uptime, message = Data(text.utf8)
                 state.answered.removeAll { uptime - $0.at > Self.keepAnswers.seconds }
                 if let repeated = state.answered.first(where: { $0.message == message }) {
@@ -440,6 +450,12 @@ public final class PhoneLink: PhoneLinking {
                 guard let request = state.check?.accept(text, key: key, now: now) else {
                     log("ignored something")
                     return false
+                }
+                guard state.agents.phoneMayWake else {
+                    // The connection is only there for the agents. This was a genuine request, so it isn't useless.
+                    log("ignored a press")
+                    save(state.check)
+                    return true
                 }
                 log("press")
                 save(state.check)

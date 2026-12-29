@@ -52,7 +52,7 @@ final class Connection: @unchecked Sendable {
     /// The server closes a connection that sends more than this in a minute.
     static let messagesPerMinute = 20
 
-    private struct Shared { var stopped = false, check = false, outbox: [String] = [] }
+    private struct Shared { var stopped = false, check = false, outbox: [(text: String, counts: Bool)] = [] }
     private let shared = OSAllocatedUnfairLock(initialState: Shared())
     private let waiter: Waiter
     private let address: Address
@@ -108,7 +108,9 @@ final class Connection: @unchecked Sendable {
     func stop() { shared.withLock { $0.stopped = true }; waiter.poke() }
     func check() { shared.withLock { $0.check = true }; waiter.poke() }
     func poke() { waiter.poke() }
-    func send(_ text: String) { shared.withLock { $0.outbox.append(text) }; waiter.poke() }
+    /// `counts` is false for an answer to an agent: the server doesn't count those, so that an agent that asks again and again
+    /// leaves the iPhone its answers.
+    func send(_ text: String, counts: Bool = true) { shared.withLock { $0.outbox.append((text, counts)) }; waiter.poke() }
 
     /// Seconds to wait after this many failures in a row: 0, 1, 2, 4 and so on, up to 5 minutes. If the server wasn't
     /// even reached, the limit is 1 minute. macOS doesn't tell Yawn when the internet is back behind a Wi-Fi that
@@ -361,7 +363,8 @@ final class Connection: @unchecked Sendable {
                 try send(WebSocket.frame(.close, [3, 232]), channel, fd)  // 1000, a normal goodbye
                 throw LinkFailure.stopped
             }
-            for text in shared.withLock({ state in defer { state.outbox = [] }; return state.outbox }) where mayTalk() {
+            for (text, counts) in shared.withLock({ state in defer { state.outbox = [] }; return state.outbox }) where !counts || mayTalk() {
+                lastSent = clock.awake()
                 try send(WebSocket.frame(.text, Array(text.utf8)), channel, fd)
             }
             var askAgain = false
