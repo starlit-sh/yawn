@@ -3,7 +3,9 @@ import http from "node:http";
 import { waitingRoom } from "./waiting-room.mjs";
 import { acceptKey, frame, readFrames } from "../../relay/ws.mjs";
 import { RelayCore } from "../../relay/src/core.js";
-import { macId } from "../../relay/src/protocol.js";
+import { macId, sha256hex } from "../../relay/src/protocol.js";
+import { Agents } from "../../relay/src/agents.js";
+import { forAgents } from "../../relay/src/mcp.js";
 
 export async function startLocal() {
   const macs = new Map();
@@ -11,7 +13,19 @@ export async function startLocal() {
     if (!macs.has(id)) {
       const store = new Map();
       const m = { sockets: new Map(), alarm: null };
+      // A connection of the Mac as relay/src/agents.js needs it.
+      m.line = (socket) => ({
+        agents: socket.agents, keep: (agents) => { socket.agents = agents; },
+        send: (text) => { if (socket.writable) socket.write(frame(1, text, false)); }, open: m.sockets.get("main") === socket,
+      });
+      m.waiting = new Set();
+      m.agents = new Agents({
+        now: () => Date.now(),
+        line: () => { const socket = m.sockets.get("main"); return socket ? m.line(socket) : null; },
+        hold: (one) => one, waiting: () => [...m.waiting],
+      });
       m.core = new RelayCore({
+        agents: m.agents,
         ...waitingRoom(),
         get: async (k) => structuredClone(store.get(k)),
         put: async (k, v) => void store.set(k, structuredClone(v)),
@@ -27,7 +41,26 @@ export async function startLocal() {
     }
     return macs.get(id);
   };
+  // Stands in for the worker's part for agents, without its limits.
+  const ask = async (id, question) => mac(id).agents.answer(JSON.stringify({ v: 1, ...question }));
+  const wake = async (id, key) => {
+    const m = mac(id), nonce = crypto.randomUUID().replaceAll("-", "");
+    const { waiting, agent } = await ask(id, { ask: "wake", h: await sha256hex(`yawn-agent\n${key}`), nonce });
+    if (!waiting) return agent;
+    return new Promise((done) => {
+      const end = (said) => { clearTimeout(timer); m.waiting.delete(one); done(said); };
+      const one = { ...waiting, say: () => m.agents.pass(one, key), end }, timer = setTimeout(end, 20_000, "no");
+      m.waiting.add(one);
+      m.agents.pass(one, key);
+    });
+  };
   const server = http.createServer(async (req, res) => {
+    const url = new URL(req.url, `http://${req.headers.host}`), agents = forAgents(req.method, url.pathname);
+    if (agents) {
+      const body = ["GET", "HEAD"].includes(req.method) ? undefined : Buffer.concat(await Array.fromAsync(req));
+      const answer = await agents(new Request(url, { method: req.method, headers: req.headers, body }), url, { address: "local", crowded: async () => false, ask, wake });
+      return res.writeHead(answer.status, Object.fromEntries(answer.headers)).end(await answer.text());
+    }
     const id = await macId(req.headers.authorization);
     let text = "";
     for await (const chunk of req) text += chunk;
@@ -59,7 +92,7 @@ export async function startLocal() {
         }
         if (op !== 1 || socket.writableEnded) return;
         if (data.toString() === "yawn-ping") socket.write(frame(1, "yawn-pong", false));
-        else m.core.fromMac(lane, data.toString());
+        else m.core.fromMac(lane, data.toString(), m.line(socket));
       });
     });
     socket.on("end", () => socket.destroy());

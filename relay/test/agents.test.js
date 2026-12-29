@@ -5,10 +5,11 @@ import fs from "node:fs";
 import net from "node:net";
 import v8 from "node:v8";
 import { fileURLToPath } from "node:url";
-import { frame, readFrames } from "../ws.mjs";
+import { connect, frame, readFrames } from "../ws.mjs";
 import { Agents, readList } from "../src/agents.js";
 import { RelayCore } from "../src/core.js";
 import { sameText, sha256hex } from "../src/protocol.js";
+import { startLocal } from "../../tests/server-wake/local-server.mjs";
 
 if (!fs.existsSync(new URL("../node_modules/wrangler", import.meta.url))) {
   console.error("These tests need Cloudflare's server. Run `npm ci` in relay/ first.");
@@ -221,6 +222,32 @@ test("no new file writes a log, opens an address or touches the storage", () => 
     assert.doesNotMatch(code, /console|fetch\(|storage|\.put\(|setAlarm|connect\(/, name);
   }
   assert.doesNotMatch(fs.readFileSync(new URL("../src/worker.js", import.meta.url), "utf8"), /console/);
+});
+
+// The Mac's own tests use this one, see tests/YawnLinkTests/LocalRelay.swift.
+test("the local server for the Mac's tests does the same", async () => {
+  const server = await startLocal(), ours = (text) => text.replaceAll(encodeURIComponent(v.server), encodeURIComponent(server.url)), got = [];
+  const post = async (path, body, headers) => { const a = await fetch(server.url + path, { method: "POST", headers, body }); return { status: a.status, body: await a.json() }; };
+  const call = (authorization) => post("/mcp", JSON.stringify(v.wake.call), { Authorization: authorization, "Content-Type": "application/json" }), token = (body) => post("/token", new URLSearchParams(ours(body)));
+  let link;
+  try {
+    assert.equal((await (await fetch(server.url + "/.well-known/oauth-authorization-server")).json()).issuer, server.url);
+    assert.ok((await (await fetch(server.url + ours(s.authorize.slice(v.server.length)))).text()).includes(ours(s.link).replaceAll("&", "&#38;")));
+    await new Promise((done) => {
+      link = connect(server.url.replace("http", "ws") + "/mac?lane=main", { headers: { Authorization: `Bearer ${v.pass}` }, onOpen: done, onText: (text) => {
+        const m = JSON.parse(text);
+        got.push(m.t);
+        if (m.t === "agent-wake") link.send(JSON.stringify({ ...v.wake.fromMac, nonce: m.nonce }));
+      } });
+    });
+    link.send(JSON.stringify(s.list));
+    for (let i = 0; i < 200 && !got.length; i++) await new Promise((done) => setTimeout(done, 10));
+    assert.deepEqual(await token(s.tokenBody), { status: 200, body: s.token });
+    assert.equal((await token(s.tokenBody)).status, 400);
+    assert.deepEqual(await call(v.wake.authorization), { status: 200, body: v.wake.answer });
+    assert.equal((await call(`Bearer ${v.wrong.otherKey}`)).status, 401);
+    assert.deepEqual(got, ["agents-ok", "agent-added", "agent-wake"]);
+  } finally { link?.close(); server.stop(); }
 });
 
 // From here on the real worker.
