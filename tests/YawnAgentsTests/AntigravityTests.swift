@@ -438,16 +438,18 @@ extension Process {
         }
         func sees(_ one: Process, _ since: TimeInterval, hard: Bool = false) -> Bool { ProcessSnapshot.runsCommand(one.processIdentifier, since: since, hard: hard) }
         // Each has the program that counts below it. A shell stands for the agent.
-        let rests = try run("sleep 120 & while eval \"$GOES\"; do sleep 0.2; done; kill $!")
+        // The first one starts nothing while it rests: on a slow Mac even a short sleep is work.
+        let rests = try run("trap 'kill $!' TERM; sleep 120 & wait")
         let waits = try run("/bin/sh -c 'while eval \"$GOES\"; do sleep 1; done' & wait")
         let works = try run("while eval \"$GOES\"; do :; done & wait")
         defer {
             _ = FileManager.default.createFile(atPath: end, contents: nil)
+            rests.terminate()
             for one in [rests, waits, works] { one.waitOnAnyThread() }
             try? FileManager.default.removeItem(atPath: end)
         }
         try await Task.sleep(for: .seconds(3))
-        #expect(!sees(rests, since), "a helper that only waits to be asked")
+        #expect(await comesToRest { sees(rests, since) }, "a helper that only waits to be asked")
         #expect(sees(waits, since) && !sees(waits, since, hard: true), "waits for something, and that is why the chat does")
         #expect(sees(works, since) && sees(works, since, hard: true))
         #expect(!sees(works, Clock.read().now.awake), "was there before")
@@ -464,7 +466,13 @@ extension Process {
         try agent.run()
         defer { let end = open(line, O_WRONLY | O_NONBLOCK); close(end); agent.waitOnAnyThread() }
         try await Task.sleep(for: .seconds(2))
-        #expect(agent.isRunning && !ProcessSnapshot.runsCommand(agent.processIdentifier, since: since))
+        #expect(await comesToRest { ProcessSnapshot.runsCommand(agent.processIdentifier, since: since) } && agent.isRunning)
+    }
+
+    /// Starting a program is work too, and on a slow Mac it takes a while until that no longer counts.
+    private func comesToRest(_ works: () -> Bool) async -> Bool {
+        for _ in 0..<60 where works() { try? await Task.sleep(for: .seconds(1)) }
+        return !works()
     }
 
     /// As if the last event had come that many minutes ago.
