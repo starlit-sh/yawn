@@ -35,6 +35,12 @@ private struct Box {
     func remove() { try? FileManager.default.removeItem(at: root) }
 }
 
+extension Process {
+    /// For after an `await`, which may go on on another thread. There, `waitUntilExit` can miss that the program has ended, and then it
+    /// waits forever. On the thread that started the program it doesn't.
+    func waitOnAnyThread() { while isRunning { usleep(10_000) } }
+}
+
 @Suite struct AntigravitySettingsTests {
     static let files = [
         "{}\n",
@@ -437,7 +443,7 @@ private struct Box {
         let works = try run("while eval \"$GOES\"; do :; done & wait")
         defer {
             _ = FileManager.default.createFile(atPath: end, contents: nil)
-            for one in [rests, waits, works] { one.waitUntilExit() }
+            for one in [rests, waits, works] { one.waitOnAnyThread() }
             try? FileManager.default.removeItem(atPath: end)
         }
         try await Task.sleep(for: .seconds(3))
@@ -456,7 +462,7 @@ private struct Box {
         let agent = Process()
         agent.executableURL = URL(filePath: "/bin/sh"); agent.arguments = ["-c", "/bin/sh -c 'read words < \"$0\"; true' \"$0\" & wait", line]
         try agent.run()
-        defer { let end = open(line, O_WRONLY | O_NONBLOCK); close(end); agent.waitUntilExit() }
+        defer { let end = open(line, O_WRONLY | O_NONBLOCK); close(end); agent.waitOnAnyThread() }
         try await Task.sleep(for: .seconds(2))
         #expect(agent.isRunning && !ProcessSnapshot.runsCommand(agent.processIdentifier, since: since))
     }

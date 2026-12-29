@@ -69,7 +69,8 @@ import Testing
     @Test func theCrashStaysTheSameWithoutTheShell() async throws {
         await #expect(processExitsWith: .signal(SIGTRAP)) {
             let shell = await Self.watch()
-            kill(shell.processIdentifier, SIGKILL); shell.waitUntilExit()
+            kill(shell.processIdentifier, SIGKILL)
+            while shell.isRunning { usleep(10_000) }        // `waitUntilExit` can wait forever here, because the main thread started it
             fatalError()
         }
         #expect(try await opened() == "")
