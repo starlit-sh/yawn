@@ -29,12 +29,21 @@ If setup sends Wake Mac with AirDrop, pick your own iPhone. Whoever accepts it h
 
 If someone else might have it, open Yawn's Settings and click "Set up again" beside iPhone, then "Make a new key". The old Wake Mac stops working right away. Delete it and add the new one. If you lost the iPhone, remove it from your Apple Account first.
 
+## Agents that can wake your Mac
+
+If you add Claude, ChatGPT or Grok Bot in Yawn's Settings, each gets a key of its own. It can only wake your Mac, up to 4 times an hour and 12 times a day, for 15 minutes each. The limits for battery and heat still count. "Remove" in Settings works at once.
+
+- These agents can't sign a wake request like your iPhone does. They send their key each time, and the server sees it while passing it on. It doesn't save it. **A hacked server could keep such a key and wake your Mac with it, within these limits, until you remove the agent.** It couldn't do anything else on your Mac.
+- Anyone who gets hold of an agent's key can do the same.
+- Only click "Allow" if you just connected this agent yourself.
+
 ## What the server sees
 
-Yawn's server is only for waking your Mac from the iPhone. It never gets the key, so it can't make up a wake request.
+Yawn's server is only for waking your Mac. It never gets your iPhone's key, so it can't make up a wake request from your iPhone.
 
 - It sees your internet address, when your Mac is connected, when you wake it, and your Mac's answer: whether it stays awake, the battery, whether it's charging, which agents work, why it last slept, whether this was the first press of a new Wake Mac, and whether an earlier answer already said that it can't stay awake.
 - It stores when your latest wakes came and the random number of each, and deletes all of this an hour after the last one. While your Mac can't be reached, it also stores that your iPhone was told so, and deletes that a week after your iPhone last asked. The server runs at Cloudflare, which can restore deleted data for up to 30 days.
+- If you added agents, it also sees when each of them wakes your Mac, and gets hashes of their keys from Yawn. It forgets those as soon as your Mac's connection ends.
 - Yawn's server doesn't save your internet address. But Cloudflare keeps samples of the requests for up to 31 days, and the person who runs the server can look through them, also by internet address.
 - A hacked server could hold back a wake request, deliver it later, or disturb your Mac's sleep.
 

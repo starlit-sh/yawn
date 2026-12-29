@@ -7,6 +7,8 @@ This is how your iPhone wakes your closed MacBook. "Relay" means Yawn's server, 
 3. The relay passes it on over that connection, and this wakes the Mac.
 4. The Mac checks that the message was made with your key. Then it answers, for example with its battery and which agents are working.
 
+Agents (Claude, ChatGPT, Grok Bot) can wake the Mac too, if you allow it in Yawn. They can't sign a message like the iPhone does, so they work differently, see [Agents](#agents). Everything before that section is about the iPhone.
+
 If you only want to know what the server sees, read [What the server stores and sees](#what-the-server-stores-and-sees) and [What a stranger could do](#what-a-stranger-could-do). The rest describes every message.
 
 ## Secrets
@@ -18,7 +20,7 @@ If you only want to know what the server sees, read [What the server stores and 
 
 Both are 32 random bytes, written as 64 lowercase hex characters and always used as that text.
 Each Mac makes its own `K` and `R`. One relay serves many Macs. It turns `R` into a private name, `sha256hex("yawn-id\n" + R)`, and each name gets its own Durable Object, a separate small part of the server with its own storage, called "object" below. `R` itself is never stored, and there is no sign-up.
-Nobody can reach another Mac's object without its `R`.
+Without its `R`, nobody can connect to another Mac's object as the Mac or send it a wake from the iPhone. An agent reaches it with a key of its own, see [Agents](#agents).
 
 ## How the iPhone gets them
 
@@ -63,7 +65,7 @@ The proof covers the nonce, so nobody can change the mark on the way. The random
 
 ## HTTP
 
-Every endpoint except `GET /` needs `Authorization: Bearer <R>`. Secrets never go in a path or query string.
+Every endpoint except `GET /` and those for agents needs `Authorization: Bearer <R>`. Secrets never go in a path or query string.
 `region` is optional: one of Cloudflare's location hints (`wnam`, `enam`, `sam`, `weur`, `eeur`, `apac`, `apac-ne`, `apac-se`, `oc`, `afr`, `me`). If it is left out or empty, the object is placed near the device that connects first. The same Mac has a different object in each region, and another one without a region. So the iPhone and the Mac must use the same `region`.
 
 - `GET /`: plain text, so people can see the relay is up. The first line is always `Yawn relay`.
@@ -116,7 +118,7 @@ Mac to relay:
 - `{"t":"ack","id":"<text>"}`: the answer to a poke. Test mode only.
 - the exact text `yawn-ping`: answered with `yawn-pong` without waking the object
 
-The relay never sends anything without a request, because any packet can wake the Mac.
+The messages about agents are in [Agents](#agents). The relay never sends anything without a request, because any packet can wake the Mac.
 
 ## The Mac's checks
 
@@ -124,7 +126,7 @@ The Mac ignores a message unless the type is allowed, the proof matches, `ts` is
 Right after the Mac wakes, its clock may be wrong for a moment. So it compares `ts` with `forwarded` as well as with its own clock, and accepts the message if either is within 60 s.
 `forwarded` comes from the relay and could be false, so the Mac also keeps the newest `ts` it has accepted. It refuses any message that is 60 s or more older than that, and any nonce it has already seen within that minute. Both are saved, so they survive a restart of the app. Right after pairing, or if the saved values were lost, there is no newest `ts` yet, so the Mac starts with the time of its own clock. If that clock is more than a minute fast then, the Mac ignores every press until it is right.
 The relay may send the same message twice. For a minute, the Mac gives an exact repeat the same answer again, without counting it as another wake. After that it ignores the repeat. One weakness remains: a dishonest relay can hold back a genuine wake and deliver it hours later, if the Mac has accepted nothing newer since.
-The Mac may send at most 20 messages a minute. The relay closes a connection that sends more (code 4008). It also counts all messages on one connection that answer no waiting wake request, no matter how long that takes. After more than 60 of them, it cuts off every connection of that Mac at once, without a closing message. Each answer starts this count again. `yawn-ping` doesn't count. If the relay refuses a connection, the Mac tries again and waits longer each time, up to about 5 minutes.
+The Mac may send at most 20 messages a minute. The relay closes a connection that sends more (code 4008). It also counts all messages on one connection that answer no waiting wake request, no matter how long that takes. After more than 60 of them, it cuts off every connection of that Mac at once, without a closing message. Each answer starts this count again. `yawn-ping` doesn't count. An answer to an agent that waits for it doesn't count towards the 20 a minute. If the relay refuses a connection, the Mac tries again and waits longer each time, up to about 5 minutes.
 
 Anything that arrives can wake a closed Mac for a moment, but only a genuine `wake` makes Yawn keep it awake. After more than 100 useless arrivals in an hour, the Mac stays away from the relay for 5 to 6 minutes. A connection that the relay closes counts too, and so does a `yawn-pong` that comes while the Mac sleeps.
 
@@ -135,21 +137,88 @@ A `wake` keeps the Mac awake for 15 minutes after a tap and 5 minutes after open
 `again` is explained in "Told once".
 `first` (true) is only in one answer: the one to the first marked press while setup waits for it. The shortcut then opens the iPhone's list of automations, where the switch is, instead of the pop-up. Later answers leave it out, but if the relay repeats that request, the Mac repeats that answer. The Mac remembers that `first` was sent until it makes a new Wake Mac. If this answer gets lost, setup on the Mac explains how to get to the list as soon as the next press arrives. The relay can read `first`, so it learns that someone has just set up an iPhone with iOS 27 or newer.
 
+## Agents
+
+An agent's platform (Claude, ChatGPT or Grok Bot) uses the relay as a connector (MCP) with one tool, "Wake Mac". The address to add is `https://<relay>/mcp`. No message about an agent can do anything but wake.
+
+### The key
+
+Each agent has a key of its own. Yawn makes it, and only after a click on "Allow". `id` is the Mac's private name, `hash(prefix, x) = sha256hex(prefix + "\n" + x)`.
+
+| | Form |
+|---|---|
+| Key | `yawn1.<id>.<secret>` |
+| Refresh token, with the same secret | `yawn1r.<id>.<secret>` |
+| One-time code | `yawn1c.<id>.<64 random hex>` |
+
+    secret = hash("yawn-agent-key", code + "\n" + salt)
+
+The code and the salt each have 32 random bytes. The browser brings the code to the platform, and the relay gets the salt from the Mac. Only both together give the key. The Mac keeps `hash("yawn-agent", key)` and forgets the rest. The key has no `K` or `R` in it.
+
+### The sign-in
+
+It is OAuth 2.1 with PKCE (S256). `GET /.well-known/oauth-protected-resource/mcp` and `GET /.well-known/oauth-authorization-server` say where everything is. `"yawn_agents":1` in the second one tells Yawn that this server can do it.
+
+1. The platform opens `GET /authorize` in the browser. The page has one link, which opens Yawn: `sh.starlit.yawn://agent?v=1&server=&return=&client=&challenge=&state=`.
+2. Yawn asks on the Mac. It only does so for 10 minutes after a click on "Connect" next to an agent in Settings, and only for that agent. After "Allow" it sends the relay the hashes of the new key and the code, and opens the platform's return address with the code.
+3. The platform swaps the code for the key at `POST /token`. The code works once, for 2 minutes. A wrong PKCE proof, client or return address ends it.
+
+`return` has to be exactly one of these. The relay and Yawn both check it. The relay never opens an address from a request.
+
+- Claude: `https://claude.ai/api/mcp/auth_callback`
+- ChatGPT: `https://chatgpt.com/connector_platform_oauth_redirect`
+- Grok Bot: `https://www.cursor.com/agents/mcp/oauth/callback`, `https://www.cursor.com/bot/mcp/oauth/callback`, `https://grok.com/connectors-oauth-exchange-code/`. Cursor's other agents use the same ones, so Yawn can't tell them apart. Its two addresses on the computer itself are refused, because any program on the Mac could wait there.
+
+`POST /register` is for platforms that introduce themselves first. It saves nothing and always gives the same three names. The key has no end date, but the answer says 30 days, because platforms expect to renew. `POST /token` then gives the same key again, unless the Mac's list is there without it.
+
+### A wake
+
+The platform sends `tools/call` for `wake_mac` to `POST /mcp` with `Authorization: Bearer <key>`. The relay compares the key's hash with the Mac's list and passes the key on. The Mac checks it again and counts: 4 wakes an hour and 12 a day for each agent, 15 minutes each. The agent hears "The Mac is awake.", "The Mac couldn't be woken." or "Too many wakes. Try again later.", and nothing else about the Mac. The tool's description and the field `instructions` tell the agent when to use it: if a task needs the Mac and the Mac doesn't answer. A key that isn't on the list gets 401. If the Mac isn't connected, the relay can't know that, so it says "couldn't be woken".
+
+The relay speaks MCP `2026-07-28` and the older `2025-11-25`, `2025-06-18` and `2025-03-26`. It answers questions such as "which tools do you have?" by itself.
+
+### Messages on the Mac's connection
+
+Mac to relay:
+- `{"t":"agents","v":1,"keys":[{"h","rest"}],"code":{"h","salt","challenge","client","return","left"}}`: at most 8 keys. `h` is a hash, `rest` how many seconds this agent has to wait, `left` how many seconds the code still counts. `code` is only there during a sign-in. Each list replaces the one before. If anything in it is wrong, the relay ignores all of it.
+- `{"t":"agent-reply","nonce","result"}`: `awake`, `no`, `limit` or `unknown`
+
+Relay to Mac, only after a list:
+- `{"t":"agents-ok","code":"<h>"}`: a list with a code has arrived
+- `{"t":"agent-added","code":"<h>"}`: the platform has swapped the code
+- `{"t":"agent-wake","key","nonce"}`: a wake
+
+If the Mac connects again while a wake waits, the relay sends that wake again once the new list has arrived. A Yawn that has no agents sends no list and gets none of this.
+
+### Limits
+
+In a minute, 20 wakes and 20 requests for a key for one Mac, 300 such requests from one internet address, and 60 sign-in pages. They are separate from the iPhone's limits in both directions. The limit per address is high because everybody's agents come from a few addresses of their makers.
+
 ## What the server stores and sees
 
 - **Stored**, under the Mac's private name: when its latest wakes came, at most 60, and their nonces. This is deleted an hour after the last wake. While the Mac can't be reached, the relay also stores that the iPhone was told so, see "Told once". That is deleted a week after the iPhone last asked. Cloudflare keeps a history of such storage for up to 30 days, so it may still be possible to restore it.
-- **Kept with the Mac's open connection**: since when it is open, when the last `yawn-ping` came, and how many messages in a row answered no waiting wake request. All of this is gone once it closes.
-- **Seen in passing**, but not stored or logged by Yawn: the pass, the internet address, whether the Mac is connected, the wake, and the Mac's answer in readable form. An object never gets the pass or the address. While a wake waits for its answer, at most 20 s, the relay keeps it, but not in storage.
+  Nothing about agents is stored.
+- **Kept with the Mac's open connection**: since when it is open, when the last `yawn-ping` came, and how many messages in a row answered no waiting wake request. With agents also the hashes of their keys and until when each has to wait, and during a sign-in what the Mac sent as `code`. All of this is gone once it closes.
+- **Seen in passing**, but not stored or logged by Yawn: the pass, the internet address, whether the Mac is connected, the wake, and the Mac's answer in readable form. An object never gets the pass or the address. **When an agent wakes the Mac or signs in, the relay also sees its key.** It keeps no copy. While a wake waits for its answer, at most 20 s, the relay keeps it, but not in storage.
 - **In test mode** it also stores the planned wakes and when connections opened and closed, for a day.
-- Cloudflare carries the traffic and sees what any host sees. For a domain of one's own, like Yawn's, it also [keeps samples of the requests](https://developers.cloudflare.com/waf/analytics/security-analytics/) for up to 31 days. The person who runs the server can look through those, also by internet address, and gets totals such as the number of requests. They could also watch requests live or change the code. That's why `K` never goes there.
+- Cloudflare carries the traffic and sees what any host sees. For a domain of one's own, like Yawn's, it also [keeps samples of the requests](https://developers.cloudflare.com/waf/analytics/security-analytics/) for up to 31 days. The person who runs the server can look through those, also by internet address, and gets totals such as the number of requests. They could also watch requests live or change the code. That's why `K` never goes there. An agent's key is never in an address, so it isn't in what these samples show of a request's address. The address of the sign-in page is, with `state` and the PKCE challenge.
 
 ## What a stranger could do
 
 - With both secrets, which are in the shortcut or in the pairing file in iCloud Drive: wake the Mac, keep it awake by sending wakes again and again (on battery down to the limit), and read its answers. They can also pose as the Mac, so that real wakes don't arrive and the iPhone gets a false answer. No message runs, opens, reads or unlocks anything. New secrets shut out a person with an old copy, but not one who can still open that Apple Account's shortcuts and iCloud Drive. A person who can change the shortcut or the file can also send the iPhone to another server.
 - With only the pass: pose as the Mac and catch a `wake`, or use up the limits so that real ones are refused. They can also make the automation report an unreachable Mac once more, or not at all, and briefly disturb the Mac's sleep with junk and by taking over its connection. The limits above and the Mac's own break slow this down, and new secrets end it.
 - As a dishonest relay: the same without limits, and also read the answers.
-- With only the pass, or as a dishonest relay, nobody can make up a `wake` or change one, because each needs its own proof made with `K`. An old one only works again if the Mac's clock is also set back by more than an hour.
+- With only the pass, or as a dishonest relay, nobody can make up a `wake` from the iPhone or change one, because each needs its own proof made with `K`. An old one only works again if the Mac's clock is also set back by more than an hour.
 - Without any secret, but with the same internet address as the iPhone, as in a café, a dormitory or some mobile networks: send so many requests that wakes from there are refused with `rate_limited`, or that a Mac there can't connect again. A Mac that is connected stays connected. This ends about a minute after they stop. They can't wake or read anything.
+
+With agents, also:
+
+- As a dishonest or hacked relay: keep each agent's key that passes through, and wake the Mac with it. The Mac's limits still count, and "Remove" in Yawn ends it at once. A key that was never used since then stays unknown to it. It can also tell an agent something false.
+- With an agent's key: the same. Nothing tells a copied wake from a real one, because the platforms can't sign.
+- With only the pass: pose as the Mac and tell the relay that it has no agents. The platforms then drop their keys, and the agents have to be added again. The pass doesn't give anybody a key.
+- With only the Mac's private name, which is in the one-time code and so in the browser's history, and in the key of an agent that was removed: use up the agents' 20 requests a minute, and see whether the Mac is connected now. The iPhone doesn't notice, and none of this reaches the Mac.
+- With a website that gets you to click "Allow" while you are adding an agent: the code still only goes to the platform's own address, in your browser. Whether somebody else's account there could get the key depends on the platform checking `state`. We can't see whether it does. So only click "Allow" if you just connected that agent.
+- By getting an agent to read a trap: make it wake the Mac, within the limits.
 
 ## Test vector
 
