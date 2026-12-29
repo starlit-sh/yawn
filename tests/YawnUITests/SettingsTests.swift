@@ -207,6 +207,16 @@ import YawnCore
     }
 
     /// Only a sentence about something that is wrong makes the window taller.
+    @Test func saysWhenNoAgentCanTell() {
+        func words(_ agents: AgentKind...) -> [String] {
+            let steps = SetupStep.allCases.compactMap { step in step.agent.map { (step, agents.contains($0) ? StepState.done : .notNeeded) } }
+            return Accessible.elements(SettingsView(controller: FakeController(steps: Dictionary(uniqueKeysWithValues: steps)))).map(\.label).filter { $0.contains("tell Yawn") }
+        }
+        #expect(words(.antigravity) == ["Antigravity doesn’t tell Yawn when it needs you."])
+        #expect(SettingsView.cannotTell([.antigravity, .opencode]) == "Antigravity and OpenCode don’t tell Yawn when they need you.")
+        #expect(words(.grok).isEmpty && words(.claude, .antigravity).isEmpty && words().isEmpty)
+    }
+
     @Test func thePagesHaveTheSizeOfTheSettings() {
         func size(_ view: SettingsView) -> CGSize { NSHostingView(rootView: view).fittingSize }
         let usual = size(SettingsView(controller: Self.full(false)))

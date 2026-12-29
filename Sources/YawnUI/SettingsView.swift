@@ -158,8 +158,14 @@ struct SettingsView: View {
         group("Agents", spacing) {
             switched("Keep my Mac awake while agents work", bind(\.enabled))
             wait(.agent).modifier(Off(!on))
-            switched("Show when an agent needs you", bind(\.popsUp))
+            with(Self.cannotTell(AgentKind.offered.filter { controller.steps[SetupStep($0)] == .done })) { switched("Show when an agent needs you", bind(\.popsUp)) }
         }
+    }
+
+    /// Only if that goes for all of them. The switch is also about what Yawn itself has to say, so it stays.
+    static func cannotTell(_ agents: [AgentKind]) -> String? {
+        guard !agents.isEmpty, agents.allSatisfy([.antigravity, .opencode].contains) else { return nil }
+        return agents.count > 1 ? "\(agents.names()) don’t tell Yawn when they need you." : "\(agents[0].name) doesn’t tell Yawn when it needs you."
     }
 
     /// False in a copy without an iPhone part.
