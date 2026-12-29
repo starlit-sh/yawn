@@ -12,7 +12,8 @@ import YawnCore
     defer { try? files.removeItem(at: home) }
     let paths = AgentPaths(claude: home.appending(path: ".claude"), codex: home.appending(path: ".codex"),
                            yawn: home.appending(path: "Library/Application Support/Yawn"), home: home,
-                           betas: [.antigravity: home.appending(path: ".gemini"), .opencode: home.appending(path: ".config/opencode")])
+                           betas: [.antigravity: home.appending(path: ".gemini"), .grok: home.appending(path: ".grok"), .opencode: home.appending(path: ".config/opencode")],
+                           grokApp: home.appending(path: ".cursor"))
     let shortcuts = home.appending(path: "Shortcuts"), program = home.appending(path: "YawnHook"), config = paths.codex.appending(path: "config.toml")
     func write(_ text: String, _ file: URL) throws {
         try files.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
@@ -22,6 +23,8 @@ import YawnCore
     try write("{\n  \"model\": \"opus\",\n  \"hooks\": { \"Stop\": [ { \"hooks\": [ { \"type\": \"command\", \"command\": \"say done\" } ] } ] }\n}\n", paths.settings(.claude))
     try write("{ \"mine\": { \"Stop\": [{ \"command\": \"say done\" }] } }", home.appending(path: ".gemini/config/hooks.json"))
     try write("{ \"model\": \"a\" }", home.appending(path: ".config/opencode/opencode.json"))
+    try write("[ui]\n", home.appending(path: ".grok/config.toml"))
+    try write("{\n  \"version\": 1,\n  \"hooks\": {\n    \"stop\": [{ \"command\": \"say done\" }]\n  }\n}\n", home.appending(path: ".cursor/hooks.json"))
     try write("{}", home.appending(path: ".claude-work/settings.json"))      // a second account
     try write("{}", home.appending(path: ".claude-work/.claude.json"))
     try write("{}", home.appending(path: ".claude-work/projects/a.json"))
@@ -75,9 +78,9 @@ import YawnCore
     app.finishSetup()
     app.settings.batteryFloor = 30
     let during = try everything()
-    for path in [".claude/settings.json", ".gemini/config/hooks.json", ".claude-work/settings.json", ".codex/config.toml"] { #expect(during[path] != before[path], "\(path)") }
+    for path in [".claude/settings.json", ".gemini/config/hooks.json", ".cursor/hooks.json", ".claude-work/settings.json", ".codex/config.toml"] { #expect(during[path] != before[path], "\(path)") }
     let added = ["state.json", "iphone.json", "app", "bin/yawn-hook", "events/claude_1_Stop.json"].map { "Library/Application Support/Yawn/" + $0 }
-    for path in added + ["Shortcuts/yawn-pairing.json", ".config/opencode/plugins/yawn.js"] { #expect(during[path] != nil, "\(path)") }
+    for path in added + ["Shortcuts/yawn-pairing.json", ".config/opencode/plugins/yawn.js", ".grok/hooks/yawn.json"] { #expect(during[path] != nil, "\(path)") }
 
     await app.remove()
     #expect(app.removal == .done("Now delete the Wake Mac shortcut on your iPhone.") && forgot && trashed && !quit)

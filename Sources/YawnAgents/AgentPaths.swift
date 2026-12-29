@@ -8,12 +8,14 @@ public struct AgentPaths: Sendable, Equatable {
     var home: URL?
     /// The folder of each beta. Yawn has nothing to do with one that is missing here.
     var betas: [AgentKind: URL]
+    /// The folder of Grok Build's app. The one in `betas` is that of its Terminal program.
+    var grokApp: URL?
 
-    public init(claude: URL, codex: URL, yawn: URL, home: URL? = nil, betas: [AgentKind: URL] = [:]) {
-        self.claude = claude; self.codex = codex; self.yawn = yawn; self.home = home; self.betas = betas
+    public init(claude: URL, codex: URL, yawn: URL, home: URL? = nil, betas: [AgentKind: URL] = [:], grokApp: URL? = nil) {
+        self.claude = claude; self.codex = codex; self.yawn = yawn; self.home = home; self.betas = betas; self.grokApp = grokApp
     }
 
-    /// Uses the folders set in CLAUDE_CONFIG_DIR, CODEX_HOME and XDG_CONFIG_HOME. Yawn doesn't see these variables if they are only set in a shell
+    /// Uses the folders set in CLAUDE_CONFIG_DIR, CODEX_HOME, GROK_HOME and XDG_CONFIG_HOME. Yawn doesn't see these variables if they are only set in a shell
     /// profile and Yawn was opened from Finder. Then this returns the usual folders.
     public static func standard(environment: [String: String] = ProcessInfo.processInfo.environment) -> AgentPaths {
         let home = FileManager.default.homeDirectoryForCurrentUser
@@ -22,7 +24,8 @@ public struct AgentPaths: Sendable, Equatable {
             return URL(fileURLWithPath: custom, isDirectory: true)
         }
         return AgentPaths(claude: folder("CLAUDE_CONFIG_DIR", ".claude"), codex: folder("CODEX_HOME", ".codex"), yawn: usualYawn, home: home,
-                          betas: [.antigravity: home.appending(path: ".gemini"), .opencode: folder("XDG_CONFIG_HOME", ".config").appending(path: "opencode")])
+                          betas: [.antigravity: home.appending(path: ".gemini"), .grok: folder("GROK_HOME", ".grok"), .opencode: folder("XDG_CONFIG_HOME", ".config").appending(path: "opencode")],
+                          grokApp: home.appending(path: ".cursor"))
     }
 
     /// Yawn's folder. YawnHook writes to `events` in it, unless the hook's command names another folder.

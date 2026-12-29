@@ -43,6 +43,8 @@ public enum HookError: LocalizedError, Equatable {
         case "settings.json": "Claude Code's settings (settings.json)"
         case "config.toml": "Codex's settings (config.toml)"
         case Antigravity.file: "Antigravity's settings (hooks.json)"
+        case GrokApp.file: "Grok Build's settings (hooks.json)"
+        case GrokBuild.file: "a file that Grok Build uses (yawn.json)"
         case OpenCode.file: "a file that OpenCode uses (yawn.js)"
         default: "a Codex settings file"
         }
@@ -130,10 +132,18 @@ public struct HookInstaller: HookInstalling {
     public var betas: [AgentKind: any BetaConnecting] {
         var all: [AgentKind: any BetaConnecting] = [:]
         all[.antigravity] = antigravity
+        all[.grok] = grok
         all[.opencode] = opencode
         return all
     }
     var antigravity: Antigravity? { paths.betas[.antigravity].map { Antigravity(home: $0, tools: betaTools) } }
+
+    var grok: GrokBoth? {
+        let both: [(any GrokPart)?] = [grokTerminal, grokApp], parts = both.compactMap { $0 }
+        return parts.isEmpty ? nil : GrokBoth(parts: parts)
+    }
+    var grokTerminal: GrokBuild? { paths.betas[.grok].map { GrokBuild(home: $0, tools: betaTools) } }
+    var grokApp: GrokApp? { paths.grokApp.map { GrokApp(home: $0, tools: betaTools) } }
 
     var opencode: OpenCode? { paths.betas[.opencode].map { OpenCode(home: $0, tools: betaTools) } }
 

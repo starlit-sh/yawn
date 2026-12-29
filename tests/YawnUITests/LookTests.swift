@@ -26,8 +26,7 @@ import YawnCore
         }
         #expect(said().contains("Yawn works with either one. Setup continues as soon as it’s installed."))
         #expect(said([.opencode]).contains("Yawn works with either one. For OpenCode, click “Not now”, then turn on the beta in Settings."))
-        let all = AgentKind.betas.map(\.name).joined(separator: " or ")
-        #expect(said(AgentKind.betas).contains("Yawn works with either one. For \(all), click “Not now”, then turn on the beta in Settings."))
+        #expect(said(AgentKind.betas).contains("Yawn works with either one. For Antigravity, Grok Build or OpenCode, click “Not now”, then turn on the beta in Settings."))
     }
 
     @Test func namesStayOnOneLine() {

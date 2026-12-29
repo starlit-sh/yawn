@@ -5,12 +5,12 @@ import Foundation
 public enum AgentKind: String, Codable, CaseIterable, Sendable {
     case claude, codex
     /// Betas, see `betas`.
-    case antigravity, opencode
+    case antigravity, grok, opencode
 
     public static let allCases: [AgentKind] = [.claude, .codex]
     /// Only Settings offers these. They never ask for anything. Setup and the pop-ups go through `allCases`, so they leave
     /// them out.
-    public static let betas: [AgentKind] = [.antigravity, .opencode]
+    public static let betas: [AgentKind] = [.antigravity, .grok, .opencode]
     /// Everyone who may keep the Mac awake.
     public static let withBetas = allCases + betas
 
@@ -19,6 +19,7 @@ public enum AgentKind: String, Codable, CaseIterable, Sendable {
         case .claude: "Claude Code"
         case .codex: "Codex"
         case .antigravity: "Antigravity"
+        case .grok: "Grok Build"
         case .opencode: "OpenCode"
         }
     }

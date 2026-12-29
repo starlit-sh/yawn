@@ -2,7 +2,8 @@ import Foundation
 
 // Claude Code and Codex run this program from their hooks: `yawn-hook <agent> [events folder]`, with the hook's JSON on
 // stdin. Antigravity runs `yawn-hook antigravity <event> [events folder]`, because its editor may not say in the JSON
-// which event it is. OpenCode runs it from Yawn's own plugin, which says "Works" or "Waits" for all of its chats
+// which event it is. Grok Build does the same with `grok`, and its app with
+// `grok-app`. OpenCode runs it from Yawn's own plugin, which says "Works" or "Waits" for all of its chats
 // together. It saves the latest event of each kind in each session to a small file, which Yawn reads. It never
 // prints anything and always exits with 0, because the agents act on a hook's output and exit code.
 //
@@ -77,7 +78,8 @@ func info(_ pid: pid_t) -> (parent: pid_t, started: Double)? {
 }
 
 /// The agent that ran this hook, usually with a shell in between. Antigravity's app has programs of its own for parts of
-/// the work, and nobody knows how long those stay, so there it is the last one on the way up.
+/// the work, and nobody knows how long those stay, so there it is the last one on the way up. The same goes for the app of
+/// Grok Build.
 func findAgent(_ agent: String) -> (pid: pid_t, started: Double, file: String)? {
     var pid = getppid(), found: (pid: pid_t, started: Double, file: String)?
     for _ in 0..<6 where pid > 1 {
@@ -88,6 +90,12 @@ func findAgent(_ agent: String) -> (pid: pid_t, started: Double, file: String)? 
         if agent == "opencode" { return (pid, info.started, file) }     // no shell in between
         if agent == "antigravity" {     // its app and editor have its name in their path
             if file.hasSuffix("/agy") || file.lowercased().contains("antigravity") { found = (pid, info.started, file) }
+        }
+        else if agent == "grok-app" {        // the same test as ProcessSnapshot.isGrokApp
+            if ["/Grok Build.app/", "/Cursor.app/", "/cursor-agent/"].contains(where: file.contains) { found = (pid, info.started, file) }
+        }
+        else if agent == "grok" {        // the same test as ProcessSnapshot.isGrok
+            if file.split(separator: "/").last?.hasPrefix("grok") == true || ["/.grok/bin/", "/.grok/downloads/"].contains(where: file.contains) { return (pid, info.started, file) }
         }
         // The same test as ProcessSnapshot.agent(at:).
         else if ["/claude", "/claude.exe", "/.claude-wrapped", "/codex", "/.codex-wrapped"].contains(where: file.hasSuffix) || file.contains("/claude/versions/") {
@@ -155,7 +163,8 @@ let awake = Double(clock_gettime_nsec_np(CLOCK_UPTIME_RAW)) / 1e9       // stand
 let total = Double(clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW)) / 1e9    // includes the time asleep. Neither follows clock changes
 let input = FileHandle.standardInput.readDataToEndOfFile()
 
-let isAntigravity = args.count > 2 && args[1] == "antigravity", place = isAntigravity ? 3 : 2     // for that one, the event's name comes first
+let isAntigravity = args.count > 2 && args[1] == "antigravity", isGrokBuild = args.count > 2 && ["grok", "grok-app"].contains(args[1])
+let place = isAntigravity || isGrokBuild ? 3 : 2     // for these two, the event's name comes first
 let folder = args.count > place ? URL(fileURLWithPath: args[place])
     : FileManager.default.homeDirectoryForCurrentUser.appending(path: "Library/Application Support/Yawn/events")
 
@@ -164,7 +173,7 @@ let folder = args.count > place ? URL(fileURLWithPath: args[place])
 guard let app = try? String(contentsOf: folder.deletingLastPathComponent().appending(path: "app"), encoding: .utf8),
       access(app, F_OK) == 0 else { exit(0) }
 
-guard args.count > 1, let agent = clean(args[1]), var hook = parse(input) else { exit(0) }
+guard args.count > 1, let agent = isGrokBuild ? "grok" : clean(args[1]), var hook = parse(input) else { exit(0) }
 var stillRuns = false
 if isAntigravity {
     // Google's names for the same. After a turn its commands or subagents may still run.
@@ -177,7 +186,46 @@ if agent == "opencode" {
     guard getppid() > 1 else { exit(0) }
     hook["session_id"] = "\(getppid())"; hook["hook_event_name"] = hook["event"]
 }
-let onlyLast = isAntigravity || agent == "opencode"        // of all their events, only the last one counts
+/// Whether what Yawn wrote for Grok Build in Terminal, or for its app, is still where Yawn put it, and when that was.
+func grokFile(ofApp: Bool = false) -> Date? {
+    let note = folder.deletingLastPathComponent().appending(path: ofApp ? "hooks-grok-app.json" : "hooks-grok.json")
+    guard let path = parse((try? Data(contentsOf: note)) ?? Data())?["file"] as? String,
+          let text = try? String(contentsOfFile: path, encoding: .utf8), text.contains("yawn-hook") else { return nil }
+    return (try? FileManager.default.attributesOfItem(atPath: note.path))?[.modificationDate] as? Date
+}
+// Claude Code has neither of these.
+let isGrokApp = hook["cursor_version"] != nil || hook["conversation_id"] != nil
+/// The turn of a Grok Build event, and whether the event only says how a tool went.
+var grokTurn: String?, isAfterTool = false
+if isGrokBuild {
+    // `grok` in Terminal also runs what is in the app's file. With a file of its own it would count twice.
+    let isInAppsFile = args[1] == "grok-app"
+    if isInAppsFile, !isGrokApp, grokFile() != nil { exit(0) }
+    // One that is still open runs its hooks after the switch was turned off. An older `cursor-agent` leaves out which chat it is.
+    guard let chat = hook["conversation_id"] ?? hook["sessionId"] ?? hook["session_id"] ?? (isGrokApp ? "app" : nil), grokFile(ofApp: isInAppsFile) != nil else { exit(0) }
+    let kind = (hook["notificationType"] ?? hook["notification_type"]) as? String, subagent = clean(hook["subagentType"] ?? hook["subagent_type"])
+    // The app writes them small.
+    let name = args[2] == "beforeSubmitPrompt" ? "UserPromptSubmit" : args[2].prefix(1).uppercased() + args[2].dropFirst()
+    let says: String? = switch name {
+    case "UserPromptSubmit": "Begins"
+    case "PreToolUse", "PostToolUse", "PostToolUseFailure", "PermissionDenied": "Works"
+    case "Notification": ["permission_prompt": "Asks", "idle_prompt": "Idle"][kind ?? ""]
+    // When it is closed, it sends one more Stop, before or after SessionEnd.
+    case "Stop" where !["shutdown", "channel_closed"].contains(hook["reason"] as? String), "StopFailure", "StopCancelled": "Waits"
+    case "Stop", "SessionEnd": "Ended"
+    default: nil
+    }
+    // Only the steps of a subagent matter. Its end is a step of its chat.
+    guard let says, subagent == nil || ["Begins", "Works"].contains(says) else { exit(0) }
+    grokTurn = clean(hook["promptId"] ?? hook["prompt_id"] ?? hook["generation_id"])
+    isAfterTool = says == "Works" && name != "PreToolUse"
+    let over: Set = ["completed", "failed", "cancelled", "canceled", "killed", "stopped", "exited", "done"]
+    stillRuns = name == "Stop" && ((hook["backgroundTasks"] ?? hook["background_tasks"]) as? [Any] ?? [])
+        .contains { !over.contains((($0 as? [String: Any])?["status"] as? String ?? "").lowercased()) }
+    hook = ["session_id": chat, "hook_event_name": subagent == nil ? says : "Works"]
+    hook["agent_id"] = subagent
+}
+let onlyLast = isAntigravity || isGrokBuild || agent == "opencode"        // of all their events, only the last one counts
 guard let session = clean(hook["session_id"]), var event = clean(hook["hook_event_name"]) else { exit(0) }
 // Codex sometimes shortens a chat ahead of time, in the background. That is no step of a turn and nobody waits for it.
 if hook["kind"] as? String == "background_compaction" { exit(0) }
@@ -199,7 +247,10 @@ if event == "Notification", hook["notification_type"] as? String == "idle_prompt
 // Grok Build also runs the hooks in Claude Code's settings, `grok` in Terminal with fields of its own beside Claude Code's.
 // It counts as work too. But it never says that a question was answered, so one would stay open until the end of the turn.
 // It doesn't tell Yawn about a stopped turn either, only that it has been idle for a minute.
-let isGrok = hook["hookEventName"] != nil, isGrokApp = hook["cursor_version"] != nil
+let isGrok = hook["hookEventName"] != nil
+// With Yawn's own file there it would count twice, except in one that was started before that file was there.
+if agent == "claude", isGrok, let since = grokFile(), findAgent("grok").map({ $0.started > since.timeIntervalSince1970 }) ?? true { exit(0) }
+if agent == "claude", isGrokApp, grokFile(ofApp: true) != nil { exit(0) }       // the app reads its file again by itself
 if isGrok, ["Notification", "RequestReminder"].contains(event) {
     guard hook["notificationType"] as? String == "idle_prompt" else { exit(0) }
     event = "IdleReminder"
@@ -209,7 +260,7 @@ if isGrok, ["Notification", "RequestReminder"].contains(event) {
 // saved. The only path is that of the chat's folder (`chat` below), and its name shows where the project is.
 var saved: [String: Any] = ["agent": agent, "session": session, "event": event,
                             "time": time, "awake": awake, "total": total, "boot": bootID()]
-let owner = findAgent(agent)
+let owner = findAgent(isGrokBuild && isGrokApp ? "grok-app" : agent)
 if let owner { saved["pid"] = Int(owner.pid); saved["started"] = owner.started }
 if agent == "claude", !isGrok, !isGrokApp { saved["version"] = claudeVersion(owner?.file) }
 // Subagents have the same session as their chat. The latest events of each subagent get files of their own until it
@@ -356,6 +407,43 @@ if isAntigravity, event != "Stop" || stillRuns {
     if event == "Stop" { saved["goesOn"] = true; saved["goesOnSince"] = saved["goesOnSince"] ?? awake; saved["woken"] = nil }
 }
 
+if isGrokBuild, subagent == nil {
+    let last = before("last"), was = last?["event"] as? String, at = last?["awake"] as? Double ?? 0, asked = last?["turn"] as? String
+    let rests = ["Waits", "Ended"].contains(was)
+    if isGrokApp { saved["app"] = true; saved["prompted"] = event == "Begins" ? true : last?["prompted"] }
+    guard at <= awake else { exit(0) }      // this one was held up, and a later one is there already
+    /// The program that a command belongs to may have begun before the last event.
+    let began = rests ? nil : last?["began"] as? Double
+    switch event {
+    case "Begins":
+        event = "Works"
+        saved["turn"] = grokTurn; saved["began"] = awake; saved["goesOn"] = last?["goesOn"]
+    case "Works":
+        // How a tool went may be told only after the user has stopped the turn.
+        if isAfterTool, was == "Ended" || was == "Waits" && grokTurn != nil && grokTurn == last?["over"] as? String { exit(0) }
+        saved["turn"] = rests ? nil : asked; saved["began"] = began ?? awake; saved["goesOn"] = last?["goesOn"]
+    case "Asks":
+        guard was == nil || was == "Works" || was == "Asks" else { exit(0) }
+        // Another question may follow while the command that the first one was about runs.
+        saved["turn"] = asked; saved["began"] = was == "Asks" ? began : awake; saved["goesOn"] = last?["goesOn"]
+    case "Idle":
+        // It comes a minute after the end of a turn, also if nothing else told that end.
+        guard was == "Works", awake - at >= 30 else { exit(0) }
+        event = "Waits"; saved["goesOn"] = last?["goesOn"]
+    case "Waits":
+        // The end of an older turn may come late, when the next one has begun.
+        if was == "Ended" || !rests && asked != nil && grokTurn != nil && asked != grokTurn { exit(0) }
+        // Only Stop lists what still runs. After Ctrl+C or an error it is what ran before.
+        saved["goesOn"] = args[2].lowercased() == "stop" ? stillRuns : last?["goesOn"]
+        saved["over"] = grokTurn ?? asked; saved["turn"] = nil
+    default:
+        guard let last else { exit(0) }     // only opened and closed
+        // Closing it starts no new wait.
+        if was != "Works", last["goesOn"] as? Bool != true { for key in ["time", "total", "awake"] { saved[key] = last[key] } }
+    }
+    saved["event"] = event
+}
+
 if event == "SessionEnd" {
     let files = (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []
     // A chat can be open twice, for example after `claude --continue` in a second window. If one of them is closed
@@ -400,7 +488,7 @@ if event == "SessionEnd" {
 }
 
 try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
-let name = onlyLast ? "\(prefix)last.json" : "\(prefix)\(event)\(own).json"
+let name = isGrokBuild && subagent != nil ? "\(prefix)sub.json" : onlyLast ? "\(prefix)last.json" : "\(prefix)\(event)\(own).json"
 let temporary = folder.appending(path: ".\(getpid()).tmp").path
 if let data = try? JSONSerialization.data(withJSONObject: saved) {
     let written = FileManager.default.createFile(atPath: temporary, contents: data, attributes: [.posixPermissions: 0o600])

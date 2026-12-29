@@ -114,13 +114,13 @@ enum ProcessSnapshot {
     }
 
     /// Whether a command runs that a beta has started since then. Nobody knows which programs below it are commands, so this
-    /// leaves out Antigravity's own parts. `hard` is for one that has run for very long, see `isWorking`.
+    /// leaves out the agents' own parts. `hard` is for one that has run for very long, see `isWorking`.
     static func runsCommand(_ pid: pid_t, since: TimeInterval, hard: Bool = false) -> Bool {
         let children = children()
         func hasCommand(_ pid: pid_t) -> Bool {
             (children[pid] ?? []).contains { child in
                 let path = path(of: child)
-                guard let started = started(child), started > since, !path.hasSuffix("/agy"), !path.lowercased().contains("antigravity") else { return hasCommand(child) }
+                guard let started = started(child), started > since, !path.hasSuffix("/agy"), !path.lowercased().contains("antigravity"), !isGrok(path), !isGrokApp(path) else { return hasCommand(child) }
                 return isWorking(child, since: started, children, hard: hard)
             }
         }
@@ -181,6 +181,14 @@ enum ProcessSnapshot {
         if ["/claude", "/claude.exe", "/.claude-wrapped"].contains(where: path.hasSuffix) || path.contains("/claude/versions/") { return .claude }
         return ["/codex", "/.codex-wrapped"].contains(where: path.hasSuffix) ? .codex : nil
     }
+
+    /// Its installer calls the program grok-macos-aarch64 or the like, and `grok` is only a link. YawnHook has the same test.
+    static func isGrok(_ path: String) -> Bool {
+        path.split(separator: "/").last?.hasPrefix("grok") == true || ["/.grok/bin/", "/.grok/downloads/"].contains(where: path.contains)
+    }
+
+    /// Its app, which updates may leave with the old name, and the program that works on this Mac for a chat in the cloud.
+    static func isGrokApp(_ path: String) -> Bool { ["/Grok Build.app/", "/Cursor.app/", "/cursor-agent/"].contains(where: path.contains) }
 
     private static func path(of pid: pid_t) -> String {
         var buffer = [UInt8](repeating: 0, count: 4 * Int(MAXPATHLEN))

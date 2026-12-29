@@ -72,10 +72,14 @@ struct AgentEvent: Codable, Equatable {
     /// last list weren't subagents.
     var others: Int?
     /// Set when a turn ended: whether the next one may begin without the user, because a run is planned (for example with
-    /// `/loop`) or something still runs in the background. Only for Claude Code and Antigravity.
+    /// `/loop`) or something still runs in the background. Not for Codex and OpenCode.
     var goesOn: Bool?
     /// Since when that has been so without a break, in seconds awake. Only for Antigravity.
     var goesOnSince: TimeInterval?
+    /// Since when, in seconds awake, a command that runs was started by this turn, or answers its question. Only for Grok Build.
+    var began: TimeInterval?
+    /// Whether it is from Grok Build's app, and whether the user has written a prompt in that chat.
+    var app, prompted: Bool?
     /// The commands that run in the background or for long. Only OpenCode says.
     var commands: [pid_t]?
     /// When Claude Code will go on by itself, as known when a turn ended or failed. Seconds since 1970, by the Mac's clock.

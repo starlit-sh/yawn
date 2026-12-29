@@ -200,8 +200,9 @@ struct SetupView: View {
 
     /// Setup isn't about the betas. But whoever only has one would think that Yawn can't do anything for them.
     static func either(_ betas: [AgentKind]) -> String {
-        "Yawn works with either one. " + (betas.isEmpty ? "Setup continues as soon as it’s installed."
-            : "For \(betas.map(\.name).joined(separator: " or ")), click “Not now”, then turn on the beta in Settings.")
+        let names = betas.map(\.name), first = names.dropLast().joined(separator: ", ")
+        return "Yawn works with either one. " + (betas.isEmpty ? "Setup continues as soon as it’s installed."
+            : "For \(first.isEmpty ? "" : "\(first) or ")\(names[names.count - 1]), click “Not now”, then turn on the beta in Settings.")
     }
 
     @ViewBuilder private var phone: some View {

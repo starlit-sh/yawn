@@ -35,6 +35,13 @@ struct BetaTools: Sendable {
     let removeProgram: @Sendable () -> Void
     let save: @Sendable (_ new: Data, _ file: URL, _ old: Data) throws -> Void
 
+    /// Runs YawnHook with these words, and prints nothing. If YawnHook is gone, the agent must not notice.
+    func command(_ words: String) -> String {
+        func quote(_ text: String) -> String { "'" + text.replacing("'", with: "'\\''") + "'" }
+        let hook = quote(paths.hook.path), events = paths.yawn == AgentPaths.usualYawn ? "" : " " + quote(paths.events.path)
+        return "if [ -x \(hook) ]; then \(hook) \(words)\(events); else cat >/dev/null; fi"
+    }
+
     /// What it did last no longer counts.
     func forgetEvents(of agent: String) {
         for name in (try? FileManager.default.contentsOfDirectory(atPath: paths.events.path)) ?? [] where name.hasPrefix("\(agent)_") {

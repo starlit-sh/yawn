@@ -180,7 +180,7 @@ private struct FakeSensors: MacSensing {
     /// Somebody may put these lines into a public report without reading them.
     @Test func nothingPrivateIsInTheLog() async throws {
         let w = await World(), secret = "/Volumes/anna/secret-project"
-        let words = Set(["opened", "quits", "macOS", "wanted", "that", "stays", "may", "sleep", "awake", "claude", "codex", "antigravity", "opencode", "works", "left", "a",
+        let words = Set(["opened", "quits", "macOS", "wanted", "that", "stays", "may", "sleep", "awake", "claude", "codex", "antigravity", "grok", "opencode", "works", "left", "a",
             "command", "running", "seems", "busy", "but", "says", "nothing", "lid", "open", "closed", "at", "display", "unknown", "hot", "on", "battery", "plugged",
             "in", "slept", "of", "the", "last", "minutes", "problem", "none", "any", "more", "asks", "for", "asking", "failed"])
         let sentences = ["Yawn can't keep your Mac awake, so it sleeps as usual.", "Yawn couldn't let your Mac sleep. It should be able to again in about 15 seconds.",

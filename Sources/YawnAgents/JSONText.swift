@@ -35,6 +35,10 @@ struct JSONText {
     /// Whether a comma comes after the last entry of an object or array. JSONSerialization allows that, but Claude Code doesn't.
     var hasExtraComma: Bool { hasExtraComma(root) }
 
+    static func quoted(_ text: String) -> String {
+        String(decoding: (try? JSONSerialization.data(withJSONObject: text, options: [.fragmentsAllowed, .withoutEscapingSlashes])) ?? Data(), as: UTF8.self)
+    }
+
     func string(_ node: Node?) -> String? {
         guard let node, node.opening == UInt8(ascii: "\"") else { return nil }
         return Self.decode(bytes[node.range])
