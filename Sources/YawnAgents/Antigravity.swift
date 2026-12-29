@@ -26,6 +26,7 @@ public struct Antigravity: BetaConnecting {
     var record: URL { paths.yawn.appending(path: "hooks-antigravity.json") }
 
     public var isFound: Bool { tools.finder.hasAntigravity || isThere }
+    public var isOpened: Bool { exists(home) }
 
     /// Whether all of Yawn's entries are there, and nobody switched them off in Antigravity.
     public var isOn: Bool {

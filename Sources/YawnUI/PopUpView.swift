@@ -35,14 +35,14 @@ import YawnCore
             let agents = askers.map(\.agent), isMixed = Set(agents).count > 1
             self.init(text: agents.waiting(for: "your answer"),
                       // In the order the words name them.
-                      buttons: AgentKind.allCases.flatMap { agent in shown.filter { $0.agent == agent } }.map { asker in
+                      buttons: AgentKind.withBetas.flatMap { agent in shown.filter { $0.agent == agent } }.map { asker in
                           .init(title: "Open \(asker.app?.name ?? "")") { open(asker) }
                       }, width: isMixed ? 416 : agents.first == .claude ? 330 : 318)      // the longer name would touch the pillow
         }
 
         /// It worked before, so "fully set up" would sound as if the user had forgotten something.
         init(lost agents: [AgentKind], connect: @escaping () -> Void) {
-            self.init(text: "Yawn is no longer connected to \(agents.map(\.name).joined(separator: " and "))",
+            self.init(text: "Yawn is no longer connected to \(agents.names())",
                       buttons: [.init(title: "Connect again", press: connect)], width: agents == [.codex] ? 318 : 416)
         }
 

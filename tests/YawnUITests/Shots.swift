@@ -13,7 +13,7 @@ import YawnCore
 
     static func setup(_ page: SetupFlow.Page, _ steps: [SetupStep: StepState] = [:], looksAway: Bool = false, movesOn: Bool = false,
                       taken: Bool = false, inTerminal: Bool = false, claudeInTerminal: Bool = false, isAdmin: Bool = true, counts: Bool? = nil,
-                      trouble: PhoneTrouble? = nil, isOff: Bool = false, sleepTrouble: SleepTrouble? = nil, part: SetupFlow.PhonePart = .add, betas: [AgentKind] = [], scale: Double = 1) -> AnyView {
+                      trouble: PhoneTrouble? = nil, isOff: Bool = false, sleepTrouble: SleepTrouble? = nil, part: SetupFlow.PhonePart = .add, scale: Double = 1) -> AnyView {
         let order: [SetupFlow.Page] = [.password, .sleep, .agents, .phone]
         var all: [SetupStep: StepState] = [:]
         let before = Set(order.prefix { $0 != page })
@@ -26,7 +26,6 @@ import YawnCore
         fake.codexIsInTerminal = inTerminal
         fake.claudeIsInTerminal = claudeInTerminal
         fake.countsThisMac = counts
-        fake.betas = Dictionary(uniqueKeysWithValues: betas.map { ($0, .init(isOn: false)) })
         fake.phoneTrouble = trouble
         fake.settings.enabled = !isOff
         fake.sleepIsOffElsewhere = page == .sleep
@@ -59,15 +58,21 @@ import YawnCore
             Moment(picture: "claude", view: setup(.agents, [.claude: .done, .codex: .notNeeded], scale: scale)),
             Moment(picture: "codex", view: setup(.agents, [.claude: .notNeeded, .codex: terminal], inTerminal: true, scale: scale)),
             Moment(picture: "none", view: setup(.agents, [.claude: .notNeeded, .codex: .notNeeded], scale: scale)),
-            Moment(picture: "nonebeta", view: setup(.agents, [.claude: .notNeeded, .codex: .notNeeded], betas: AgentKind.betas, scale: scale)),
+            Moment(picture: "three", view: setup(.agents, [.claude: .done, .codex: codex, .grok: .done], scale: scale)),
+            Moment(picture: "four", view: setup(.agents, [.claude: .done, .codex: codex, .grok: .done, .antigravity: .done], scale: scale)),
+            Moment(picture: "five", view: setup(.agents, [.claude: .done, .codex: terminal, .grok: .done, .antigravity: .done, .opencode: .done], inTerminal: true, scale: scale)),
+            Moment(picture: "fourdone", view: setup(.agents, [.claude: .done, .codex: .done, .grok: .done, .antigravity: .done], movesOn: true, scale: scale)),
+            Moment(picture: "fivedone", view: setup(.agents, [.claude: .done, .codex: .done, .grok: .done, .antigravity: .done, .opencode: .done], movesOn: true, scale: scale)),
+            Moment(picture: "grokonly", view: setup(.agents, [.claude: .notNeeded, .codex: .notNeeded, .grok: .done], scale: scale)),
             Moment(picture: "phone", view: setup(.phone, scale: scale)),
             Moment(picture: "phonepress", view: setup(.phone, part: .press, scale: scale)),
             Moment(picture: "phonecode", view: setup(.phone, part: .code, scale: scale)),
             Moment(picture: "phoned", view: setup(.phone, [.phone: .done], movesOn: true, part: .press, scale: scale)),
             Moment(picture: "phoneautomation", view: setup(.phone, [.phone: .done], part: .automate, scale: scale)),
-            Moment(picture: "phoneautomationbeta", view: setup(.phone, [.claude: .notNeeded, .codex: .notNeeded, .phone: .done], part: .automate, betas: AgentKind.betas, scale: scale)),
+            Moment(picture: "phoneautomationbeta", view: setup(.phone, [.claude: .notNeeded, .codex: .notNeeded, .grok: .done, .antigravity: .done, .opencode: .done, .phone: .done], part: .automate, scale: scale)),
             Moment(picture: "taken", view: setup(.phone, [.phone: .needsYou("")], taken: true, part: .code, scale: scale)),
             Moment(picture: "ready", view: setup(.finish, everything, scale: scale)),
+            Moment(picture: "readyfour", view: setup(.finish, everything.merging([.grok: .done, .antigravity: .done]) { $1 }, scale: scale)),
             Moment(picture: "readyskipped", view: setup(.finish, everything.merging([.phone: .waiting]) { $1 }, scale: scale)),
             Moment(picture: "readynophone", view: setup(.finish, everything.merging([.phone: .notNeeded]) { $1 }, scale: scale)),
             Moment(picture: "readyclaude", view: setup(.finish, everything.merging([.codex: terminal]) { $1 }, scale: scale)),
@@ -77,6 +82,7 @@ import YawnCore
             Moment(picture: "readylater", view: setup(.finish, everything, trouble: .network, scale: scale)),
             Moment(picture: "readyoff", view: setup(.finish, everything, isOff: true, scale: scale)),
             Moment(picture: "notconnected", view: setup(.finish, [.keepAwake: .done, .phone: .notNeeded], scale: scale)),
+            Moment(picture: "notconnectedfour", view: setup(.finish, [.keepAwake: .done, .grok: .waiting, .antigravity: .waiting, .phone: .notNeeded], scale: scale)),
             Moment(picture: "notconnectedphone", view: setup(.finish, [.keepAwake: .done, .phone: .done], scale: scale)),
             Moment(picture: "noperm", view: setup(.finish, scale: scale)),
         ]
@@ -86,12 +92,12 @@ import YawnCore
     static let wrongPlace = "Quit Yawn, move it to the Applications folder and open it there."
 
     static func menu(_ status: YawnStatus, setUp: Bool = true) -> AnyView {
-        let fake = FakeController(status: status, steps: setUp ? Dictionary(uniqueKeysWithValues: SetupStep.allCases.map { ($0, .done) }) : [:])
+        let fake = FakeController(status: status, steps: setUp ? Dictionary(uniqueKeysWithValues: SetupStep.usual.map { ($0, .done) }) : [:])
         return AnyView(MenuShot.view(fake))
     }
 
     static var menuWithoutServer: AnyView {
-        let fake = FakeController(steps: Dictionary(uniqueKeysWithValues: SetupStep.allCases.map { ($0, .done) }))
+        let fake = FakeController(steps: Dictionary(uniqueKeysWithValues: SetupStep.usual.map { ($0, .done) }))
         (fake.phoneIsPaired, fake.phoneTrouble) = (true, .noServer)
         return AnyView(MenuShot.view(fake))
     }
@@ -116,12 +122,6 @@ import YawnCore
         fake.updatesItself = true
         fake.countsThisMac = true
         fake.ownServer = ""
-        return AnyView(SettingsView(controller: fake))
-    }
-
-    static func settings(_ betas: [AgentKind: BetaState]) -> AnyView {
-        let fake = SettingsTests.full(false)
-        fake.betas = betas
         return AnyView(SettingsView(controller: fake))
     }
 
@@ -167,8 +167,6 @@ import YawnCore
             Shot(name: "Settings: iPhone", view: settingsWithPhone),
             Shot(name: "Settings: iPhone trouble", view: settingsWithTrouble),
             Shot(name: "Settings: everything", view: settingsWithAll),
-            Shot(name: "Settings: betas", view: settings(Dictionary(uniqueKeysWithValues: AgentKind.betas.map { ($0, .init(isOn: $0 == .opencode)) }))),
-            Shot(name: "Settings: beta can't be read", view: settings([.opencode: .init(isOn: false, problem: SettingsTests.unreadable)])),
             Shot(name: "Settings: server", view: AnyView(SettingsView(controller: SettingsTests.full(false), opensServer: true))),
             Shot(name: "Settings: removing", view: AnyView(SettingsView(controller: FakeController(), asking: true))),
             Shot(name: "Settings: removed", view: leaving(.done("Your Mac goes to sleep as usual again."))),

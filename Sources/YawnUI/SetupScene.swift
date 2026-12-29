@@ -1,4 +1,5 @@
 import SwiftUI
+import YawnCore
 
 /// What the setup window shows. `SetupView` puts the words on top.
 enum SetupPicture: Hashable {
@@ -8,8 +9,8 @@ enum SetupPicture: Hashable {
     case allowed, wrongPassword, notAllowed
     /// Something else keeps the Mac awake, also with the lid closed.
     case noSleep
-    /// Whether each agent is plugged in. Nil if this Mac doesn't have it. Codex is only plugged in once it's approved.
-    case agents(claude: Bool?, codex: Bool?)
+    /// The agents on this Mac, and whether each is plugged in. Codex is only plugged in once it's approved.
+    case agents([Agent])
     case noAgents
     /// The laptop, with the code on it once there is a link.
     case phone, phoneDone
@@ -23,6 +24,8 @@ enum SetupPicture: Hashable {
     case notConnected
     /// The last page. `phone` is whether the iPhone can wake the Mac, or nil if this Yawn has no iPhone step.
     case ready(phone: Bool?)
+
+    struct Agent: Hashable { var kind: AgentKind, isOn: Bool }
 
     var isReady: Bool { if case .ready = self { true } else { false } }
     /// The iPhone has just reached the Mac.
@@ -87,6 +90,16 @@ struct SetupScene: View {
                 Color.clear.frame(width: 190, height: 190).offset(x: 417, y: 198).allowsHitTesting(false)
                     .accessibilityElement().accessibilityLabel("QR code for Wake Mac").accessibilityAddTraits(.isImage)
             }
+            // The cards only show signs. On the last page, the title is about them.
+            if step != nil, case .agents(let agents) = picture {
+                let cards = Cards(agents.count)
+                ForEach(Array(agents.enumerated()), id: \.element.kind) { i, agent in
+                    Color.clear.frame(width: cards.width, height: cards.width)
+                        .offset(x: cards.places[i].x - cards.width / 2, y: cards.places[i].y - cards.width / 2).allowsHitTesting(false)
+                        .accessibilityElement().accessibilityLabel("\(agent.kind.name), \(agent.isOn ? "connected" : "not connected yet")")
+                        .accessibilityAddTraits(.isImage)
+                }
+            }
             if let step {
                 let stars = Stage.stars(steps)
                 Color.clear.frame(width: stars.width, height: stars.height).offset(x: stars.minX, y: stars.minY).allowsHitTesting(false)
@@ -142,9 +155,26 @@ struct SetupScene: View {
         case x, y, size, tilt, left, right, squash, lookX, lookY, followX, followY, shut, away
         case laptop, laptopX, lid, code, shortcut
         case boxX, boxY, boxWidth, check
-        case claudeX, claudeY, claudeCord, codexX, codexY, codexCord
+        case claudeX, claudeY, claudeCord, codexX, codexY, codexCord, grokX, grokY, grokCord
+        case antigravityX, antigravityY, antigravityCord, opencodeX, opencodeY, opencodeCord, cardWidth
         case phoneY, phonePulse, bigPhone, bigScreen, phoneSwitch
         case macLine, phoneLine, menuBarLine, smallLid
+    }
+
+    private static func parts(_ agent: AgentKind) -> (x: Part, y: Part, cord: Part) {
+        switch agent {
+        case .claude: (.claudeX, .claudeY, .claudeCord)
+        case .codex: (.codexX, .codexY, .codexCord)
+        case .grok: (.grokX, .grokY, .grokCord)
+        case .antigravity: (.antigravityX, .antigravityY, .antigravityCord)
+        case .opencode: (.opencodeX, .opencodeY, .opencodeCord)
+        }
+    }
+
+    /// Where an agent's card is now, and how far its cord is plugged in.
+    func card(_ agent: AgentKind) -> (place: CGPoint, cord: Double) {
+        let parts = Self.parts(agent)
+        return (.init(x: self[parts.x], y: self[parts.y]), self[parts.cord])
     }
 
     static let size = CGSize(width: 760, height: 500)
@@ -206,7 +236,7 @@ struct SetupScene: View {
             case .bigScreen: Spring(0, 170, 22)
             case .phoneSwitch: Spring(0, 260, 17)
             case .check: Spring(0, 190, 15)
-            case .claudeCord, .codexCord: Spring(0, 170, 18)
+            case .claudeCord, .codexCord, .grokCord, .antigravityCord, .opencodeCord: Spring(0, 170, 18)
             case .macLine, .phoneLine, .menuBarLine: Spring(0, 230, 16)
             case .smallLid: Spring(0, 110, 12)
             default: Spring(0)
@@ -223,8 +253,7 @@ struct SetupScene: View {
     // MARK: - Scenes
 
     private static let rest: [Part: Double] = [
-        .laptop: 780, .laptopX: 512, .lid: 0.25, .bigPhone: 760, .bigScreen: 1, .code: 1, .boxX: 554, .boxY: 760, .boxWidth: 288, .claudeX: 452, .claudeY: 700,
-        .codexX: 654, .codexY: 700, .phoneY: 720, .smallLid: 0.9,
+        .laptop: 780, .laptopX: 512, .lid: 0.25, .bigPhone: 760, .bigScreen: 1, .code: 1, .boxX: 554, .boxY: 760, .boxWidth: 288, .phoneY: 720, .smallLid: 0.9,
     ]
 
     private static func places(_ scene: SetupPicture, _ textScale: Double) -> [Part: Double] {
@@ -237,8 +266,8 @@ struct SetupScene: View {
         case .wrongPassword: [.x: 554, .y: 228, .size: 288, .tilt: 3, .right: 1, .boxY: 394, .lookX: -0.4, .lookY: 1]
         case .notAllowed: [.x: 554, .y: 228, .size: 288, .tilt: -2, .boxY: 394]
         case .noSleep: [.x: 516, .y: 250, .size: 288, .tilt: 3, .left: 1, .right: 1, .laptop: 424, .lid: 0.15, .code: 0, .lookX: -0.5, .lookY: 0.6]
-        case .agents(let claude, let codex): agents(claude, codex)
-        case .noAgents: agents(nil, nil)
+        case .agents(let agents): Self.agents(agents)
+        case .noAgents, .notConnected: missing(scene == .noAgents)
         case .phone: [.x: 512, .y: 113, .size: 236, .tilt: 2, .laptop: 436, .lid: 1, .phoneY: 366, .phonePulse: 1]
         case .phoneDone: [.x: 512, .y: 105, .size: 236, .tilt: -3, .left: 1, .right: 1, .laptop: 436, .lid: 1, .code: 0, .phoneY: 366,
                             .lookX: 0.8, .lookY: 0.8]
@@ -247,7 +276,6 @@ struct SetupScene: View {
         case .automation: [.x: 440, .y: 376, .size: 190, .tilt: -4, .bigPhone: 246, .phoneSwitch: 1]
         case .automated: [.x: 440, .y: 368, .size: 190, .tilt: -2, .left: 1, .right: 1, .lookX: 1, .lookY: -0.4, .bigPhone: 246, .phoneSwitch: 1]
         case .phoneTaken: [.x: 506, .y: 268, .size: 300, .tilt: 2, .right: 1, .phoneY: 366, .lookX: 1, .lookY: 0.4]
-        case .notConnected: agents(nil, nil).merging([.right: 0]) { $1 }
         case .ready: ready(LastPage.pillow(textScale))
         }
     }
@@ -275,18 +303,29 @@ struct SetupScene: View {
                       look: .init(x: place(.lookX), y: place(.lookY)))
     }
 
-    private static func agents(_ claude: Bool?, _ codex: Bool?) -> [Part: Double] {
-        let cords: [Part: Double] = [.x: 552, .y: 142, .size: 268, .right: 1, .claudeCord: claude == true ? 1 : 0, .codexCord: codex == true ? 1 : 0]
-        let more: [Part: Double] = switch (claude, codex) {
-        case (nil, nil): [.y: 158, .tilt: 2, .claudeY: 380, .codexY: 392, .lookX: -0.3, .lookY: 1]
-        case (true?, nil): [.tilt: 2, .left: 1, .claudeX: 552, .claudeY: 392, .lookY: 0.6]
-        case (false?, nil): [.y: 128, .size: 260, .tilt: 2, .claudeX: 558, .claudeY: 394, .lookX: -0.9, .lookY: 0.9]
-        case (nil, true?): [.tilt: -2, .left: 1, .codexX: 552, .codexY: 392, .lookY: 0.6]
-        case (nil, false?): [.y: 128, .size: 260, .tilt: 2, .codexX: 546, .codexY: 394, .lookX: 0.9, .lookY: 0.9]
-        case (true?, true?): [.tilt: -2, .left: 1, .claudeY: 386, .codexY: 396]
-        case (_?, let on?): [.tilt: 2, .claudeY: 386, .codexY: 396, .lookX: on ? -1 : 1, .lookY: 0.6]
+    private static func agents(_ agents: [SetupPicture.Agent]) -> [Part: Double] {
+        let cards = Cards(agents.count), loose = agents.indices.filter { !agents[$0].isOn }
+        var places: [Part: Double] = [.x: cards.x, .y: cards.y, .size: cards.size, .tilt: 2, .left: loose.isEmpty ? 1 : 0, .right: 1, .lookY: 0.6, .cardWidth: cards.width]
+        if !loose.isEmpty {     // it looks at them
+            func middle(_ place: (CGPoint) -> Double) -> Double { loose.map { place(cards.places[$0]) }.reduce(0, +) / Double(loose.count) }
+            places[.lookX] = clamp((middle { $0.x } - cards.x) / 90, -1)
+            if agents.count > 3 { places[.lookY] = clamp((middle { $0.y } - cards.y) / 130, -1) }
         }
-        return cords.merging(more) { $1 }
+        for (agent, place) in zip(agents, cards.places) {
+            let part = parts(agent.kind)
+            (places[part.x], places[part.y], places[part.cord]) = (place.x, place.y, agent.isOn ? 1 : 0)
+        }
+        return places
+    }
+
+    /// The two that Yawn offers to get.
+    private static func missing(_ winks: Bool) -> [Part: Double] {
+        agents(AgentKind.allCases.map { .init(kind: $0, isOn: false) }).merging([.right: winks ? 1 : 0, .lookX: -0.3, .lookY: 1]) { $1 }
+    }
+
+    /// The agents of a picture, in the order of their places.
+    private static func kinds(_ scene: SetupPicture) -> [AgentKind] {
+        if case .agents(let agents) = scene { agents.map(\.kind) } else { isAgents(scene) ? AgentKind.allCases : [] }
     }
 
     private static func isAgents(_ scene: SetupPicture) -> Bool { if case .agents = scene { true } else { scene == .noAgents || scene == .notConnected } }
@@ -310,6 +349,7 @@ struct SetupScene: View {
                 $0.damping = usual[part.rawValue].damping
             }
         }
+        moveCards(to: places, from: old)
         if atOnce || still { return settle() }
         if new == .asking {
             // This has to be over before macOS asks, so it's quick and never swings past its place.
@@ -326,11 +366,10 @@ struct SetupScene: View {
         // The iPhone may start or stop working while the page is there. Then only its picture changes.
         if new.isReady { return old.isReady ? () : comeUp() }
 
-        // These come up from below their own place instead of sliding across.
-        let agentsArrive = Self.isAgents(new) && !Self.isAgents(old)
+        // This comes up from below its own place instead of sliding across.
         if new == .phone { change(.code) { $0.x = 0; $0.speed = 0 } }     // it grows once the laptop is there, and leaves with it
         if new == .addShortcut { change(.shortcut) { $0.x = 0; $0.speed = 0 } }
-        if agentsArrive { change(.claudeX, .codexX) { $0.settle() } }
+        plugIn(after: Self.isAgents(old) ? 0 : 0.45)
         if self[.laptop] > 700 { change(.laptopX) { $0.settle() } }
 
         if old == .welcome { change(.left, .right) { $0.speed += 8 } }
@@ -341,6 +380,38 @@ struct SetupScene: View {
             clock.after(0.42) { [weak self] in self?.change(.squash) { $0.speed += 4.5 } }
         } else {
             change(.squash) { $0.speed = 2.6 }
+        }
+    }
+
+    /// Cards come from the nearest edge, below or above their own place, and leave the same way. They never slide across.
+    private func moveCards(to places: [Part: Double], from old: SetupPicture) {
+        let shown = Self.kinds(scene), top = -130.0, bottom = 700.0
+        for agent in AgentKind.withBetas {
+            let card = Self.parts(agent), wasHere = springs[card.y.rawValue].x > top && springs[card.y.rawValue].x < bottom
+            func edge(_ y: Double) -> Double { y < 200 ? top : bottom }
+            if shown.contains(agent) {
+                guard !wasHere || self[card.x] == 0 else { continue }
+                change(card.x) { $0.settle() }
+                change(card.y) { $0.x = edge($0.target); $0.speed = 0 }
+                change(card.cord) { $0.x = 0; $0.speed = 0 }
+            } else {
+                change(card.x) { $0.target = $0.x }
+                change(card.y) { $0.target = wasHere ? edge($0.x) : bottom }
+            }
+        }
+        if shown.isEmpty { change(.cardWidth) { $0.target = $0.x } } else if !Self.isAgents(old) { change(.cardWidth) { $0.settle() } }
+    }
+
+    /// The plugs go in one after the other, and Yawn feels each one.
+    private func plugIn(after wait: Double) {
+        guard case .agents(let agents) = scene else { return }
+        for (i, agent) in agents.filter({ $0.isOn && card($0.kind).cord < 0.5 }).enumerated() {
+            let cord = Self.parts(agent.kind).cord, time = wait + 0.17 * Double(i)
+            if time > 0 { change(cord) { $0.target = 0 } }
+            clock.after(time) { [weak self] in
+                self?.change(cord) { $0.target = 1 }
+                self?.change(.squash) { $0.speed += 1.1 }
+            }
         }
     }
 
@@ -484,7 +555,7 @@ struct SetupScene: View {
             if self[.shortcut] > 0.02 { AddSheet.draw(in: c.at(self[.laptopX], self[.laptop] - 143, scale: self[.shortcut])) }
         }
 
-        drawCards(in: c, t, ink)
+        drawCards(in: c, ink)
 
         let touch = (now - sent) / 0.7, pressed = touch > 0 && touch < 0.35 ? 1 - 0.25 * sin(touch / 0.35 * .pi) : 1
         Phone.draw(in: c, y: self[.phoneY], star: 60 * pressed * (1 + 0.05 * self[.phonePulse] * sin(t * 3.2)), turn: breath * 3)
@@ -498,8 +569,6 @@ struct SetupScene: View {
                 .drawStar(size: star, turn: wave * 220, fill: Brand.pink, line: star * 1.3 / 6, onTop: true)
         }
     }
-
-    private func cursor(_ t: Double, _ busy: Bool) -> Bool { !busy || still || sin(t * 7) >= -0.2 }
 
     private func drawBurst(in c: GraphicsContext, _ since: Double, _ x: Double, _ y: Double, _ size: Double, _ ink: Color) {
         let near = size * (0.3 + 0.2 * since), far = size * (0.3 + 0.3 * since.squareRoot())
@@ -526,33 +595,52 @@ struct SetupScene: View {
         if check > 0 { c.at(x, y, scale: check).line(Self.checkMark, 19) }
     }
 
-    private func drawCords(in c: GraphicsContext, _ x: Double, _ y: Double, _ t: Double, _ ink: Color) {
-        var alone = false
-        if agents == .noAgents || agents == .notConnected { return }
-        if case .agents(let claude, let codex) = agents { alone = claude == nil || codex == nil }
-        func cord(_ part: Part, card: CGPoint, loose: CGPoint, plugged: CGPoint, _ bend: (CGVector, CGVector), later: Double) {
-            guard card.y < 600 else { return }
-            let on = self[part]
-            Cord(from: .init(x: card.x, y: card.y - 40), to: .init(x: mix(loose.x, plugged.x, on), y: mix(loose.y, plugged.y, on)), bend: bend)
-                .draw(in: c, ink: ink, beads: on > 0.9 && !still ? t + later : nil)
+    /// The agents on the screen, each with its place once everything stands still. They stay as they were while they leave.
+    private var onCards: [(agent: AgentKind, place: CGPoint, now: CGPoint, cord: Double)] {
+        let kinds = Self.kinds(agents), cards = Cards(kinds.count)
+        return zip(kinds, cards.places).compactMap { agent, place in
+            let (now, cord) = card(agent)
+            return now.y > -120 && now.y < 620 ? (agent, place, now, cord) : nil
         }
-        let a = CGPoint(x: self[.claudeX], y: self[.claudeY]), b = CGPoint(x: self[.codexX], y: self[.codexY]), on = self[.codexCord]
-        let claude = self[.claudeCord]
-        cord(.claudeCord, card: a, loose: .init(x: a.x - (alone ? 70 : 46), y: a.y - (alone ? 100 : 150)), plugged: .init(x: x - (alone ? 0 : 46), y: y + 40),
-             alone ? (.init(dx: mix(34, 70, claude), dy: mix(-74, -60, claude)), .init(dx: mix(34, 40, claude), dy: mix(-34, 70, claude)))
-                 : (.init(dx: -14, dy: -90), .init(dx: -4, dy: 70)), later: 0)
-        cord(.codexCord, card: b, loose: .init(x: b.x + (alone ? 70 : 46), y: b.y - (alone ? 100 : 116)),
-             plugged: .init(x: x + (alone ? 0 : 48), y: y + 40),
-             (.init(dx: mix(-34, alone ? 70 : 14, on), dy: mix(-74, alone ? -60 : -74, on)),
-              .init(dx: mix(-34, alone ? 40 : 4, on), dy: mix(-34, 70, on))), later: 0.4)
     }
 
-    private func drawCards(in c: GraphicsContext, _ t: Double, _ ink: Color) {
-        let missing = agents == .noAgents || agents == .notConnected ? ink : nil
-        AgentCard(name: "Claude Code", color: Brand.pink, x: self[.claudeX], y: self[.claudeY], tilt: -5, cursor: cursor(t, true),
-                  missing: missing).draw(in: c)
-        AgentCard(name: "Codex", color: .white, x: self[.codexX], y: self[.codexY], tilt: 5, cursor: cursor(t + 0.3, self[.codexCord] > 0.9),
-                  missing: missing).draw(in: c)
+    private func drawCords(in c: GraphicsContext, _ x: Double, _ y: Double, _ t: Double, _ ink: Color) {
+        guard case .agents(let all) = agents else { return }
+        let cards = Cards(all.count), c = c.at(0, 0, scale: cards.cord), size = self[.size], half = self[.cardWidth] / 2
+        for (i, card) in onCards.enumerated() {
+            let on = card.cord, a = card.now
+            /// From the card to the loose end and to the plugged one, with the curve's handles.
+            let ends: (from: CGPoint, loose: CGPoint, plugged: CGPoint), bends: (loose: (CGVector, CGVector), plugged: (CGVector, CGVector))
+            let side: Double = abs(card.place.x - cards.x) < 9 ? 0 : card.place.x < cards.x ? 1 : -1
+            if all.count > 3 {
+                // Yawn is in the middle, and every cord goes its own way.
+                let down: Double = card.place.y > cards.y ? -1 : 1
+                ends = (.init(x: a.x, y: a.y + down * 20),
+                        side == 0 ? .init(x: a.x, y: a.y - 76) : .init(x: a.x + side * 12, y: a.y + down * (all.count == 4 ? 92 : 84)),
+                        .init(x: side == 0 ? a.x : x - side * 40, y: y - down * 6))
+                bends = side == 0 ? ((.init(dx: 0, dy: -30), .init(dx: 0, dy: 30)), (.init(dx: 0, dy: -30), .init(dx: 0, dy: 30)))
+                    : ((.init(dx: 0, dy: down * 30), .init(dx: -side * 6, dy: -down * 20)), (.init(dx: 0, dy: down * 90), .init(dx: -side * 60, dy: 0)))
+            } else {
+                let from = CGPoint(x: a.x, y: a.y - half + 6), lean: Double = side < 0 ? 1 : -1
+                ends = (from, .init(x: a.x + lean * 10, y: a.y - half - (all.count == 3 ? 50 : 34)), .init(x: x + (a.x - x) * 0.5, y: y + size * 0.14))
+                let up = from.y - ends.loose.y, far = from.y - ends.plugged.y
+                bends = ((.init(dx: 0, dy: -up * 0.5), .init(dx: -lean * 14, dy: up * 0.4)), (.init(dx: 0, dy: -far * 0.45), .init(dx: 0, dy: far * 0.45)))
+            }
+            func scaled(_ v: CGVector, _ w: CGVector) -> CGVector { .init(dx: mix(v.dx, w.dx, on) / cards.cord, dy: mix(v.dy, w.dy, on) / cards.cord) }
+            Cord(from: .init(x: ends.from.x / cards.cord, y: ends.from.y / cards.cord),
+                 to: .init(x: mix(ends.loose.x, ends.plugged.x, on) / cards.cord, y: mix(ends.loose.y, ends.plugged.y, on) / cards.cord),
+                 bend: (scaled(bends.loose.0, bends.plugged.0), scaled(bends.loose.1, bends.plugged.1)))
+                .draw(in: c, ink: ink, beads: on > 0.9 && !still ? t + 0.4 * Double(i) : nil)
+        }
+    }
+
+    private func drawCards(in c: GraphicsContext, _ ink: Color) {
+        let cards = Cards(Self.kinds(agents).count), missing = agents == .noAgents || agents == .notConnected
+        for card in onCards {
+            let side: Double = abs(card.place.x - cards.x) < 9 ? 0 : card.place.x < cards.x ? -1 : 1
+            AgentCard(agent: card.agent, x: card.now.x, y: card.now.y, tilt: side * (cards.places.count > 3 && card.place.y < cards.y ? -4 : 4),
+                      width: self[.cardWidth], missing: missing ? ink : nil).draw(in: c)
+        }
     }
 
     /// The small pictures in front of the lines. They also shrink away when the page goes.
@@ -593,28 +681,44 @@ struct SetupScene: View {
 
 // MARK: - What stands on it
 
+/// Where the cards stand, and Yawn with them. Up to three are in a row below it. With more, it is in the middle.
+struct Cards {
+    let places: [CGPoint]
+    let width: Double
+    /// How thick the cords are.
+    let cord: Double
+    let x: Double, y: Double, size: Double
+
+    init(_ count: Int) {
+        func at(_ places: (Double, Double)...) -> [CGPoint] { places.map { .init(x: $0.0, y: $0.1) } }
+        switch count {
+        case ...1: (places, width, cord, x, y, size) = (at((552, 384)), 142, 1, 552, 142, 268)
+        case 2: (places, width, cord, x, y, size) = (at((462, 384), (648, 390)), 138, 1, 552, 142, 268)
+        case 3: (places, width, cord, x, y, size) = (at((434, 380), (562, 400), (690, 380)), 104, 0.78, 562, 132, 246)
+        case 4: (places, width, cord, x, y, size) = (at((438, 118), (438, 382), (686, 382), (686, 118)), 108, 0.72, 558, 252, 190)
+        default: (places, width, cord, x, y, size) = (at((434, 104), (434, 332), (562, 414), (690, 332), (690, 104)), 102, 0.68, 558, 220, 176)
+        }
+    }
+}
+
+/// White in both modes, because most of the signs are black. The words beside it say the names.
 struct AgentCard {
-    var name: String
-    var color: Color
-    var x: Double, y: Double, tilt = 0.0
-    var cursor = true
+    var agent: AgentKind
+    var x: Double, y: Double, tilt = 0.0, width: Double
     /// A dashed outline, for an agent that isn't installed.
     var missing: Color?
 
-    func draw(in context: GraphicsContext) {
-        guard y <= 600 else { return }
-        let c = context.at(x, y, turn: tilt)
+    @MainActor func draw(in context: GraphicsContext) {
+        let c = context.at(x, y, turn: tilt), edge = width > 120 ? 14.0 : 11.5
+        func square(_ width: Double) -> CGRect { .init(x: -width / 2, y: -width / 2, width: width, height: width) }
         if let missing {
-            c.line(Path(roundedRect: .init(x: -86, y: -62, width: 172, height: 124), cornerRadius: 36, style: .circular), 8, missing, dash: [17, 17])
+            c.fill(Path(roundedRect: square(width - 26), cornerRadius: 26), with: .color(.white))
+            c.line(Path(roundedRect: square(width), cornerRadius: 36, style: .circular), 8, missing, dash: [17, 17])
         } else {
-            c.box(.init(x: -82, y: -58, width: 164, height: 116), radius: 32, fill: color)
-            c.line(Self.arrow, 15)
-            if cursor { c.line(Self.bar, 15) }
+            c.box(square(width), radius: width * 0.26, fill: .white, edge: edge)
         }
-        c.label(name, 18, y: missing == nil ? 43 : 7, missing ?? .black)
+        AgentLogo.draw(agent, in: c, size: missing == nil ? (width - edge) * 0.76 : 86)
     }
-
-    private static let arrow = Path(svg: "M-30 -34L-8 -14L-30 6"), bar = Path(svg: "M10 8H34")
 }
 
 /// Runs from an agent to the pillow. Beads run through it while it's plugged in.

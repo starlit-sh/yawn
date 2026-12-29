@@ -34,12 +34,17 @@ extension Pieces {
         }
         let airDrop = AirDrop(), place = OwnPlace()
         let hooks = HookInstaller(program: Bundle.main.bundleURL.appending(path: "Contents/MacOS/YawnHook"))
+        // Setup asks about each agent, one right after the other. The answer stays the same that long.
+        var found: [AgentKind: AgentForm] = [:], looked = -1.0
         return Pieces(
             agents: AgentMonitor(hooks: hooks),
             hooks: hooks,
-            betas: hooks.betas,
             installedAgents: {
-                Dictionary(AgentFinder().installed().map { ($0.agent, $0.app == nil ? .command : .app) }, uniquingKeysWith: { $1 })
+                if ProcessInfo.processInfo.systemUptime - looked > 0.2 {
+                    found = Dictionary(AgentFinder().installed().map { ($0.agent, $0.app == nil ? .command : .app) } + hooks.foundBetas().map { ($0, .app) }, uniquingKeysWith: { $1 })
+                    looked = ProcessInfo.processInfo.systemUptime
+                }
+                return found
             },
             sensors: MacSensor(),
             blocker: RealBlocker(helper: helper),

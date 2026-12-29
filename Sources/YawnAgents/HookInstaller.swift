@@ -89,7 +89,7 @@ public struct HookInstaller: HookInstalling {
 
     /// `paths.claude` is Claude Code's usual folder. `others` has the rest.
     private(set) var paths: AgentPaths
-    /// Only one thread at a time may change Claude Code's settings.
+    /// Only one thread at a time may change Claude Code's or a beta's settings.
     private let lock = NSRecursiveLock()
     private let program: URL
     private let codex: @Sendable ([String]) throws -> Void
@@ -128,6 +128,9 @@ public struct HookInstaller: HookInstalling {
                     codex: codex, codexVersion: codexVersion, save: { try save($0, to: $1, replacing: $2) })
     }
 
+    /// The betas on this Mac.
+    public func foundBetas() -> [AgentKind] { AgentKind.offered.filter { betas[$0]?.isFound == true } }
+
     /// The rest of this file isn't about the betas. They only run the same YawnHook.
     public var betas: [AgentKind: any BetaConnecting] {
         var all: [AgentKind: any BetaConnecting] = [:]
@@ -156,7 +159,10 @@ public struct HookInstaller: HookInstalling {
 
     /// An agent that works without sending events doesn't count as connected, whatever its settings say.
     public func status(of agent: AgentKind) -> HookStatus {
-        if AgentKind.betas.contains(agent) { return betas[agent]?.isOn == true ? .installed : .notInstalled }
+        if AgentKind.betas.contains(agent) {
+            guard let beta = betas[agent] else { return .agentMissing }
+            return beta.isOn ? .installed : beta.isOpened ? .notInstalled : .agentMissing
+        }
         let status = settingsStatus(of: agent)
         return status == .installed && heard(agent) == false ? .silent : status
     }
@@ -237,7 +243,7 @@ public struct HookInstaller: HookInstalling {
     public func install(for agent: AgentKind) throws {
         if AgentKind.betas.contains(agent) {
             guard let beta = betas[agent] else { throw HookError.agentMissing(agent) }
-            return try beta.turnOn()
+            return try lock.withLock { do { try beta.turnOn() } catch { throw HookError(error) ?? error } }
         }
         do {
             if heard(agent) == false {      // the user tries again
@@ -303,7 +309,7 @@ public struct HookInstaller: HookInstalling {
         if plugin.isInstalled { try? add(to: .codex) }
         guard ([self] + others).contains(where: \.hasEntries) || hasBeta else { return }
         try? installProgram()
-        betas.values.forEach { $0.refresh() }
+        lock.withLock { betas.values.forEach { $0.refresh() } }
         followClaudeCode()
     }
 
@@ -334,7 +340,7 @@ public struct HookInstaller: HookInstalling {
     }
 
     public func uninstall(for agent: AgentKind) throws {
-        if AgentKind.betas.contains(agent) { return try betas[agent]?.turnOff() ?? () }
+        if AgentKind.betas.contains(agent) { return try lock.withLock { try betas[agent]?.turnOff() ?? () } }
         try? FileManager.default.removeItem(at: paths.heard(agent))
         defer { removeProgram() }
         if agent == .codex { return exists(paths.codex) ? try plugin.uninstall() : () }

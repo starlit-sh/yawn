@@ -58,7 +58,7 @@ import YawnCore
     hooks.claudeCode = { AgentVersion(3, 0, 0) }
     let link = try PhoneLink(relay: URL(string: "http://127.0.0.1:9")!, pairingFolder: shortcuts, supportFolder: paths.yawn)
     var forgot = false, trashed = false, quit = false
-    let app = Controller(Pieces(agents: QuietMac(), hooks: hooks, betas: hooks.betas, installedAgents: { [.claude: .app, .codex: .app] }, sensors: QuietMac(), blocker: WorkingHelper(),
+    let app = Controller(Pieces(agents: QuietMac(), hooks: hooks, installedAgents: { [.claude: .app, .codex: .app] }, sensors: QuietMac(), blocker: WorkingHelper(),
                                 phone: (link, URL(filePath: "/")), login: PretendLogin(), folder: paths.yawn, sleepIsOff: { false }, open: { _ in },
                                 forgetPreferences: { forgot = true }, trashYawn: { trashed = true }, quit: { quit = true }))
     await app.run(.claude)

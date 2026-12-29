@@ -25,6 +25,7 @@ public struct OpenCode: BetaConnecting {
 
     /// Whether it's on this Mac, or Yawn's file is left from when it was.
     public var isFound: Bool { tools.finder.hasOpenCode || isOn }
+    public var isOpened: Bool { exists(home) }
 
     /// Whether Yawn's file is there, as this Yawn or an earlier one wrote it. One that somebody changed is theirs.
     public var isOn: Bool { (try? text()).map(isOurs) ?? false }

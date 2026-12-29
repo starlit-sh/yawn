@@ -54,26 +54,6 @@ final class PretendHooks: HookInstalling, @unchecked Sendable {
     func refresh() { slow?.wait() }
 }
 
-/// An agent that is a beta. Its settings take a moment, as real files may.
-final class PretendBeta: BetaConnecting {
-    struct State { var isFound = true, isOn = false, fails = false, work: [String] = [], onMain = false }
-    let state = OSAllocatedUnfairLock(initialState: State())
-    private func look<Value: Sendable>(_ read: @Sendable (inout State) -> Value) -> Value {
-        state.withLock { if Thread.isMainThread { $0.onMain = true }; return read(&$0) }
-    }
-    var isFound: Bool { look { $0.isFound } }
-    var isOn: Bool { look { $0.isOn } }
-    var isThere: Bool { isOn }
-    func turnOn() throws { try change(true) }
-    func turnOff() throws { try change(false) }
-    func refresh() {}
-    private func change(_ on: Bool) throws {
-        Thread.sleep(forTimeInterval: 0.02)
-        let fails = look { $0.work.append(on ? "on" : "off"); if !$0.fails { $0.isOn = on }; return $0.fails }
-        if fails { throw HookError.readOnly("yawn.js") }
-    }
-}
-
 final class PretendLogin: LoginItem {
     var state: LoginItemState
     init(_ state: LoginItemState = .off) { self.state = state }

@@ -96,7 +96,7 @@ private actor Helper: RemovableBlocking {
 private final class Hooks: HookInstalling, @unchecked Sendable {
     private let states = OSAllocatedUnfairLock<[AgentKind: HookStatus]>(initialState: [.claude: .installed, .codex: .installed])
     func set(_ agent: AgentKind, _ status: HookStatus) { states.withLock { $0[agent] = status } }
-    func status(of agent: AgentKind) -> HookStatus { states.withLock { $0[agent]! } }
+    func status(of agent: AgentKind) -> HookStatus { states.withLock { $0[agent] ?? .agentMissing } }
     func install(for agent: AgentKind) { set(agent, .installed) }
     func uninstall(for agent: AgentKind) { set(agent, .notInstalled) }
     func refresh() {}

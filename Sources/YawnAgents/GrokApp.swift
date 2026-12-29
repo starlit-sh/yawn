@@ -26,6 +26,7 @@ struct GrokApp: GrokPart {
     static let empty = "{\n  \"version\": 1,\n  \"hooks\": {}\n}\n"
 
     var isFound: Bool { tools.finder.hasGrokApp || isThere }
+    var isOpened: Bool { exists(home) }
 
     /// Whether all of Yawn's entries are there.
     var isOn: Bool {
@@ -146,14 +147,15 @@ protocol GrokPart: BetaConnecting {
     var record: URL { get }
 }
 
-/// Both have the same name, so there is one switch. It connects those that have been opened on this Mac, all or none of them.
+/// Both have the same name, so they count as one agent. It connects those that have been opened on this Mac, all or none of them.
 public struct GrokBoth: BetaConnecting {
     let parts: [any GrokPart]
 
     private func exists(_ url: URL) -> Bool { FileManager.default.fileExists(atPath: url.path) }
-    private var here: [any GrokPart] { parts.filter { exists($0.home) } }
+    private var here: [any GrokPart] { parts.filter(\.isOpened) }
 
     public var isFound: Bool { parts.contains(where: \.isFound) }
+    public var isOpened: Bool { !here.isEmpty }
     /// Not if somebody took one of them out by hand. One that came later doesn't count until `refresh` has connected it.
     public var isOn: Bool { here.contains(where: \.isOn) && here.allSatisfy { $0.isOn || !exists($0.record) } }
     public var isThere: Bool { parts.contains(where: \.isThere) }

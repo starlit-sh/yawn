@@ -87,8 +87,3 @@ extension ServerProblem {
         }
     }
 }
-
-extension SetupStep {
-    /// For the steps about an agent.
-    var agent: AgentKind { self == .claude ? .claude : .codex }
-}

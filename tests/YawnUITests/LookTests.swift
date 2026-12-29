@@ -37,18 +37,6 @@ import YawnCore
         }
     }
 
-    /// Setup is only about the other two, but it says where the betas are.
-    @Test func whoOnlyHasABetaHearsWhereItIs() {
-        func said(_ betas: [AgentKind] = []) -> [String] {
-            let fake = FakeController(steps: [.keepAwake: .done, .claude: .notNeeded, .codex: .notNeeded])
-            fake.betas = Dictionary(uniqueKeysWithValues: betas.map { ($0, .init(isOn: false)) })
-            return Accessible.elements(SetupView(flow: SetupFlow(controller: fake, page: .agents), settled: true) {}).map(\.label)
-        }
-        #expect(said().contains("Yawn works with either one. Setup continues as soon as it’s installed."))
-        #expect(said([.opencode]).contains("Yawn works with either one. For OpenCode, click “Not now”, then turn on the beta in Settings."))
-        #expect(said(AgentKind.betas).contains("Yawn works with either one. For Antigravity, Grok Build or OpenCode, click “Not now”, then turn on the beta in Settings."))
-    }
-
     @Test func namesStayOnOneLine() {
         func lines(_ text: String, _ width: Double, _ size: Double = 34) -> [String] {
             Lines.lines(text, .fat(size, 900), NSFont.fatTracking(size) - 0.4, width, keepingNames: true)
@@ -60,4 +48,16 @@ import YawnCore
         #expect(lines("Add Shortcut", 120) == ["Add", "Shortcut"], "or doesn't fit")
         #expect(lines("Click Add Shortcut", 296).allSatisfy { !$0.contains("\u{A0}") })
     }
+}
+
+extension SetupPicture {
+    /// Nil if this Mac doesn't have it.
+    static func agents(claude: Bool?, codex: Bool?) -> SetupPicture {
+        .agents([claude.map { Agent(kind: .claude, isOn: $0) }, codex.map { Agent(kind: .codex, isOn: $0) }].compactMap { $0 })
+    }
+}
+
+extension SetupStep {
+    /// The steps on a Mac with only Claude Code and Codex.
+    static let usual: [SetupStep] = [.keepAwake, .claude, .codex, .phone]
 }

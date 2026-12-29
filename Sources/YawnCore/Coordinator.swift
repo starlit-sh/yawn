@@ -491,9 +491,10 @@ public struct SystemClock: TimeKeeping {
         let decision = refresh()
         // An older Wake Mac has no words for a beta, so it only hears of one if nothing else works. It then says nothing about
         // agents, rather than that none is working.
+        // It knows each sentence by the names in the order of the alphabet.
         let named = status.workingAgents.filter(AgentKind.allCases.contains)
         var reply = PhoneReply(battery: status.mac.batteryPercent, charging: !status.mac.onBattery,
-                               agents: named.isEmpty ? status.workingAgents : named, lastSleep: saved.lastSleep)
+                               agents: (named.isEmpty ? status.workingAgents : named).sorted { $0.rawValue < $1.rawValue }, lastSleep: saved.lastSleep)
         // A wake request may wake an open Mac for only a few seconds. If somebody is using
         // the Mac, it stays awake by itself.
         reply.awake = isInUse || (decision.isHold && held && failingSince == nil)

@@ -10,8 +10,6 @@ import YawnCore
     var updatesItself: Bool?
     var accountCannotUpdate = false
     var countsThisMac: Bool?
-    var betas: [AgentKind: BetaState] = [:]
-    func turn(_ beta: AgentKind, on: Bool) { betas[beta] = BetaState(isOn: on) }
     var steps: [SetupStep: StepState]
     var helperIsOutdated = false
     var phoneLink: URL?
@@ -81,17 +79,19 @@ import YawnCore
 
     init(status: YawnStatus = .init(), steps: [SetupStep: StepState] = [:], phoneLink: URL? = nil) {
         self.status = status
-        self.steps = Dictionary(uniqueKeysWithValues: SetupStep.allCases.map { ($0, .waiting) }).merging(steps) { $1 }
+        // Only Claude Code and Codex are on this Mac, unless `steps` has more.
+        self.steps = Dictionary(uniqueKeysWithValues: SetupStep.allCases.map { step in (step, AgentKind.betas.contains { $0 == step.agent } ? .notNeeded : .waiting) }).merging(steps) { $1 }
         self.phoneLink = phoneLink
     }
 
     func run(_ step: SetupStep) async {
         ran.append(step)
+        let isMissing = steps[step] == .notNeeded
         if step == .keepAwake { whenAsked() }
         steps[step] = .working
         if delay > .zero { try? await Task.sleep(for: delay) }
         guard !Task.isCancelled else { return }
-        var queue = results[step] ?? [.done]
+        var queue = results[step] ?? [isMissing ? .notNeeded : .done]
         steps[step] = queue[0]
         if queue.count > 1 { queue.removeFirst(); results[step] = queue }
         if step == .phone {

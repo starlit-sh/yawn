@@ -133,7 +133,7 @@ import YawnCore
     @ObservationIgnored private var phoneIsOpen = false
 
     init(controller: any YawnControlling, pace: Pace = Pace(), page: Page = .welcome, phoneAgain: Bool = false, only: [AgentKind]? = nil) {
-        wanted = [.claude, .codex].filter { only?.contains($0.agent) ?? true }
+        wanted = AgentKind.offered.filter { only?.contains($0) ?? true }.map { SetupStep($0) }
         isConnectAgain = only != nil
         isPhoneAgain = phoneAgain
         mayMakeNewKey = phoneAgain && controller.phoneIsPaired
@@ -157,7 +157,7 @@ import YawnCore
     var agentsAreDone: Bool { !agents.isEmpty && agents.allSatisfy(isDone) }
 
     /// The agents Yawn hears from. One that still has to approve Yawn isn't among them.
-    var connected: [AgentKind] { [.claude, .codex].filter(isDone).map(\.agent) }
+    var connected: [AgentKind] { AgentKind.offered.filter { isDone(SetupStep($0)) } }
 
     /// What the last page says. While Yawn looks away for the password, the old words stay.
     enum Ending { case notAllowed, notConnected, ready }
@@ -183,7 +183,7 @@ import YawnCore
     /// Which agents the iPhone can start, or nil while it can't wake the Mac.
     var remoteStart: RemoteStart? {
         guard phone == .works else { return nil }
-        return RemoteStart(connected, inTerminal: { [controller] in $0 == .claude ? controller.claudeIsInTerminal : controller.codexIsInTerminal })
+        return RemoteStart(connected.filter(AgentKind.allCases.contains), inTerminal: { [controller] in $0 == .claude ? controller.claudeIsInTerminal : controller.codexIsInTerminal })
     }
 
     /// The pages with a progress star.
@@ -226,16 +226,16 @@ import YawnCore
     /// Only the user said that it was added. There may just be an older one, so the button adds it again first and sends it after that.
     var addsAgain: Bool { canSend && !controller.sawShortcut && !addedAgain && airDrop == nil }
 
-    /// The agents that are on this Mac, or both if none is. Nobody needs to hear about the other one.
+    /// The agents that are on this Mac, or Claude Code and Codex if none is. Nobody needs to hear about the others.
     var present: [AgentKind] {
-        let found = AgentKind.allCases.filter { controller.steps[$0 == .claude ? .claude : .codex] != .notNeeded }
+        let found = AgentKind.offered.filter { controller.steps[SetupStep($0)] != .notNeeded }
         return found.isEmpty ? AgentKind.allCases : found
     }
 
     /// Whose apps to open on the iPhone. That is about the betas only if the user has nothing else.
     var onPhone: [AgentKind] {
-        let betas = AgentKind.betas.filter { controller.betas[$0] != nil }
-        return betas.isEmpty || controller.steps[.claude] != .notNeeded || controller.steps[.codex] != .notNeeded ? present : betas
+        let first = present.filter(AgentKind.allCases.contains)
+        return first.isEmpty ? present : first
     }
 
     /// The app to open on the iPhone. Someone who only has Codex uses it in ChatGPT.
@@ -263,7 +263,7 @@ import YawnCore
     }
 
     /// Whether this visit is at the page for these agents, or still comes to it.
-    func connects(_ agents: [AgentKind]) -> Bool { !isPhoneAgain && page != .phone && agents.allSatisfy(wanted.map(\.agent).contains) }
+    func connects(_ agents: [AgentKind]) -> Bool { !isPhoneAgain && page != .phone && agents.allSatisfy(wanted.compactMap(\.agent).contains) }
 
     // MARK: - What the buttons do
 

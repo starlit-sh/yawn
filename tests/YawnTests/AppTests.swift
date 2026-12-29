@@ -63,7 +63,7 @@ private final class Hooks: HookInstalling, @unchecked Sendable {
     var states: [AgentKind: HookStatus] { get { now.withLock { $0 } } set { now.withLock { $0 = newValue } } }
     private let now = OSAllocatedUnfairLock<[AgentKind: HookStatus]>(initialState: [.claude: .notInstalled, .codex: .agentMissing])
     var afterInstall = HookStatus.installed, fails = false, looks = 0
-    func status(of agent: AgentKind) -> HookStatus { looks += 1; return states[agent]! }
+    func status(of agent: AgentKind) -> HookStatus { looks += 1; return states[agent] ?? .agentMissing }
     func refresh() { slow?.wait(); note("refresh"); for agent in AgentKind.allCases where states[agent] == .outdated { states[agent] = .installed } }
     func install(for agent: AgentKind) throws { note("install"); if fails { throw Failure() }; states[agent] = afterInstall }
     func uninstall(for agent: AgentKind) throws {
@@ -293,7 +293,7 @@ private final class StoppedClock: TimeKeeping, @unchecked Sendable {
     @Test func setupFromStartToFinish() async {
         let w = World()
         await w.app.start()
-        #expect(w.app.steps == [.keepAwake: .waiting, .claude: .waiting, .codex: .notNeeded, .phone: .notNeeded])
+        #expect(w.app.steps == [.keepAwake: .waiting, .claude: .waiting, .codex: .notNeeded, .grok: .notNeeded, .antigravity: .notNeeded, .opencode: .notNeeded, .phone: .notNeeded])
         #expect(await w.blocker.prepared == 0, "nothing may ask for a password at launch")
         await w.app.run(.keepAwake)
         await w.app.run(.claude)
@@ -2229,7 +2229,7 @@ private final class StoppedClock: TimeKeeping, @unchecked Sendable {
         #expect(w.hooks.order.isEmpty)
         slow.signal()
         await change.value
-        #expect(w.hooks.order == ["refresh"] + (removes ? ["uninstall", "uninstall"] : ["install"]) && w.hooks.onMain.isEmpty)
+        #expect(w.hooks.order == ["refresh"] + (removes ? AgentKind.withBetas.map { _ in "uninstall" } : ["install"]) && w.hooks.onMain.isEmpty)
         await w.end()
     }
 

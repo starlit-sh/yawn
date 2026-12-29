@@ -58,8 +58,7 @@ struct SetupView: View {
 
     // MARK: - What to show
 
-    private var hasClaude: Bool { flow.agents.contains(.claude) }
-    private var hasCodex: Bool { flow.agents.contains(.codex) }
+    private var found: [AgentKind] { flow.agents.compactMap(\.agent) }
 
     var picture: SetupPicture {
         if flow.looksAway { return .asking }
@@ -68,8 +67,8 @@ struct SetupView: View {
         case .password: return flow.movesOn ? .allowed : flow.problem == nil ? .password : .wrongPassword
         case .sleep: return .noSleep
         case .agents:
-            // Claude Code needs no approval, so it's plugged in from the start, unless that didn't work.
-            return flow.agents.isEmpty ? .noAgents : .agents(claude: hasClaude ? !flow.hasFailed(.claude) : nil, codex: hasCodex ? flow.isDone(.codex) : nil)
+            // Only Codex needs an approval. The others are plugged in from the start, unless that didn't work.
+            return found.isEmpty ? .noAgents : .agents(found.map { .init(kind: $0, isOn: $0 == .codex ? flow.isDone(.codex) : !flow.hasFailed(SetupStep($0))) })
         case .phone:
             if isAboutSwitch { return flow.phonePart == .find ? .find : flow.movesOn ? .automated : .automation }
             if flow.movesOn { return .phoneDone }
@@ -83,8 +82,8 @@ struct SetupView: View {
         case .finish:
             switch flow.ending {
             case .notAllowed: return .notAllowed
-            // With only one agent, the picture is its card without a plug, like on the page about the agents.
-            case .notConnected: return flow.present.count > 1 ? .notConnected : flow.present == [.claude] ? .agents(claude: false, codex: nil) : .agents(claude: nil, codex: false)
+            // The cards of what is on this Mac, unplugged like on the page about the agents.
+            case .notConnected: return flow.present == AgentKind.allCases ? .notConnected : .agents(flow.present.map { .init(kind: $0, isOn: false) })
             case .ready: return .ready(phone: flow.phone.map { $0 == .works })
             }
         }
@@ -170,7 +169,7 @@ struct SetupView: View {
         } else if flow.agents.isEmpty {
             Screen {
                 title("Install Claude Code or Codex")
-                text(Self.either(AgentKind.betas.filter { flow.controller.betas[$0] != nil }))
+                text("Yawn works with either one. Setup continues as soon as it’s installed.")
                 buttons(gap: 10) {
                     get("Get Claude Code", "https://claude.com/product/claude-code")
                     get("Get Codex", "https://openai.com/codex")
@@ -180,29 +179,25 @@ struct SetupView: View {
             }
         } else {
             Screen {
-                title("Yawn found \(flow.agents.map(\.agent.name).joined(separator: " and "))")
+                // The cards have no names, so they are all here.
+                let isMany = found.count > 2
+                title("Yawn found \(isMany ? "\(found.count) agents" : found.names())")
+                if isMany { text(found.names()) }
                 if let request = flow.request {
-                    text(Self.approve)
+                    text(isMany ? "Codex needs your approval." : Self.approve)
                     text(request)
                     buttons {
                         main(flow.controller.codexIsInTerminal ? "Open Terminal" : "Open ChatGPT") { flow.openCodex() }
                         notNow
                     }
                 } else if flow.agentsAreDone {
-                    text(hasClaude && hasCodex ? "It can now tell when they’re working." : "It can now tell when \(flow.agents[0].agent.name) is working.")
+                    text("It can now tell when \(found.count > 1 ? "they’re" : "\(found[0].name) is") working.")
                 } else if flow.isSlow {
                     buttons(onlyQuiet: true) { notNow }.transition(.opacity)
                 }
             }
             .animation(still ? .easeInOut(duration: 0.2) : .spring(duration: 0.45, bounce: 0.25), value: flow.isSlow)
         }
-    }
-
-    /// Setup isn't about the betas. But whoever only has one would think that Yawn can't do anything for them.
-    static func either(_ betas: [AgentKind]) -> String {
-        let names = betas.map(\.name), first = names.dropLast().joined(separator: ", ")
-        return "Yawn works with either one. " + (betas.isEmpty ? "Setup continues as soon as it’s installed."
-            : "For \(first.isEmpty ? "" : "\(first) or ")\(names[names.count - 1]), click “Not now”, then turn on the beta in Settings.")
     }
 
     @ViewBuilder private var phone: some View {
@@ -304,7 +299,7 @@ struct SetupView: View {
     /// not always.
     private var notConnected: some View {
         Screen {
-            title("Yawn isn’t connected to \(flow.present.map(\.name).joined(separator: " or ")) yet")
+            title("Yawn isn’t connected to \(flow.present.count > 2 ? "your agents" : flow.present.names("or")) yet")
             text(flow.phone == .works ? "Your iPhone can wake your Mac, but it might not stay awake for an agent."
                  : "Your Mac might sleep when you close the lid, even if an agent is working.")
             buttons {
@@ -359,7 +354,7 @@ struct SetupView: View {
     private func words(_ row: LastPage.Row) -> String {
         switch row {
         case .mac where !flow.controller.settings.enabled: "Staying awake while\nagents work is off"
-        case .mac: "Your closed Mac stays awake while\n\(flow.connected.map(\.name).joined(separator: " or ")) is working"
+        case .mac: "Your closed Mac stays awake while\n\(flow.connected.count > 2 ? "an agent" : flow.connected.names("or")) is working"
         case .phone:
             switch flow.phone {
             case .works: flow.remoteStart?.words ?? "Your iPhone can wake \(mac)"
@@ -440,7 +435,7 @@ enum PhoneWords {
     static let works = "Your iPhone can wake your Mac"
     static func eachTime(_ app: String) -> String { "Tap Wake Mac each time before you open \(app)." }
     static func automation(_ agents: [AgentKind]) -> String {
-        "Opening \(agents.map { RemoteStart.app($0) }.joined(separator: " or ")) will then wake your Mac too."
+        "Opening \(agents.map { RemoteStart.app($0) }.listed("or")) will then wake your Mac too."
     }
     static let noSwitch = "No switch? It needs iOS 27. Wake Mac works without it."
     /// The iPhone opened its list, so it has iOS 27. After another tap this page shows the way there.

@@ -7,7 +7,7 @@ import YawnCore
 @MainActor struct SleepIsOffTests {
     static func off(_ status: YawnStatus = .init(), _ steps: [SetupStep: StepState] = [:], known: Bool = false, trouble: SleepTrouble? = nil,
                     oldHelper: Bool = false) -> FakeController {
-        let done = Dictionary(uniqueKeysWithValues: SetupStep.allCases.map { ($0, StepState.done) })
+        let done = Dictionary(uniqueKeysWithValues: SetupStep.usual.map { ($0, StepState.done) })
         let fake = FakeController(status: status, steps: done.merging(oldHelper ? [.keepAwake: .waiting] : [:]) { $1 }.merging(steps) { $1 })
         fake.helperIsOutdated = oldHelper
         fake.sleepIsOffElsewhere = true

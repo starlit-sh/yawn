@@ -7,7 +7,6 @@ import YawnCore
 struct Pieces {
     var agents: any AgentMonitoring
     var hooks: any HookInstalling
-    var betas: [AgentKind: any BetaConnecting] = [:]
     var installedAgents: @MainActor () -> [AgentKind: AgentForm]
     var sensors: any MacSensing
     var blocker: any RemovableBlocking
@@ -195,10 +194,6 @@ struct NoPhone: PhoneLinking {
         get { pieces.sendCount == nil ? nil : settings.countsThisMac }
         set { if let newValue, pieces.sendCount != nil { settings.countsThisMac = newValue } }
     }
-    private let betaSwitches: [AgentKind: BetaSwitch]
-    var betas: [AgentKind: BetaState] { betaSwitches.compactMapValues(\.state) }
-    func turn(_ beta: AgentKind, on: Bool) { if !removed { betaSwitches[beta]?.turn(on, after: refreshing) } }
-    private func lookAtBetas() { if !removed { betaSwitches.values.forEach { $0.look(after: refreshing) } } }
     let accountCannotUpdate: Bool
     private(set) var removal = Removal.no
     var removingNeedsPassword: Bool { pieces.blocker.asksBeforeUninstall }
@@ -255,6 +250,8 @@ struct NoPhone: PhoneLinking {
     @ObservationIgnored private var watching: Task<Void, Never>?
     /// Agents that are still installed but not connected to Yawn any more, and the user hasn't been told yet.
     @ObservationIgnored private var lost: Set<SetupStep> = []
+    /// Agents that Yawn has tried to connect by itself since it was opened, see `connectBetas`.
+    @ObservationIgnored private var tried: Set<AgentKind> = []
     @ObservationIgnored private var updating: Task<Void, Never>?
     @ObservationIgnored private var counting: Task<Void, Never>?
     /// Yawn was just asked to quit for a new version.
@@ -290,7 +287,6 @@ struct NoPhone: PhoneLinking {
 
     init(_ pieces: Pieces) {
         self.pieces = pieces
-        betaSwitches = pieces.betas.mapValues { BetaSwitch($0) }
         popUps = pieces.surroundings.map { PopUpKeeper(mac: $0, clock: pieces.clock) }
         steps = Dictionary(uniqueKeysWithValues: SetupStep.allCases.map { ($0, .waiting) })
         accountCannotUpdate = pieces.updates?.canInstall == false
@@ -311,7 +307,6 @@ struct NoPhone: PhoneLinking {
             if !removed { await checkSteps() }
             updatePopUp()
         }
-        lookAtBetas()
         watching = Task { await watchAgents() }
         sleepLook = Task { await watchSleep() }
         popUps?.needWasSeen = { [weak self] in self?.wasSeen($0) }
@@ -358,7 +353,7 @@ struct NoPhone: PhoneLinking {
         // only has to be seen once each time Yawn is opened.
         let update = helperWasTold ? nil : password
         guard refreshed else { return update }
-        if stoppedWorking(.claude, .claude) || stoppedWorking(.codex, .codex) { return .setup }
+        if Self.agents.contains(where: stoppedWorking) { return .setup }
         let gone = Self.agents.filter { steps[$0] == .waiting && lost.contains($0) && isLost($0, $1) }.map(\.1)
         if !gone.isEmpty { return .connection(gone) }
         if case .allowSleep = status.decision, status.isFineBesidesSleep, sleepStaysOff, sleepIsOffElsewhere, !knowsSleepIsOff { return update ?? .sleep }
@@ -379,7 +374,7 @@ struct NoPhone: PhoneLinking {
 
     // MARK: - An agent's settings without Yawn
 
-    private static let agents = [(SetupStep.claude, AgentKind.claude), (.codex, .codex)]
+    private static let agents = AgentKind.offered.map { (SetupStep($0), $0) }
 
     /// The entry in `stepsThatWorked` that means the user was told about the loss of this agent or the helper. It is
     /// removed once that works again.
@@ -406,6 +401,7 @@ struct NoPhone: PhoneLinking {
                 await checkSteps()
                 updatePopUp()
             }
+            if AgentKind.betas.contains(where: { steps[SetupStep($0)] == .notNeeded && pieces.installedAgents()[$0] != nil && hookState($0) == .waiting }) { await checkSteps() }
             do { try await pieces.clock.sleep(now == sure ? 600 : 60) } catch { return }
         }
     }
@@ -470,7 +466,6 @@ struct NoPhone: PhoneLinking {
         readLoginItem()
         if sleepTrouble != nil, !sleepIsOffElsewhere { sleepTrouble = nil }
         if removal == .no { Task { await checkSteps() } }     // also finds an agent that was installed later
-        lookAtBetas()
         checkPhone()
         Task { await checkShortcut() }      // the user may be back from Shortcuts, after a break too
     }
@@ -633,7 +628,7 @@ struct NoPhone: PhoneLinking {
     /// Whether Yawn is useful already. Then restarting the Mac with setup still open finishes setup, like closing its
     /// window. Otherwise Yawn wouldn't open again, and the user might count on it.
     private var worksAlready: Bool {
-        steps[.keepAwake] == .done && [.claude, .codex, .phone].contains { steps[$0] == .done }
+        steps[.keepAwake] == .done && steps.contains { $0 != .keepAwake && $1 == .done }
     }
 
     /// Turns on opening at login once, and once more on a new Mac if Yawn still opened at login on the old one. Only
@@ -745,8 +740,21 @@ struct NoPhone: PhoneLinking {
             if step == .keepAwake, found == .done { coordinator.recheck() }
         }
         readPairing()
+        connectBetas()
         openAtLoginOnce()
         checkHelper()
+    }
+
+    /// Once setup is over, an agent that came later, or that Yawn only knows since an update, is connected without a click. If that
+    /// fails, the menu says to finish setup, and there is why. One that was connected before stays as somebody left it.
+    private func connectBetas() {
+        guard refreshed, removal == .no, coordinator.setupWasFinished else { return }
+        for agent in AgentKind.betas {
+            let step = SetupStep(agent)
+            guard steps[step] == .waiting, running[step, default: 0] == 0, !coordinator.stepsThatWorked.contains(step.rawValue),
+                  tried.insert(agent).inserted else { continue }
+            Task { await run(step) }
+        }
     }
 
     private func readPairing() {
@@ -852,8 +860,7 @@ struct NoPhone: PhoneLinking {
             // not only after the user has clicked to enter the password.
             if case .unavailable(let why) = found, why.contains("Applications folder") { return .failed(why) }
             return found == .ready ? .done : .waiting
-        case .claude: return hookState(.claude)
-        case .codex: return hookState(.codex)
+        case .claude, .codex, .grok, .antigravity, .opencode: return step.agent.map(hookState) ?? .notNeeded
         case .phone:
             guard let phone = pieces.phone else { return .notNeeded }
             return phone.link.isPaired && coordinator.heardFromPhone ? .done : .waiting
@@ -873,7 +880,8 @@ struct NoPhone: PhoneLinking {
     private var neverOpened: Set<AgentKind> = []
 
     private func hookState(_ agent: AgentKind) -> StepState {
-        switch pieces.hooks.status(of: agent) {
+        guard AgentKind.offered.contains(agent) else { return .notNeeded }
+        return switch pieces.hooks.status(of: agent) {
         case .installed: .done
         case .notInstalled, .outdated, .needsTrust, .silent: pieces.installedAgents()[agent] == nil ? .notNeeded : .waiting
         case .agentMissing: pieces.installedAgents()[agent] == nil || otherAgentIsUsed(than: agent) ? .notNeeded : .waiting
@@ -884,9 +892,12 @@ struct NoPhone: PhoneLinking {
     /// when it is first used. Until then, its step isn't needed if the other agent is used. It isn't needed either if
     /// this agent is an app and the other one a command in Terminal, because nobody only chats there. If nothing tells
     /// the two apart, both are connected before their first start.
+    ///
+    /// A beta can only be connected after its first start. Until then, setup only says so if there is no other agent.
     private func otherAgentIsUsed(than agent: AgentKind) -> Bool {
         let installed = pieces.installedAgents()
-        return AgentKind.allCases.contains { other in
+        if AgentKind.betas.contains(agent) { return installed.count > 1 }
+        return AgentKind.offered.contains { other in
             guard other != agent, installed[other] != nil else { return false }
             let isUsed = !neverOpened.contains(other) && pieces.hooks.status(of: other) != .agentMissing
             return isUsed || installed[agent] == .app && installed[other] == .command
@@ -918,8 +929,7 @@ struct NoPhone: PhoneLinking {
         do {
             switch step {
             case .keepAwake: try await setUpBlockerOnce()
-            case .claude: try await setUpHooks(.claude, step)
-            case .codex: try await setUpHooks(.codex, step)
+            case .claude, .codex, .grok, .antigravity, .opencode: if let agent = step.agent { try await setUpHooks(agent, step) }
             case .phone: try await setUpPhone()
             }
         } catch BlockerError.cancelled {
@@ -963,7 +973,7 @@ struct NoPhone: PhoneLinking {
 
     private func setUpHooks(_ agent: AgentKind, _ step: SetupStep) async throws {
         if hookState(agent) == .notNeeded { return show(.notNeeded, for: step) }
-        if pieces.hooks.status(of: agent) == .agentMissing { neverOpened.insert(agent) }
+        if AgentKind.allCases.contains(agent), pieces.hooks.status(of: agent) == .agentMissing { neverOpened.insert(agent) }
         await refreshing?.value
         try await Task.detached { [hooks = pieces.hooks] in try hooks.install(for: agent) }.value     // may run Codex for a moment
         while true {
@@ -1160,7 +1170,7 @@ struct NoPhone: PhoneLinking {
 
     func openHelp(for step: SetupStep) {
         switch step {
-        case .keepAwake, .phone: break      // macOS's own password window or the iPhone's page is all there is
+        case .keepAwake, .phone, .grok, .antigravity, .opencode: break      // macOS's own password window or the iPhone's page is all there is
         case .claude: pieces.open(.claude)
         case .codex: pieces.open(.codex)
         }
@@ -1211,16 +1221,10 @@ struct NoPhone: PhoneLinking {
 
         await refreshing?.value
         var hooksGone = true
-        for agent in AgentKind.allCases {
+        for agent in AgentKind.withBetas {
             do { try await Task.detached { [hooks = pieces.hooks] in try hooks.uninstall(for: agent) }.value } catch {
                 hooksGone = false
-                left.append("Yawn is still in \(agent == .claude ? "Claude Code" : "Codex")'s settings. That does nothing once the app is gone.")
-            }
-        }
-        for beta in AgentKind.betas {
-            do { try await betaSwitches[beta]?.remove() } catch {
-                hooksGone = false
-                left.append("Yawn is still in \(beta.name)'s settings. That does nothing once the app is gone.")
+                left.append("Yawn is still in \(agent.name)'s settings. That does nothing once the app is gone.")
             }
         }
 
@@ -1276,7 +1280,7 @@ enum SetupProblem: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .helperSilent: "macOS didn't start Yawn's helper. Try again, or restart your Mac first."
-        case .hookGone(let agent): "Something removed Yawn from \(agent == .claude ? "Claude Code" : "Codex")'s settings again. Try again."
+        case .hookGone(let agent): "Something removed Yawn from \(agent.name)'s settings again. Try again."
         }
     }
 }

@@ -1,12 +1,14 @@
 import Foundation
 
-/// An agent that is a beta in Yawn: only connected when somebody turns it on in Settings. Everything here reads or changes files.
+/// An agent whose connection is a type of its own. Everything here reads or changes files.
 ///
-/// To add one, write a type like `OpenCode`. Then add it to `AgentKind`, to `AgentPaths.standard`, to `HookInstaller.betas`, and
-/// its sessions to `AgentMonitor`. YawnHook has to understand what it sends.
+/// To add one, write a type like `OpenCode`. Then add it to `AgentKind`, to `SetupStep`, to `AgentPaths.standard`, to
+/// `HookInstaller.betas`, and its sessions to `AgentMonitor`. YawnHook has to understand what it sends.
 public protocol BetaConnecting: Sendable {
     /// Whether it's on this Mac, or something of Yawn's is left from when it was.
     var isFound: Bool { get }
+    /// Whether it was opened on this Mac before. Until then, it has no folder for Yawn's settings.
+    var isOpened: Bool { get }
     /// Whether Yawn is connected to it.
     var isOn: Bool { get }
     /// Whether anything of Yawn's is in its settings, even if that doesn't work.

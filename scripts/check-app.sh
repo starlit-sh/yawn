@@ -42,6 +42,7 @@ expected="Info.plist
 MacOS/Yawn
 MacOS/YawnHelper
 MacOS/YawnHook
+Resources/Antigravity.png
 Resources/Sparkle-license.txt
 Resources/Wake Mac.xml
 Resources/Yawn.icns

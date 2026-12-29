@@ -33,7 +33,7 @@ import YawnCore
         flow.enterPassword()        // a double click must not open two windows
         #expect(flow.looksAway && fake.ran.isEmpty, "it looks away first")
         try await wait("finishes") { flow.page == .finish }
-        #expect(fake.ran.count == 4 && Set(fake.ran) == Set(SetupStep.allCases))
+        #expect(fake.ran.count == 4 && Set(fake.ran) == Set(SetupStep.usual))
         #expect(cameBack == 3, "once after every step in another app, and after the automation. After the password it happens where macOS is asked")
         #expect(flow.stars == [.password, .agents, .phone])
         #expect(fake.finished)
@@ -215,7 +215,7 @@ import YawnCore
     /// Codex may hang when Yawn runs it, and then this page has nothing else to press.
     @Test func anAgentThatHangsCanWait() async throws {
         let fake = fake()
-        fake.steps = [.keepAwake: .done, .claude: .done, .codex: .waiting, .phone: .notNeeded]
+        fake.steps.merge([.keepAwake: .done, .claude: .done, .codex: .waiting, .phone: .notNeeded]) { $1 }
         fake.delay = .seconds(3600)
         var pace = quick
         pace.patience = .milliseconds(30)
@@ -233,7 +233,7 @@ import YawnCore
 
     @Test func goesOnOnceAnAgentIsInstalled() async throws {
         let fake = fake()
-        fake.steps = [.keepAwake: .done, .claude: .notNeeded, .codex: .notNeeded, .phone: .notNeeded]
+        fake.steps.merge([.keepAwake: .done, .claude: .notNeeded, .codex: .notNeeded, .phone: .notNeeded]) { $1 }
         fake.results = [.claude: [.notNeeded, .notNeeded, .done], .codex: [.notNeeded]]
         let flow = SetupFlow(controller: fake, pace: quick)
         flow.start()
@@ -245,7 +245,7 @@ import YawnCore
     /// It turned up while it was still being copied, so the first tries fail. Nobody has to press "Try again" for that.
     @Test(arguments: [true, false]) func aNewAgentGetsAFewTries(works: Bool) async throws {
         let fake = fake()
-        fake.steps = [.keepAwake: .done, .claude: .notNeeded, .codex: .notNeeded, .phone: .notNeeded]
+        fake.steps.merge([.keepAwake: .done, .claude: .notNeeded, .codex: .notNeeded, .phone: .notNeeded]) { $1 }
         fake.results = [.claude: [.notNeeded, .failed("No."), .failed("No.")] + (works ? [.done] : []), .codex: [.notNeeded]]
         let flow = SetupFlow(controller: fake, pace: quick)
         var said: [String] = []
@@ -263,7 +263,7 @@ import YawnCore
 
     @Test func comesBackIfTheNewAgentNeedsApproval() async throws {
         let fake = fake()
-        fake.steps = [.keepAwake: .done, .claude: .notNeeded, .codex: .notNeeded, .phone: .notNeeded]
+        fake.steps.merge([.keepAwake: .done, .claude: .notNeeded, .codex: .notNeeded, .phone: .notNeeded]) { $1 }
         fake.results = [.claude: [.notNeeded], .codex: [.notNeeded, .needsYou("Allow Yawn.")]]
         let flow = SetupFlow(controller: fake, pace: quick)
         var cameBack = 0

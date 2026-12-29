@@ -319,8 +319,8 @@ extension [AgentKind] {
     /// The list has one entry for each question. "Claude Code and Codex are waiting for you", or "Claude Code
     /// is waiting for 2 answers".
     func waiting(for usual: String) -> String {
-        let names = AgentKind.allCases.filter(contains).map(\.name)
-        return "\(names.joined(separator: " and ")) \(names.count > 1 ? "are" : "is") waiting for \(count > names.count ? "\(count) answers" : usual)"
+        let names = AgentKind.withBetas.filter(contains)
+        return "\(names.names()) \(names.count > 1 ? "are" : "is") waiting for \(count > names.count ? "\(count) answers" : usual)"
     }
 }
 

@@ -384,13 +384,12 @@ import YawnCore
 
     /// They may not have Claude on the iPhone. Opening their own app ends this page just as well.
     @Test func whoOnlyHasABetaOpensThatOne() async throws {
-        for beta in AgentKind.betas {
-            let fake = FakeController(steps: [.keepAwake: .done, .claude: .notNeeded, .codex: .notNeeded])
-            (fake.delay, fake.betas, fake.results[.phone]) = (.zero, [beta: .init(isOn: false)], [.needsYou("")])
+        for beta in AgentKind.betas where AgentKind.offered.contains(beta) {
+            let fake = FakeController(steps: [.keepAwake: .done, .claude: .notNeeded, .codex: .notNeeded, SetupStep(beta): .waiting])
+            (fake.delay, fake.results[.phone]) = (.zero, [.needsYou("")])
             let flow = SetupFlow(controller: fake, pace: quick)
             flow.start()
             #expect(flow.page == .agents)
-            flow.skip()
             try await wait { flow.page == .phone && fake.steps[.phone] == .needsYou("") }
             fake.steps[.phone] = .done
             try await wait { flow.phonePart == .automate }

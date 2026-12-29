@@ -259,7 +259,7 @@ import YawnCore
     }
 
     private func controller(_ status: YawnStatus = .init(), _ steps: [SetupStep: StepState] = [:]) -> FakeController {
-        FakeController(status: status, steps: Dictionary(uniqueKeysWithValues: SetupStep.allCases.map { ($0, .done) }).merging(steps) { $1 })
+        FakeController(status: status, steps: Dictionary(uniqueKeysWithValues: SetupStep.usual.map { ($0, .done) }).merging(steps) { $1 })
     }
 
     /// The iPhone's page may be all that is left, and another window may cover it.

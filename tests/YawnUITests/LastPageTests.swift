@@ -10,7 +10,7 @@ import YawnCore
 
     /// Everything is done, except `steps`. Codex is on this Mac too unless it says otherwise.
     private func fake(_ steps: [SetupStep: StepState] = [:]) -> FakeController {
-        let done = Dictionary(uniqueKeysWithValues: SetupStep.allCases.map { ($0, StepState.done) })
+        let done = Dictionary(uniqueKeysWithValues: SetupStep.usual.map { ($0, StepState.done) })
         let fake = FakeController(steps: done.merging(steps) { $1 })
         fake.delay = .milliseconds(1)
         return fake

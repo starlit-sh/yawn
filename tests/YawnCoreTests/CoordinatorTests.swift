@@ -352,6 +352,19 @@ private struct FakeSensors: MacSensing {
         #expect(await told() == [.claude])
     }
 
+    /// Wake Mac finds its sentence by the names in exactly this order.
+    @Test func everyAnswerAboutAgentsHasASentenceOnTheIPhone() async throws {
+        let script = try String(contentsOf: URL(filePath: #filePath).deletingLastPathComponent().appending(path: "../../iphone/make-shortcuts.py"), encoding: .utf8)
+        let w = await World()
+        for some in 1..<(1 << AgentKind.withBetas.count) {
+            let working = AgentKind.withBetas.enumerated().filter { some >> $0.offset & 1 == 1 }.map(\.element)
+            w.agents.input.yield(working.map { AgentSession(id: "\($0)", agent: $0, state: .working, since: w.clock.now) })
+            await w.settle()
+            let told = try #require(await w.phone.ask?(.wake(w.clock.now)).agents)
+            #expect(script.contains("'agents=\(told.map { "\"\($0.rawValue)\"" }.joined(separator: ","))': "), "\(told)")
+        }
+    }
+
     @Test func wakeHoldsAtOnceEvenAfterANightAsleep() async {
         let w = await World()
         await w.workWithLidClosed()
