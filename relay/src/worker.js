@@ -1,8 +1,11 @@
 // The Cloudflare side: checks the pass, finds that Mac's Durable Object ("the object" in these files) and hands the
 // work to RelayCore.
 import { DurableObject } from "cloudflare:workers";
-import { LANE, REGIONS, REPLY_WAIT, limitKey, macId, networkKey, parseRequest, smallBody } from "./protocol.js";
+import { LANE, REGIONS, REPLY_WAIT, limitKey, macId, networkKey, parseRequest, sha256hex, smallBody } from "./protocol.js";
 import { FROM_MAC_PER_MINUTE, RelayCore } from "./core.js";
+import { Agents } from "./agents.js";
+import { busy, goBack } from "./oauth.js";
+import { forAgents } from "./mcp.js";
 
 const json = (status, body) => Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
 const MAX_BODY = 32_768;
@@ -18,6 +21,11 @@ It's running. In Yawn's Settings on your Mac, click "Use your own server" and pa
 const PRESS = "/press";
 // A path that only this worker calls on the object. It isn't in ROUTES, so nobody can reach it from outside.
 const MISSED = "/missed";
+// The same for everything about agents, and the mark of the WebSockets that stand for waiting agents.
+const AGENT = "/agent";
+const AGENT_LIMITS = ["AGENTS_PER_MAC", "AGENTS_PER_ADDRESS", "SIGN_INS_PER_ADDRESS"];
+// How long a sign-in waits for the object. Platforms give up after 10 s.
+const ASK_WAIT = 5000;
 // After this many messages on one connection that answer no wake request, the sender can't be a Mac.
 const CUT_OFF_AFTER = 3 * FROM_MAC_PER_MINUTE;
 // The public server never takes test settings, not even from a deploy that asks for them.
@@ -50,10 +58,62 @@ async function press(object, url, text) {
     .catch(() => json(504, { ok: false, error: "mac_timeout", t }));
 }
 
+// Asks the object of a Mac about an agent. The question holds only hashes, and the object gets nothing else.
+const askObject = (object, question, headers) => object.fetch(`https://object${AGENT}`, { headers: { ...headers, "Yawn-Agent": JSON.stringify({ v: 1, ...question }) } });
+// Runs `work`, but for no longer than `ms`. Whatever goes wrong gives `otherwise`.
+async function within(ms, otherwise, work) {
+  let timer;
+  try { return await Promise.race([work(), new Promise((done) => { timer = setTimeout(done, ms, otherwise); })]); } catch { return otherwise; } finally { clearTimeout(timer); }
+}
+
+// Passes an agent's wake on and returns what the Mac says. As in `press`, the wait is in the worker. The key only goes
+// over the open WebSocket, because Cloudflare saves what a sleeping object keeps with a connection.
+async function wakeForAgent(object, key) {
+  const nonce = [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, "0")).join("");
+  const h = await sha256hex(`yawn-agent\n${key}`);
+  let line, over = false;
+  const said = await within(REPLY_WAIT, "no", async () => {
+    const answer = await askObject(object, { ask: "wake", h, nonce }, { Upgrade: "websocket" });
+    line = answer.webSocket;
+    if (!line) return (await answer.json()).agent;
+    if (over) return line.close();
+    return new Promise((done) => {
+      line.addEventListener("message", ({ data }) => { if (data === "again") line.send(key); else done(data); });
+      for (const end of ["close", "error"]) line.addEventListener(end, () => done("no"));
+      line.accept();
+      line.send(key);
+    });
+  });
+  over = true;
+  try { line?.close(); } catch { /* it is closed already */ }
+  return said;
+}
+
+// Everything that agents and their platforms ask for. It has its own limits, so agents never use up the iPhone's.
+async function agentRequest(handle, request, url, env, ctx) {
+  const unavailable = () => url.pathname === "/authorize" ? goBack(503) : busy(503);
+  if (!AGENT_LIMITS.every((name) => env[name])) return unavailable();       // the settings are older than this code
+  const object = (id) => env.MAC.get(env.MAC.idFromName(`:${id}`));
+  try {
+    return await handle(request, url, {
+      address: limitKey(request.headers.get("CF-Connecting-IP")),
+      crowded: async (limit, key) => !(await env[limit].limit({ key })).success,
+      ask: (id, question) => within(ASK_WAIT, {}, async () => (await askObject(object(id), question)).json()),
+      wake: (id, key) => {
+        const said = wakeForAgent(object(id), key);
+        ctx.waitUntil(said);      // also if the platform hangs up, as for the iPhone
+        return said;
+      },
+    });
+  } catch { return unavailable(); }
+}
+
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
     if (request.method === "GET" && url.pathname === "/") return new Response(env.PUBLIC ? "Yawn relay\n" : OWN);
+    const agents = forAgents(request.method, url.pathname);
+    if (agents) return agentRequest(agents, request, url, env, ctx);
     const route = `${request.method} ${url.pathname}`;
     if (!ROUTES.includes(route) && !(testMode(env) && TEST_ROUTES.includes(route))) return json(404, { ok: false, error: "not_found" });
     // Checked before the limits. Any web page can make a browser send requests without a pass, and they would use up
@@ -94,7 +154,19 @@ export class MacObject extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
     const open = (lane) => ctx.getWebSockets(lane).find((s) => s.readyState === WebSocket.OPEN);
+    this.agents = new Agents({
+      now: () => Date.now(),
+      line: () => { const socket = open("main"); return socket ? this.agentLine(socket) : null; },
+      hold: (waiting) => {
+        const [there, here] = Object.values(new WebSocketPair());
+        ctx.acceptWebSocket(here, [AGENT]);
+        here.serializeAttachment(waiting);
+        return there;
+      },
+      waiting: () => ctx.getWebSockets(AGENT).filter((s) => s.readyState === WebSocket.OPEN).map((s) => this.waitingAgent(s)),
+    });
     this.core = new RelayCore({
+      agents: this.agents,
       get: (key) => ctx.storage.get(key),
       put: (key, value) => ctx.storage.put(key, value),
       clear: () => ctx.storage.deleteAll(),
@@ -146,6 +218,10 @@ export class MacObject extends DurableObject {
       const { lane, t } = await request.json();
       return json(504, await this.core.missed(lane, "mac_timeout", t));
     }
+    if (url.pathname === AGENT) {
+      const { waiting, ...answer } = this.agents.answer(request.headers.get("Yawn-Agent"));
+      return waiting ? new Response(null, { status: 101, webSocket: waiting }) : json(200, answer);
+    }
     const result = request.method === "POST" ? await this.core.plan(await request.text())
       : await this.core.results();
     return json(result.status, result.body);
@@ -158,21 +234,41 @@ export class MacObject extends DurableObject {
   // sets the count back to 0. Otherwise a stranger could keep many connections open and send a little on each. The
   // count is kept with the connection, because the object forgets everything when it sleeps.
   async webSocketMessage(socket, text) {
+    const [lane] = this.ctx.getTags(socket);
+    if (lane === AGENT) return this.agents.pass(this.waitingAgent(socket), text);
     // Connections stay open when the server gets new code. Those from before this count have nothing saved.
     const line = socket.deserializeAttachment() ?? { count: 0 };
     if (++line.count > CUT_OFF_AFTER) return this.ctx.abort("too many messages");
     socket.serializeAttachment(line);
-    const heard = await this.core.fromMac(this.ctx.getTags(socket)[0], text);
-    if (heard === "answer") socket.serializeAttachment({ ...line, count: 0 });
+    const heard = await this.core.fromMac(lane, text, this.agentLine(socket));
+    if (heard === "answer") socket.serializeAttachment({ ...socket.deserializeAttachment(), count: 0 });
     if (!heard) socket.close(4008, "too many messages");
   }
   webSocketClose(socket, code) { return this.ended("close", socket, code); }
   webSocketError(socket) { return this.ended("error", socket); }
   async ended(event, socket, code) {
     const [lane] = this.ctx.getTags(socket);
-    if (lane === PRESS) return;
+    if (lane === PRESS || lane === AGENT) return;
     await this.core.left(lane, this.line(socket));
     await this.core.note(event, lane, code);
+  }
+  // A connection of the Mac as agents.js needs it. What the Mac said about its agents is kept with the connection only,
+  // beside `from` and `count`, so it is gone when the connection ends.
+  agentLine(socket) {
+    return {
+      agents: socket.deserializeAttachment()?.agents,
+      keep: (agents) => socket.serializeAttachment({ ...socket.deserializeAttachment(), agents }),
+      send(text) { try { socket.send(text); } catch { /* the Mac just went away */ } },
+      open: socket.readyState === WebSocket.OPEN,       // false once a newer connection has replaced it
+    };
+  }
+  // A worker that waits for the Mac's answer to an agent's wake.
+  waitingAgent(socket) {
+    return {
+      ...socket.deserializeAttachment(),
+      say(text) { try { socket.send(text); } catch { /* it just gave up */ } },
+      end(result) { try { socket.send(result); socket.close(); } catch { /* it just gave up */ } },
+    };
   }
   // Since when this connection of the Mac exists, and when the Mac last checked it with `yawn-ping`. Yawn does that
   // every two minutes and after each sleep. A connection can look open long after the Mac is gone.

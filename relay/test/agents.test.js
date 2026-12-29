@@ -1,11 +1,21 @@
-// Agents that wake the Mac: the rules of one Mac's object alone.
-import test from "node:test";
+// Agents that wake the Mac: first the rules of one Mac's object alone, then the real worker in Cloudflare's own runtime.
+import test, { after, before } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import net from "node:net";
 import v8 from "node:v8";
+import { fileURLToPath } from "node:url";
+import { frame, readFrames } from "../ws.mjs";
 import { Agents, readList } from "../src/agents.js";
 import { RelayCore } from "../src/core.js";
 import { sameText, sha256hex } from "../src/protocol.js";
+
+if (!fs.existsSync(new URL("../node_modules/wrangler", import.meta.url))) {
+  console.error("These tests need Cloudflare's server. Run `npm ci` in relay/ first.");
+  process.exit(1);
+}
+const { Miniflare, convertV4MiniflareOptions } = await import("miniflare");
+const { unstable_readConfig: readConfig } = await import("wrangler");
 
 const v = JSON.parse(fs.readFileSync(new URL("agent-vectors.json", import.meta.url)));
 const s = v.signIn, H = "ab".repeat(32), H2 = "cd".repeat(32), NONCE = "0".repeat(32);
@@ -204,4 +214,366 @@ test("the core passes on only two messages, only from the lane `main`, and works
   await say({ t: "agent-reply", result: "awake" }, "other");
   assert.deepEqual(got, []);
   for (const m of [s.list, v.wake.fromMac]) assert.equal(await core(undefined).fromMac("main", JSON.stringify(m)), true);
+});
+test("no new file writes a log, opens an address or touches the storage", () => {
+  for (const name of ["agents.js", "oauth.js", "mcp.js"]) {
+    const code = fs.readFileSync(new URL(`../src/${name}`, import.meta.url), "utf8").replace(/^\s*\/\/.*$/gm, "");
+    assert.doesNotMatch(code, /console|fetch\(|storage|\.put\(|setAlarm|connect\(/, name);
+  }
+  assert.doesNotMatch(fs.readFileSync(new URL("../src/worker.js", import.meta.url), "utf8"), /console/);
+});
+
+// From here on the real worker.
+const src = fileURLToPath(new URL("../src/", import.meta.url)), running = [];
+// What the object keeps: with its connections, and in its storage.
+const LOOK = `import worker, { MacObject as Real } from "./worker.js"; export default worker;
+  export class MacObject extends Real { async fetch(r) {
+    if (!r.headers.has("Look")) return super.fetch(r);
+    const all = this.ctx.getWebSockets();
+    return Response.json({ lines: all.map((s) => [this.ctx.getTags(s)[0], s.deserializeAttachment()]), stored: [...await this.ctx.storage.list()] });
+  } }`;
+async function start({ own = false, spy = LOOK, wait = "20_000", without = [] } = {}) {
+  const { ratelimits, vars } = readConfig({ config: fileURLToPath(new URL(own ? "../wrangler.jsonc" : "../../scripts/wake-server.jsonc", import.meta.url)) }, { hideWarnings: true });
+  const module = (name, contents) => ({ type: "ESModule", path: src + name, contents });
+  const mf = new Miniflare(convertV4MiniflareOptions({
+    name: "relay", host: "127.0.0.1", cf: false, compatibilityDate: "2026-12-01", modulesRoot: src,
+    modules: [module("spy.js", spy), ...fs.readdirSync(src).map((name) => module(name, fs.readFileSync(src + name, "utf8").replace("REPLY_WAIT = 20_000", `REPLY_WAIT = ${wait}`)))],
+    durableObjects: { MAC: { className: "MacObject", useSQLite: true } },
+    ratelimits: Object.fromEntries(ratelimits.filter((l) => !without.includes(l.name)).map(({ name, ...rest }) => [name, rest])),
+    bindings: vars,
+  }));
+  running.push(mf);
+  return { mf, url: await mf.ready };
+}
+let usual;
+before(async () => { usual = await start(); });
+after(() => Promise.all(running.map((mf) => mf.dispose())));
+
+const until = async (check) => {
+  for (const end = Date.now() + 3000; !check();) {
+    assert.ok(Date.now() < end, "nothing happened for 3 s");
+    await new Promise((done) => setTimeout(done, 5));
+  }
+};
+const pause = (ms) => new Promise((done) => setTimeout(done, ms));
+let count = 0;
+// A Mac with one agent. Each call makes another one, unless it gets a pass.
+async function pair({ mf, url } = usual, pass = (++count).toString(16).padStart(64, "0")) {
+  const id = await sha256hex("yawn-id\n" + pass), key = `yawn1.${id}.${await sha256hex("agent" + pass)}`, h = await sha256hex("yawn-agent\n" + key), authorization = `Bearer ${pass}`;
+  const p = { id, key, h };
+  p.ask = (path, init) => mf.dispatchFetch(new URL(path, v.server), init);
+  p.call = async (message = v.wake.call, { key = p.key, headers = {} } = {}) => {
+    const answer = await p.ask("/mcp", { method: "POST", headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json", ...headers }, body: JSON.stringify(message) });
+    return { status: answer.status, body: await answer.json() };
+  };
+  p.wake = async (key) => { const { status, body } = await p.call(undefined, { key }); return status === 200 ? body.result.content[0].text : status; };
+  p.token = async (form) => { const a = await p.ask("/token", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: String(form) }); return { status: a.status, body: await a.json() }; };
+  p.press = async () => {
+    const m = { v: 1, type: "wake", ts: Math.floor(Date.now() / 1000), nonce: (++count).toString(16).padStart(32, "0"), lane: "main", proof: "b".repeat(64) };
+    return (await p.ask("/send", { method: "POST", headers: { authorization }, body: JSON.stringify(m) })).json();
+  };
+  p.object = async () => { const { MAC } = await mf.getBindings(); return MAC.get(MAC.idFromName(`:${id}`)); };
+  p.look = async () => (await (await p.object()).fetch("http://object/", { headers: { Look: "1" } })).json();
+  p.hibernate = () => mf.unsafeEvictDurableObject("relay", "MacObject", { name: `:${id}`, webSockets: "hibernate" });
+  // `answers` is what the Mac says to each wake of an agent. Without it, it stays silent.
+  p.connect = (answers, lane = "main") => new Promise((done) => {
+    const socket = net.connect(url.port, "127.0.0.1"), c = { got: [], ended: false, say: (m) => socket.write(frame(1, typeof m === "string" ? m : JSON.stringify(m), true)) };
+    let buffer = Buffer.alloc(0), open = false;
+    socket.on("error", () => {});
+    socket.on("close", () => { c.ended = true; });
+    socket.on("data", (chunk) => {
+      buffer = Buffer.concat([buffer, chunk]);
+      if (!open) {
+        const end = buffer.indexOf("\r\n\r\n");
+        if (end < 0) return;
+        open = true;
+        buffer = buffer.subarray(end + 4);
+        done(c);
+      }
+      buffer = readFrames(buffer, (op, data) => {
+        if (op !== 1) return;
+        const m = JSON.parse(data);
+        c.got.push(m);
+        if (m.t === "agent-wake" && answers) c.say({ t: "agent-reply", nonce: m.nonce, result: answers });
+        if (m.t === "msg") c.say({ t: "reply", nonce: m.nonce, body: "{}", proof: "p" });
+      });
+    });
+    socket.write([`GET /mac?lane=${lane} HTTP/1.1`, "Host: relay", "Connection: Upgrade", "Upgrade: websocket", "Sec-WebSocket-Version: 13",
+      "Sec-WebSocket-Key: MDEyMzQ1Njc4OWFiY2RlZg==", "Authorization: " + authorization, "", ""].join("\r\n"));
+  });
+  // The object handles a message before the next request only if it has arrived, so look until it has.
+  p.sends = async (line, m) => {
+    line.say(m);
+    for (let i = 0; i < 300; i++) {
+      if ((await p.look()).lines.some(([, kept]) => JSON.stringify(kept?.agents?.keys?.map((k) => k.h)) === JSON.stringify(m.keys.map((k) => k.h)))) return line;
+      await pause(5);
+    }
+    assert.fail("the list didn't arrive");
+  };
+  p.up = async (answers) => p.sends(await p.connect(answers), list([p.h]));
+  return p;
+}
+const NO = "The Mac couldn't be woken.", MANY = "Too many wakes. Try again later.", AWAKE = "The Mac is awake.";
+
+test("one whole sign-in, a renewal, a wake and a wrong key, with the fixed numbers", async () => {
+  const p = await pair(usual, v.pass);
+  assert.equal(p.id, v.id);
+  const page = await (await p.ask(s.authorize.slice(v.server.length))).text();
+  assert.ok(page.includes(`<a href="${s.link.replaceAll("&", "&#38;")}">Open Yawn</a>`));
+  assert.equal(await p.wake(v.wrong.otherKey), NO, "no Mac, so nobody knows whether the key is wrong");
+  assert.deepEqual(await p.token(s.refreshBody), { status: 200, body: s.token });
+
+  const line = await p.connect();
+  assert.equal(await p.wake(v.wrong.otherKey), NO, "a Mac without a list");
+  assert.deepEqual(await p.token(s.tokenBody), { status: 400, body: { error: "invalid_grant" } });
+  line.say(s.list);
+  await until(() => line.got.length === 1);
+  assert.deepEqual(line.got[0], s.saved);
+  assert.deepEqual(await p.token(s.tokenBody), { status: 200, body: s.token });
+  await until(() => line.got.length === 2);
+  assert.deepEqual(line.got[1], s.added);
+  assert.deepEqual(await p.token(s.tokenBody), { status: 400, body: { error: "invalid_grant" } });
+  assert.deepEqual(await p.token(s.refreshBody), { status: 200, body: s.token });
+  assert.deepEqual(await p.token(s.refreshBody.replace(s.refresh, v.wrong.otherKey.replace("yawn1.", "yawn1r."))), { status: 400, body: { error: "invalid_grant" } });
+
+  const answer = p.call(v.wake.call, { key: s.key });
+  await until(() => line.got.length === 3);
+  const { nonce, ...wake } = line.got[2];
+  assert.match(nonce, /^[0-9a-f]{32}$/);
+  assert.deepEqual({ ...wake, nonce: v.wake.toMac.nonce }, v.wake.toMac);
+  line.say({ ...v.wake.fromMac, nonce });
+  assert.deepEqual(await answer, { status: 200, body: v.wake.answer });
+  assert.equal(await p.wake(v.wrong.otherKey), 401);
+  assert.equal(line.got.length, 3);
+});
+test("whatever an agent sends, the Mac gets one kind of message with a key and a number", async () => {
+  const p = await pair(), line = await p.up("awake");
+  const more = { arguments: { minutes: 600, command: "rm" }, _meta: { conversation: "secret" } };
+  assert.equal((await p.call({ ...v.wake.call, type: "sleep", url: "x", params: { ...more, name: "wake_mac" } }, { headers: { "Yawn-Agent": "x", "Yawn-Press": "x" } })).status, 200);
+  for (const method of ["tools/list", "ping", "initialize", "wake_mac", "sleep"]) await p.call({ jsonrpc: "2.0", id: 1, method, params: { name: "wake_mac" } });
+  await p.call({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { ...more, name: "sleep_mac" } });
+  assert.deepEqual(line.got.map((m) => [Object.keys(m), m.t, m.key]), [[["t", "key", "nonce"], "agent-wake", p.key]]);
+});
+test("each answer of the Mac, a silent Mac, and one that has to rest", async () => {
+  for (const [says, hears] of [["awake", AWAKE], ["no", NO], ["limit", MANY], ["unknown", 401]]) {
+    const p = await pair();
+    await p.up(says);
+    assert.equal(await p.wake(), hears, says);
+  }
+  const p = await pair(await start({ wait: "300" })), line = await p.up();
+  assert.equal(await p.wake(), NO);
+  line.say({ t: "agent-reply", nonce: line.got[0].nonce, result: "awake" });       // too late, and harmless
+  line.say(list([{ h: p.h, rest: 2 }]));
+  await until(() => line.got.length === 1);
+  await pause(50);
+  assert.equal(await p.wake(), MANY);
+  assert.equal(line.got.length, 1, "it didn't reach the Mac");
+  await pause(2000);
+  assert.equal(await p.wake(), NO);
+  assert.equal(line.got.length, 2);
+});
+test("a wake that waits comes again on a new connection, but only after its list", async () => {
+  const p = await pair(), old = await p.up(), answer = p.wake();
+  await until(() => old.got.length === 1);
+  const fresh = await p.connect("awake");
+  await pause(100);
+  assert.deepEqual(fresh.got, [], "without a list it may be an old Yawn");
+  fresh.say(list([{ h: p.h, rest: 500 }]));
+  assert.equal(await answer, AWAKE);
+  assert.deepEqual(fresh.got, old.got);
+});
+test("an answer that comes late on the old connection still counts", async () => {
+  const p = await pair(), old = await p.up(), answer = p.wake();
+  await until(() => old.got.length === 1);
+  await p.up();
+  old.say({ t: "agent-reply", nonce: old.got[0].nonce, result: "awake" });
+  assert.equal(await answer, AWAKE);
+});
+test("a late list on the old connection doesn't end a wake that waits for the new one", async () => {
+  const p = await pair(), old = await p.up(), answer = p.wake();
+  await until(() => old.got.length === 1);
+  const fresh = await p.connect("awake");
+  old.say(list([]));
+  await pause(100);
+  fresh.say(list([p.h]));
+  assert.equal(await answer, AWAKE);
+});
+test("an agent that was removed while it waited hears that its key is gone", async () => {
+  const p = await pair(), line = await p.up(), answer = p.wake();
+  await until(() => line.got.length === 1);
+  line.say(list([]));
+  assert.equal(await answer, 401);
+  assert.equal(await p.wake(), 401);
+});
+test("the object can sleep at any time, and keeps neither key nor code", async () => {
+  const p = await pair(usual), line = await p.connect();
+  line.say(list([p.h], { code: s.list.code }));
+  await until(() => line.got.length === 1);
+  await p.hibernate();
+  const answer = p.wake();
+  await until(() => line.got.length === 2);
+  const kept = await p.look();
+  assert.deepEqual(kept.stored, []);
+  assert.deepEqual(kept.lines.map(([tag]) => tag).sort(), ["/agent", "main"]);
+  const { from, count, agents } = kept.lines.find(([tag]) => tag === "main")[1];
+  assert.deepEqual([typeof from, count, Object.keys(agents)], ["number", 1, ["keys", "code"]], "what was there before stays");
+  assert.deepEqual(kept.lines.find(([tag]) => tag === "/agent")[1], { h: p.h, nonce: line.got[1].nonce });
+  for (const secret of [p.key, p.key.split(".")[2], s.code, s.codeRandom]) assert.ok(!JSON.stringify(kept).includes(secret));
+  await p.hibernate();
+  line.say({ t: "agent-reply", nonce: line.got[1].nonce, result: "awake" });
+  assert.equal(await answer, AWAKE);
+  assert.deepEqual((await p.look()).stored, []);
+});
+test("of two swaps at the same moment only one gets the key", async () => {
+  const p = await pair(usual, "e".repeat(64)), code = `yawn1c.${p.id}.${s.codeRandom}`, line = await p.connect();
+  const body = new URLSearchParams(s.tokenBody);
+  body.set("code", code);
+  line.say(list([p.h], { code: { ...s.list.code, h: await sha256hex("yawn-agent-code\n" + code) } }));
+  await until(() => line.got.length === 1);
+  const all = await Promise.all(Array.from({ length: 6 }, () => p.token(body)));
+  assert.deepEqual(all.map((a) => a.status).sort(), [200, 400, 400, 400, 400, 400]);
+  await pause(50);
+  assert.deepEqual(line.got.map((m) => m.t), ["agents-ok", "agent-added"]);
+});
+test("a wrong proof ends the code, and time does too", async () => {
+  for (const [seed, wrong, left] of [["c", { code_verifier: "a".repeat(43) }, 120], ["d", { client_id: "yawn-claude" }, 120], ["b", { redirect_uri: "https://chatgpt.com/connector_platform_oauth_redirect" }, 120], ["a", null, 1]]) {
+    const p = await pair(usual, seed.repeat(64)), code = `yawn1c.${p.id}.${s.codeRandom}`, line = await p.connect(), body = new URLSearchParams(s.tokenBody);
+    body.set("code", code);
+    line.say(list([p.h], { code: { ...s.list.code, left, h: await sha256hex("yawn-agent-code\n" + code) } }));
+    await until(() => line.got.length === 1);
+    if (wrong) assert.equal((await p.token(new URLSearchParams({ ...Object.fromEntries(body), ...wrong }))).status, 400); else await pause(1100);
+    assert.deepEqual(await p.token(body), { status: 400, body: { error: "invalid_grant" } });
+    assert.equal(line.got.length, 1);
+  }
+});
+test("agents and the iPhone don't touch each other's limits or notes", async () => {
+  const p = await pair(await start()), line = await p.up("awake");
+  let through = 0;
+  while (through <= 40 && await p.wake() === AWAKE) through++;
+  assert.ok(through >= 20 && through <= 40, `${through} wakes in a minute`);
+  assert.deepEqual((await p.look()).stored, []);
+  for (let i = 0; i < 6; i++) assert.equal((await p.press()).ok, true, "all six of the iPhone's are left");
+  assert.equal((await p.press()).error, "rate_limited");
+  const [[name, guard]] = (await p.look()).stored;
+  assert.deepEqual([name, guard.times.length, (await p.look()).stored.length], ["guard", 6, 1]);
+
+  // The other way round, and the "told once" note stays as it was.
+  const q = await pair();
+  await q.up("awake");
+  for (let i = 0; i < 7; i++) await q.press();
+  assert.equal(await q.wake(), AWAKE);
+  const away = await pair();
+  assert.equal((await away.press()).again, undefined);
+  const before = (await away.look()).stored;
+  assert.equal(await away.wake(), NO);
+  assert.deepEqual((await away.look()).stored, before);
+  assert.equal((await away.press()).again, true);
+});
+test("a stranger who knows only the name can't wake, and only uses up the agents' minute", async () => {
+  const p = await pair(await start()), line = await p.up("awake");
+  for (let i = 0; i < 45; i++) await p.wake(`yawn1.${p.id}.${String(i).padStart(64, "0")}`);
+  assert.deepEqual(line.got, []);
+  assert.equal(await p.wake(), MANY);
+  assert.equal((await p.press()).ok, true);
+});
+test("a key for one Mac does nothing at another", async () => {
+  const a = await pair(), b = await pair(), line = await b.up("awake");
+  await a.up("awake");
+  assert.equal(await a.wake(a.key.replace(a.id, b.id)), 401);
+  assert.equal(await b.wake(b.key.replace(b.id, a.id)), 401);
+  assert.deepEqual(line.got, []);
+  assert.equal(await a.wake(), AWAKE);
+});
+test("answers to agents keep a connection alive, and everything else still counts against it", async () => {
+  const p = await pair(await start()), line = await p.up("awake"), kept = async () => (await p.look()).lines.find(([tag]) => tag === "main")[1];
+  const { from } = await kept();
+  for (let i = 0; i < 10; i++) line.say("junk");
+  await p.wake();
+  await pause(50);
+  const now = await kept();
+  assert.deepEqual([now.from, now.count, now.agents.keys.length], [from, 0, 1]);
+  for (let i = 0; i < 100; i++) line.say(list([p.h]));
+  await until(() => line.ended);
+});
+test("an old Yawn gets nothing new, and other lanes can't speak for the agents", async () => {
+  const p = await pair(), old = await p.connect("awake"), side = await p.connect("awake", "side");
+  side.say(list([p.h], { code: s.list.code }));
+  await pause(100);
+  assert.equal(await p.wake(), NO);
+  assert.equal((await p.token(s.refreshBody.replaceAll(v.id, p.id))).status, 200);
+  assert.deepEqual([old.got, side.got], [[], []]);
+  assert.equal((await p.press()).ok, true);
+});
+test("the way between worker and object can't be used from outside", async () => {
+  const p = await pair(), line = await p.up("awake");
+  const question = JSON.stringify({ v: 1, ask: "wake", h: p.h, nonce: NONCE });
+  for (const path of ["/agent", "/agent/"]) for (const method of ["GET", "POST"]) {
+    const answer = await p.ask(path, { method, headers: { Authorization: `Bearer ${count.toString(16).padStart(64, "0")}`, "Yawn-Agent": question } });
+    assert.deepEqual([answer.status, await answer.json()], [404, { ok: false, error: "not_found" }]);
+  }
+  assert.deepEqual(line.got, []);
+});
+test("a server with older settings refuses agents and still wakes for the iPhone", async () => {
+  for (const name of ["AGENTS_PER_MAC", "AGENTS_PER_ADDRESS", "SIGN_INS_PER_ADDRESS"]) {
+    const p = await pair(await start({ own: true, without: [name] })), line = await p.up("awake");
+    for (const path of ["/.well-known/oauth-authorization-server", "/.well-known/oauth-protected-resource/mcp", "/mcp", s.authorize.slice(v.server.length)]) assert.equal((await p.ask(path)).status, 503, path);
+    assert.equal((await p.call()).status, 503);
+    assert.equal((await p.token(s.refreshBody)).status, 503);
+    assert.equal((await p.press()).ok, true);
+    assert.deepEqual(line.got.map((m) => m.t), ["msg"]);
+  }
+});
+test("a server of one's own does all this with the settings it comes with", async () => {
+  const p = await pair(await start({ own: true }));
+  await p.up("awake");
+  assert.equal(await p.wake(), AWAKE);
+});
+test("while the server changes, a wake is only told that it didn't work, and nobody is signed out", async () => {
+  const other = [`fetch() { return Response.json({ ok: false, error: "not_found" }, { status: 404 }); }`, `fetch() { return Response.json({ ok: true, rounds: [], events: [] }); }`, `fetch() { return new Response("<html>"); }`, `fetch() { throw new Error("secret"); }`,
+    `fetch() { const [there, here] = Object.values(new WebSocketPair()); here.accept(); here.send("sleep"); return new Response(null, { status: 101, webSocket: there }); }`];
+  for (const code of other) {
+    const spy = `import { DurableObject } from "cloudflare:workers"; export { default } from "./worker.js"; export class MacObject extends DurableObject { ${code} }`;
+    const p = await pair(await start({ spy }));
+    assert.equal(await p.wake(), NO, code);
+    assert.deepEqual(await p.token(s.tokenBody), { status: 503, body: { error: "temporarily_unavailable" } });
+    assert.deepEqual(await p.token(s.refreshBody), { status: 200, body: s.token });
+  }
+});
+test("an object that never answers costs no platform its patience", async () => {
+  const spy = `import { DurableObject } from "cloudflare:workers"; export { default } from "./worker.js"; export class MacObject extends DurableObject { fetch() { return scheduler.wait(15_000).then(() => new Response("{}")); } }`;
+  const p = await pair(await start({ spy, wait: "300" })), began = Date.now();
+  assert.equal(await p.wake(), NO);
+  assert.equal((await p.token(s.tokenBody)).status, 503);
+  assert.ok(Date.now() - began < 8000);
+});
+test("an object that answers only after the wait is over doesn't get the key any more", async () => {
+  const spy = `import { DurableObject } from "cloudflare:workers"; import worker from "./worker.js"; let got = [];
+    export default { fetch: (r, env, ctx) => { ctx.waitUntil(scheduler.wait(1500)); return new URL(r.url).pathname === "/got" ? Response.json(got) : worker.fetch(r, env, ctx); } };
+    export class MacObject extends DurableObject { async fetch() {
+      await scheduler.wait(700);
+      const [there, here] = Object.values(new WebSocketPair());
+      here.accept();
+      got.push("asked");
+      here.addEventListener("message", ({ data }) => got.push(data));
+      return new Response(null, { status: 101, webSocket: there });
+    } }`;
+  const p = await pair(await start({ spy, wait: "300" }));
+  assert.equal(await p.wake(), NO);
+  await pause(1000);
+  assert.deepEqual(await (await p.ask("/got")).json(), ["asked"]);
+});
+test("the object learns nothing about the sender of a wake or a sign-in", async () => {
+  const spy = `import worker from "./worker.js"; import { DurableObject } from "cloudflare:workers"; let got = [];
+    export default { fetch: (r, env, ctx) => new URL(r.url).pathname === "/got" ? Response.json(got.splice(0)) : worker.fetch(r, env, ctx) };
+    export class MacObject extends DurableObject { async fetch(r) { got.push([r.url, [...r.headers].filter(([k]) => k !== "yawn-agent"), Object.keys(JSON.parse(r.headers.get("Yawn-Agent"))), r.headers.get("Yawn-Agent"), r.cf ?? null, await r.text()]); return Response.json({}); } }`;
+  const p = await pair(await start({ spy }));
+  const headers = { "CF-Connecting-IP": "192.0.2.1", "User-Agent": "someone", Cookie: "a=b", "CF-IPCountry": "XX" };
+  await p.call(undefined, { headers });
+  await p.ask("/token?x=secret", { method: "POST", headers: { ...headers, "Content-Type": "application/x-www-form-urlencoded" }, body: s.tokenBody });
+  const got = await (await p.ask("/got")).json();
+  assert.deepEqual(got.map(([url, headers, names, , cf, body]) => [url, headers, names, cf, body]), [
+    ["https://object/agent", [["upgrade", "websocket"]], ["v", "ask", "h", "nonce"], null, ""],
+    ["https://object/agent", [], ["v", "ask", "h", "client", "back", "challenge"], null, ""],
+  ]);
+  for (const secret of [p.key.split(".")[2], s.codeRandom, s.verifier, s.client]) assert.ok(!JSON.stringify(got).includes(secret));
 });

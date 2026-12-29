@@ -14,12 +14,17 @@
   // An address can be a whole office. A Mac and its iPhone only need a few requests, even on a bad connection. Requests
   // from iPhones have a limit of their own, so many Macs that reconnect at the same time don't use it up. PER_NETWORK
   // is for a whole IPv6 /48.
+  // The last three are for agents (Claude, ChatGPT, Grok Bot) that wake the Mac, so that these never use up what the
+  // iPhone needs. Everybody's agents come from a few addresses of their makers, so that limit is high.
   // Each namespace_id only has to differ from those of the other workers in the same Cloudflare account.
   "ratelimits": [
     { "name": "PER_ADDRESS", "namespace_id": "929601", "simple": { "limit": 60, "period": 60 } },
     { "name": "PRESSES_PER_ADDRESS", "namespace_id": "929603", "simple": { "limit": 60, "period": 60 } },
     { "name": "PER_NETWORK", "namespace_id": "929604", "simple": { "limit": 600, "period": 60 } },
-    { "name": "PER_MAC", "namespace_id": "929602", "simple": { "limit": 30, "period": 60 } }
+    { "name": "PER_MAC", "namespace_id": "929602", "simple": { "limit": 30, "period": 60 } },
+    { "name": "AGENTS_PER_MAC", "namespace_id": "929605", "simple": { "limit": 20, "period": 60 } },
+    { "name": "AGENTS_PER_ADDRESS", "namespace_id": "929606", "simple": { "limit": 300, "period": 60 } },
+    { "name": "SIGN_INS_PER_ADDRESS", "namespace_id": "929607", "simple": { "limit": 60, "period": 60 } }
   ]
   // For a private test only, add `--var TEST_MODE:1` to `wrangler dev` or `wrangler deploy`. It lets a Mac ask for timed test
   // wakes. The next deploy without it turns it off again.

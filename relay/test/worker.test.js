@@ -31,7 +31,7 @@ async function start(which, { vars = {}, spy = "", wait = "20_000", soon = "10 *
   const module = (path, contents) => ({ type: "ESModule", path: src + path, contents });
   const mf = new Miniflare(convertV4MiniflareOptions({
     name: "relay", host: "127.0.0.1", cf: false, compatibilityDate: "2026-12-01", modulesRoot: src,
-    modules: [...(spy ? [module("spy.js", spy)] : []), ...["worker.js", "core.js", "protocol.js"].map((name) => module(name, fs.readFileSync(src + name, "utf8").replace("REPLY_WAIT = 20_000", `REPLY_WAIT = ${wait}`).replace("SOON = 10 * 60_000", `SOON = ${soon}`).replaceAll(" 60_000", ` ${minute}`)))],
+    modules: [...(spy ? [module("spy.js", spy)] : []), ...["worker.js", "core.js", "protocol.js", "agents.js", "oauth.js", "mcp.js"].map((name) => module(name, fs.readFileSync(src + name, "utf8").replace("REPLY_WAIT = 20_000", `REPLY_WAIT = ${wait}`).replace("SOON = 10 * 60_000", `SOON = ${soon}`).replaceAll(" 60_000", ` ${minute}`)))],
     durableObjects: { MAC: { className: "MacObject", useSQLite: true } },
     ratelimits: Object.fromEntries(ratelimits.map(({ name, ...rest }) => [name, rest])),
     bindings: { ...own, ...vars },
@@ -325,7 +325,7 @@ test("the public server is a worker of its own, without test settings or a worke
 // own server.
 test("a server of one's own is complete without the rest of the project, and has nothing of ours in it", () => {
   const relay = new URL("../", import.meta.url), read = (name) => fs.readFileSync(new URL(name, relay), "utf8");
-  for (const name of ["wrangler.jsonc", "package.json", "src/worker.js", "src/core.js", "src/protocol.js"]) {
+  for (const name of ["wrangler.jsonc", "package.json", "src/worker.js", "src/core.js", "src/protocol.js", "src/agents.js", "src/oauth.js", "src/mcp.js"]) {
     assert.doesNotMatch(read(name), /getyawn|account_id|\.workers\.dev/, name);
     for (const [, from] of read(name).matchAll(/^import .* from "(.*)";$/gm)) assert.match(from, /^(\.\/[a-z]+\.js|cloudflare:workers)$/);
   }
