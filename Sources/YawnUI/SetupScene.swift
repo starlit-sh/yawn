@@ -25,7 +25,8 @@ enum SetupPicture: Hashable {
     /// Yawn may keep the Mac awake, but no agent is connected.
     case notConnected
     /// The last page. `phone` is whether the iPhone can wake the Mac, or nil if this Yawn has no iPhone step.
-    case ready(phone: Bool?)
+    /// `startsWork` is whether the line about it says how to start an agent.
+    case ready(phone: Bool?, startsWork: Bool = true)
 
     struct Agent: Hashable { var kind: AgentKind, isOn: Bool }
     struct Waker: Hashable { var platform: WakePlatform, isOn: Bool }
@@ -167,7 +168,7 @@ struct SetupScene: View {
         case claudeX, claudeY, claudeCord, codexX, codexY, codexCord, grokX, grokY, grokCord
         case antigravityX, antigravityY, antigravityCord, opencodeX, opencodeY, opencodeCord, cardWidth
         case phoneY, phonePulse, bigPhone, bigScreen, phoneSwitch
-        case macLine, phoneLine, menuBarLine, smallLid
+        case macLine, phoneLine, lastLine, smallLid
         case laptopSize, waker1, waker2, waker3, wakerCord1, wakerCord2, wakerCord3, wakerSize1, wakerSize2, wakerSize3
     }
 
@@ -222,6 +223,7 @@ struct SetupScene: View {
 
     /// What the last page says about the iPhone.
     @ObservationIgnored private var phoneWakes: Bool?
+    @ObservationIgnored private var startsWork = true
     /// The last page with agents. Their cards and cords stay as they were there while they leave.
     @ObservationIgnored private var agents = SetupPicture.noAgents
     /// The same for the page about agents in the cloud.
@@ -257,7 +259,7 @@ struct SetupScene: View {
             case .phoneSwitch: Spring(0, 260, 17)
             case .check: Spring(0, 190, 15)
             case .claudeCord, .codexCord, .grokCord, .antigravityCord, .opencodeCord, .wakerCord1, .wakerCord2, .wakerCord3: Spring(0, 170, 18)
-            case .macLine, .phoneLine, .menuBarLine: Spring(0, 230, 16)
+            case .macLine, .phoneLine, .lastLine: Spring(0, 230, 16)
             case .smallLid: Spring(0, 110, 12)
             default: Spring(0)
             }
@@ -313,7 +315,7 @@ struct SetupScene: View {
 
     private static func ready(_ pillow: (x: Double, y: Double, size: Double)) -> [Part: Double] {
         [.x: pillow.x, .y: pillow.y, .size: pillow.size, .tilt: 2, .left: 1, .right: 1, .lookX: -0.9, .lookY: -0.8,
-         .macLine: 1, .phoneLine: 1, .menuBarLine: 1, .smallLid: 0.55]
+         .macLine: 1, .phoneLine: 1, .lastLine: 1, .smallLid: 0.55]
     }
 
     /// The one on the screen.
@@ -466,11 +468,11 @@ struct SetupScene: View {
 
     /// The pillow drops out of the window and comes up from below, much bigger. Then the lines come, and it looks at each one.
     private func comeUp() {
-        guard case .ready(let phone) = scene else { return }
+        guard case .ready(let phone, let startsWork) = scene else { return }
         let there = springs, isFirst = now == 0
         change(.x, .size, .tilt, .lookX, .lookY) { $0.target = $0.x }
         change(.y) { ($0.stiffness, $0.damping, $0.target, $0.speed) = (30, 0, 800, -350) }
-        change(.macLine, .phoneLine, .menuBarLine) { ($0.x, $0.speed, $0.target) = (0, 0, 0) }
+        change(.macLine, .phoneLine, .lastLine) { ($0.x, $0.speed, $0.target) = (0, 0, 0) }
         change(.smallLid) { $0.target = 0.9; $0.settle() }
         if isFirst { change(.y) { ($0.x, $0.speed) = (800, 0) } }       // nobody has seen the old one
 
@@ -481,7 +483,7 @@ struct SetupScene: View {
             change(.y) { ($0.stiffness, $0.damping, $0.x, $0.speed, $0.target) = (120, 18, 760, 0, there[Part.y.rawValue].target) }
             clock.after(0.27) { [weak self] in self?.change(.squash) { $0.speed += 3 } }
         }
-        let rows = LastPage.rows(phone: phone != nil)
+        let rows = LastPage.rows(phoneWakes: phone, startsWork: startsWork)
         for (i, row) in rows.enumerated() {
             clock.after(LastPage.start(i)) { [weak self] in self?.lookAt(row) }
         }
@@ -496,7 +498,7 @@ struct SetupScene: View {
         let (part, x, y) = switch row {
         case .mac: (Part.macLine, -0.3, -1.0)
         case .phone: (Part.phoneLine, -0.8, -0.75)
-        case .menuBar: (Part.menuBarLine, -1.0, -0.3)
+        case .menuBar, .wakes: (Part.lastLine, -1.0, -0.3)
         }
         change(part) { $0.target = 1 }
         change(.lookX) { $0.target = x }
@@ -740,16 +742,17 @@ struct SetupScene: View {
 
     /// The small pictures in front of the lines. They also shrink away when the page goes.
     private func drawLastPage(in c: GraphicsContext, _ ink: Color) {
-        if case .ready(let phone) = scene { phoneWakes = phone }
-        let rows = LastPage.rows(phone: phoneWakes != nil)
+        if case .ready(let phone, let starts) = scene { (phoneWakes, startsWork) = (phone, starts) }
+        let rows = LastPage.rows(phoneWakes: phoneWakes, startsWork: startsWork)
         for (row, y) in zip(rows, LastPage.middles(rows, textScale)) {
-            let grown = self[row == .mac ? .macLine : row == .phone ? .phoneLine : .menuBarLine]
+            let grown = self[row == .mac ? .macLine : row == .phone ? .phoneLine : .lastLine]
             guard grown > 0.02 else { continue }
             let c = c.at(LastPage.middle, y, scale: grown)
             switch row {
             case .mac: LastPage.laptop(in: c, open: self[.smallLid])
             case .phone: if phoneWakes == true { LastPage.phone(in: c) } else { LastPage.noPhone(in: c, ink: ink) }
             case .menuBar: LastPage.menuBar(in: c)
+            case .wakes: LastPage.closedLaptop(in: c)
             }
         }
     }

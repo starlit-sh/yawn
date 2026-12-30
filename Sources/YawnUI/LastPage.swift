@@ -4,9 +4,18 @@ import YawnCore
 /// The last page of setup: what Yawn can do now, one line each. `SetupView` writes the lines, and `Stage` draws the small
 /// picture in front of each one. This is what both have to know.
 enum LastPage {
-    enum Row { case mac, phone, menuBar }
+    enum Row { case mac, phone, menuBar, wakes }
 
-    static func rows(phone: Bool) -> [Row] { phone ? [.mac, .phone, .menuBar] : [.mac, .menuBar] }
+    /// `phoneWakes` is nil if this Yawn has no iPhone step. If the row about the iPhone says how to start an agent
+    /// (`startsWork`), a last one says how the Mac wakes up. There is no room for a fourth, so the menu bar isn't
+    /// mentioned then.
+    static func rows(phoneWakes: Bool?, startsWork: Bool = true) -> [Row] {
+        switch phoneWakes {
+        case nil: [.mac, .menuBar]
+        case false?: [.mac, .phone, .menuBar]
+        case true?: [.mac, .phone, startsWork ? .wakes : .menuBar]
+        }
+    }
 
     static let left = 44.0, top = 58.0, gap = 16.0, indent = 68.0
     static let title = (size: 50.0, line: 49.0, most: 1.05, gap: 22.0)
@@ -26,7 +35,7 @@ enum LastPage {
     }
 
     /// Larger words need more room, so the pillow makes some.
-    static func pillow(_ textScale: Double) -> (x: Double, y: Double, size: Double) { textScale > 1.15 ? (554, 416, 405) : (548, 402, 420) }
+    static func pillow(_ textScale: Double) -> (x: Double, y: Double, size: Double) { textScale > 1 ? (554, 424, 405) : (548, 402, 420) }
 
     /// How long the old pillow needs to drop out of the window, and when each line comes after the page has begun.
     static let drop = 0.34
@@ -42,6 +51,13 @@ enum LastPage {
     static func laptop(in context: GraphicsContext, open: Double) {
         let c = context.at(0, -5), height = max(1, 34 * open)
         c.box(.init(x: -18, y: 7 - height, width: 36, height: height), radius: 4, fill: .white, edge: edge)
+        c.line(base, 2 * edge)
+        c.fill(base, with: .color(.white))
+        c.line(Path(svg: "M-13 16H13"), 3)
+    }
+    /// The same without its screen, and in the middle.
+    static func closedLaptop(in context: GraphicsContext) {
+        let c = context.at(0, -16)
         c.line(base, 2 * edge)
         c.fill(base, with: .color(.white))
         c.line(Path(svg: "M-13 16H13"), 3)

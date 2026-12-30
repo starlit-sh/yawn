@@ -27,14 +27,14 @@ import YawnCore
             .map(\.label).filter { !$0.isEmpty }
     }
 
-    private static let title = "Yawn is ready", menuBar = "Yawn is in your menu bar", starts = "To start work from your iPhone, "
+    private static let title = "Yawn is ready", menuBar = "Yawn is in your menu bar", tap = "Your Mac wakes up when you tap Wake Mac on your iPhone", starts = "To start work from your iPhone, "
     private static func awake(_ who: String) -> String { "Your closed Mac stays awake while \(who) is working" }
     private static let notConnected = "Yawn isn’t connected to Claude Code or Codex yet"
     private static let sleeps = "Your Mac will sleep when you close the lid, even if an agent is working."
     private static let mightSleep = "Your Mac might sleep when you close the lid, even if an agent is working."
 
     @Test func namesOnlyConnectedAgents() {
-        let both = [Self.title, Self.awake("Claude Code or Codex"), "\(Self.starts)turn on Remote Control in both", "Open Claude", "Open ChatGPT", Self.menuBar, "Done"]
+        let both = [Self.title, Self.awake("Claude Code or Codex"), "\(Self.starts)turn on Remote Control in both", "Open Claude", "Open ChatGPT", Self.tap, "Done"]
         #expect(read(fake()) == both && read(fake(), scale: 1.3) == both)
         #expect(read(fake([.codex: .notNeeded]))[1] == Self.awake("Claude Code"))
         #expect(read(fake([.claude: .notNeeded]))[1] == Self.awake("Codex"))
@@ -70,6 +70,41 @@ import YawnCore
         #expect(phone(trouble) == ["Your iPhone might not wake it", "Set up your iPhone"])
         trouble.settings.enabled = false
         #expect(phone(trouble) == ["Your iPhone might not wake your Mac", "Set up your iPhone"])
+    }
+
+    /// Only if it is true now. Where the line about the iPhone already says it, nothing says it again.
+    @Test func saysWhatWakesTheMac() {
+        func lines(_ change: (FakeController) -> Void = { _ in }, _ steps: [SetupStep: StepState] = [:]) -> [String] {
+            let fake = fake(steps)
+            change(fake)
+            return read(fake).dropLast()
+        }
+        #expect(lines().last == Self.tap && lines({ $0.settings.enabled = false }).last == Self.tap)
+        for trouble in [PhoneTrouble.network, .noKey, .vpnOrCable] { #expect(lines { $0.phoneTrouble = trouble }.last == Self.menuBar) }
+        #expect(lines({ $0.phoneIsTaken = true }).last == Self.menuBar && lines({ $0.settings.wakesFromPhone = false }).last == Self.menuBar)
+        #expect(lines({ _ in }, [.phone: .waiting]).last == Self.menuBar && lines({ _ in }, [.phone: .notNeeded]).last == Self.menuBar)
+        #expect(lines({ _ in }, [.claude: .notNeeded, .codex: .notNeeded, .grok: .done]) == [Self.title, Self.awake("Grok Build"), Self.tap, Self.menuBar])
+    }
+
+    /// Only an iPhone that has just woken the Mac by opening an app does that for sure. Tapping Wake Mac always works. An agent
+    /// that isn't connected isn't named.
+    @Test(arguments: [false, true], [([:], "Claude or ChatGPT"), ([.claude: .notNeeded], "ChatGPT"), ([.claude: .waiting], "ChatGPT"), ([.codex: .failed("No.")], "Claude"),
+                                     ([.claude: .notNeeded, .codex: .notNeeded, .grok: .done], "Grok Build")] as [([SetupStep: StepState], String)])
+    func namesTheAppOnlyIfItWakesTheMac(usesCode: Bool, agents: ([SetupStep: StepState], String)) async throws {
+        let fake = fake(agents.0)
+        fake.phoneShowsList = !usesCode
+        let flow = SetupFlow(controller: fake, pace: quick, page: .phone)
+        flow.showForPicture(part: .automate, usesCode: usesCode, showsList: !usesCode)
+        #expect(flow.wakes?.replacing("\n", with: " ") == Self.tap)
+        fake.lastPhoneAutomation = Date()
+        try await wait("the automation came") { flow.page == .finish }
+        let line = usesCode ? Self.tap : "Your Mac wakes up when you open \(agents.1) on your iPhone"
+        for scale in [1, 1.1, 1.15, 1.2, 1.3] {
+            let page = SetupView(flow: flow, settled: true) {}.environment(\.textScale, scale)
+            #expect(Accessible.elements(page).filter { $0.label == line }.count == 1)
+            #expect(touching(page, scale) == nil)
+        }
+        flow.close()
     }
 
     /// What the iPhone needs before it can start an agent, and only for the agents that Yawn is connected to.
@@ -343,7 +378,7 @@ import YawnCore
 
     // MARK: - The picture
 
-    private static let looks = [SetupPicture.ready(phone: true), .ready(phone: false), .ready(phone: nil)]
+    private static let looks = [SetupPicture.ready(phone: true), .ready(phone: true, startsWork: false), .ready(phone: false), .ready(phone: nil)]
 
     /// Whatever was there before, everything is in its place in the end, and nothing is left over.
     @Test func thePillowComesUpFromBelow() {
@@ -387,28 +422,29 @@ import YawnCore
         terminal.claudeIsInTerminal = true
         noApp.codexIsInTerminal = true
         off.settings.enabled = false
-        for fake in [fake(), fake([.phone: .waiting]), fake([.phone: .notNeeded]), fake([.codex: .notNeeded]), fake([.claude: .notNeeded]), terminal, noApp, off] {
-            let flow = SetupFlow(controller: fake, page: .finish)
-            let elements = Accessible.elements(SetupView(flow: flow, settled: true) {}.environment(\.textScale, scale)).filter { !$0.label.isEmpty }
-            let pillow = Stage.pillow(in: .ready(phone: nil), textScale: scale), unit = pillow.size / Shapes.box
-            let outline = CGAffineTransform(translationX: pillow.x, y: pillow.y + (433 - 256) * unit).rotated(by: pillow.tilt * .pi / 180)
-                .scaledBy(x: unit, y: unit).translatedBy(x: -256, y: -433)
-            let star = Shapes.star.applying(.init(translationX: Shapes.starPlace.x, y: Shapes.starPlace.y))
-            var shape = Path()
-            for path in [Shapes.pillow, star] { shape.addPath(path); shape.addPath(path.strokedPath(.init(lineWidth: 36, lineJoin: .round))) }
-            let drawn = shape.applying(outline)
-            #expect(elements.count >= 4)
-            for element in elements {
-                let room = element.frame.insetBy(dx: -8, dy: -4)
-                #expect(CGRect(origin: .zero, size: SetupView.size).contains(room), "\(element.label)")
-                for x in stride(from: room.minX, through: room.maxX, by: 3) {
-                    for y in stride(from: room.minY, through: room.maxY, by: 3) where drawn.contains(.init(x: x, y: y)) {
-                        Issue.record("\(element.label) touches the pillow at \(x), \(y)")
-                        return
-                    }
-                }
-            }
+        let newer = fake([.claude: .notNeeded, .codex: .notNeeded, .grok: .done, .antigravity: .done])
+        for fake in [fake(), fake([.phone: .waiting]), fake([.phone: .notNeeded]), fake([.codex: .notNeeded]), fake([.claude: .notNeeded]), terminal, noApp, off, newer] {
+            #expect(touching(SetupView(flow: SetupFlow(controller: fake, page: .finish), settled: true) {}.environment(\.textScale, scale), scale) == nil)
         }
+    }
+
+    /// The first words on the last page that touch the pillow or leave the window.
+    private func touching(_ page: some View, _ scale: Double) -> String? {
+        let elements = Accessible.elements(page).filter { !$0.label.isEmpty }
+        #expect(elements.count >= 4)
+        let pillow = Stage.pillow(in: .ready(phone: nil), textScale: scale), unit = pillow.size / Shapes.box
+        let outline = CGAffineTransform(translationX: pillow.x, y: pillow.y + (433 - 256) * unit).rotated(by: pillow.tilt * .pi / 180)
+            .scaledBy(x: unit, y: unit).translatedBy(x: -256, y: -433)
+        let star = Shapes.star.applying(.init(translationX: Shapes.starPlace.x, y: Shapes.starPlace.y))
+        var shape = Path()
+        for path in [Shapes.pillow, star] { shape.addPath(path); shape.addPath(path.strokedPath(.init(lineWidth: 36, lineJoin: .round))) }
+        let drawn = shape.applying(outline)
+        return elements.first { element in
+            let room = element.frame.insetBy(dx: -8, dy: -4)
+            return !CGRect(origin: .zero, size: SetupView.size).contains(room) || stride(from: room.minX, through: room.maxX, by: 3).contains { x in
+                stride(from: room.minY, through: room.maxY, by: 3).contains { drawn.contains(.init(x: x, y: $0)) }
+            }
+        }?.label
     }
 
     /// Each picture is in the middle of its line.
@@ -417,7 +453,7 @@ import YawnCore
             let fake = fake([.phone: phone])
             let flow = SetupFlow(controller: fake, page: .finish)
             let lines = Accessible.elements(SetupView(flow: flow, settled: true) {}.environment(\.textScale, scale)).filter { $0.label.hasPrefix("You") || $0.label.hasPrefix("To start") || $0.label == Self.menuBar }
-            let middles = LastPage.middles(LastPage.rows(phone: phone == .done), scale)
+            let middles = LastPage.middles(LastPage.rows(phoneWakes: phone == .done ? true : nil), scale)
             #expect(lines.count == middles.count)
             for (line, middle) in zip(lines, middles) { #expect(abs(line.frame.midY - middle) < 1.5, "\(line.label)") }
         }

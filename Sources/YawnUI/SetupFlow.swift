@@ -200,6 +200,17 @@ import YawnCore
         return RemoteStart(connected.filter(AgentKind.main.contains), inTerminal: { [controller] in $0 == .claude ? controller.claudeIsInTerminal : controller.codexIsInTerminal })
     }
 
+    /// The iPhone's automation woke this Mac in this visit. Before that, nobody knows whether the iPhone has it. The Wake
+    /// Mac that comes with the code never says whether it was a tap, so with that one nobody ever knows.
+    private(set) var appWakes = false
+
+    /// What wakes the Mac, or nil while the iPhone can't. Only an app of an agent that is connected is named.
+    var wakes: String? {
+        guard phone == .works else { return nil }
+        let main = connected.filter(AgentKind.main.contains), apps = (main.isEmpty ? connected : main).prefix(2).map(RemoteStart.app)
+        return "Your Mac wakes up when you \(appWakes && !apps.isEmpty ? "open\n\(apps.listed("or"))" : "tap\nWake Mac") on your iPhone"
+    }
+
     /// The pages with a progress star.
     var pages: [Page] {
         if isPhoneAgain { return [] }
@@ -708,7 +719,10 @@ import YawnCore
         case .agents where agentsAreDone: finish("Connected.", after: pace.look)
         case .phone where controller.steps[.phone] == .notNeeded: leave()
         case .phone where phonePart == .find || phonePart == .automate:
-            if controller.lastPhoneAutomation != automationBefore { finish(PhoneWords.works) }     // another tap only counts if Wake Mac came with the code
+            if controller.lastPhoneAutomation != automationBefore {     // another tap only counts if Wake Mac came with the code
+                appWakes = !usesCode
+                finish(PhoneWords.works)
+            }
             else if showsList, !controller.phoneShowsList { showsList = false; show(.find) }       // there is a pop-up now instead of the list
         case .phone where isDone(.phone) && phonePart != .again && controller.phoneShowsList && !saidNothing: showSwitch()
         case .phone where isDone(.phone) && (phonePart != .again || newKey == .wanted): finish(works)

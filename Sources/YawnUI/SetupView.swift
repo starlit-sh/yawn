@@ -92,7 +92,7 @@ struct SetupView: View {
             case .notAllowed: return .notAllowed
             // The cards of what is on this Mac, unplugged like on the page about the agents.
             case .notConnected: return flow.present.isEmpty ? .notConnected : .agents(flow.present.map { .init(kind: $0, isOn: false) })
-            case .ready: return .ready(phone: flow.phone.map { $0 == .works })
+            case .ready: return .ready(phone: flow.phone.map { $0 == .works }, startsWork: flow.remoteStart != nil)
             }
         }
     }
@@ -410,12 +410,12 @@ struct SetupView: View {
 
     /// `Stage` draws the picture in front of each line.
     private var ready: some View {
-        let rows = LastPage.rows(phone: flow.phone != nil)
+        let rows = LastPage.rows(phoneWakes: flow.phone.map { $0 == .works }, startsWork: flow.remoteStart != nil)
         return VStack(alignment: .leading, spacing: 0) {
             title("Yawn is ready", LastPage.title.size, line: LastPage.title.line, tracking: -1, width: 500).padding(.bottom, LastPage.title.gap)
             ForEach(Array(rows.enumerated()), id: \.element) { i, row in
                 HStack(spacing: 10) {
-                    Lines(words(row), LastPage.text.size, 800, line: LastPage.text.line, width: 600, most: row == .phone && flow.remoteStart != nil ? 1.12 : 1.3)
+                    Lines(words(row), LastPage.text.size, 800, line: LastPage.text.line, width: 600, most: row == .wakes || row == .phone && flow.phone == .works ? 1.12 : 1.3)
                     if row == .phone, flow.phone == .notYet || flow.phone == .unsure {
                         Button("Set up") { flow.setUpPhone() }.buttonStyle(QuietButton()).fixedSize()
                             .environment(\.textScale, min(textScale, 1.12))
@@ -456,13 +456,14 @@ struct SetupView: View {
         case .mac: "Your closed Mac stays awake while\n\(flow.connected.count > 2 ? "an agent" : flow.connected.names("or")) is working"
         case .phone:
             switch flow.phone {
-            case .works: flow.remoteStart?.words ?? "Your iPhone can wake \(mac)"
+            case .works: flow.remoteStart?.words ?? flow.wakes ?? ""
             case .unsure: "Your iPhone might not wake \(mac)"
             case .later where flow.controller.phoneTrouble == .vpnOrCable: "Your iPhone can’t wake \(mac)\nover a VPN or network cable"
             case .later: "Your iPhone can’t wake \(mac) right now"
             case .notYet, nil: "Your iPhone can’t wake \(mac) yet"
             }
         case .menuBar: "Yawn is in your menu bar"
+        case .wakes: flow.wakes ?? ""
         }
     }
 
