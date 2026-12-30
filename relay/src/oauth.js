@@ -115,12 +115,14 @@ async function question({ crowded, ask, address }, id, q) {
 // The one-time code from Yawn becomes the key. The Mac made the key already. It gave the browser one half of what it is
 // made of (the code) and this server the other (the salt).
 async function swap(f, server) {
-  if (!f.code || !f.redirect_uri || !isText(f.client_id, 512) || !/^[A-Za-z0-9._~-]{43,128}$/.test(f.code_verifier ?? "")) return refuse("invalid_request");
+  if (!f.code || f.redirect_uri === "" || !isText(f.client_id, 512) || !/^[A-Za-z0-9._~-]{43,128}$/.test(f.code_verifier ?? "")) return refuse("invalid_request");
   const id = /^yawn1c\.([0-9a-f]{64})\.[0-9a-f]{64}$/.exec(f.code)?.[1];
   if (!id) return refuse("invalid_grant");
   const verifier = (await sha256hex(f.code_verifier)).match(/../g).map((x) => parseInt(x, 16));
   const { agent, salt } = await question(server, id, {
-    ask: "code", h: await sha256hex(`yawn-agent-code\n${f.code}`), client: await sha256hex(`yawn-agent-client\n${f.client_id}`), back: await sha256hex(`yawn-agent-return\n${f.redirect_uri}`),
+    ask: "code", h: await sha256hex(`yawn-agent-code\n${f.code}`), client: await sha256hex(`yawn-agent-client\n${f.client_id}`),
+    // OAuth 2.1 leaves the return address out here, older platforms send it. The proof (PKCE) is always needed.
+    ...(f.redirect_uri && { back: await sha256hex(`yawn-agent-return\n${f.redirect_uri}`) }),
     challenge: btoa(String.fromCharCode(...verifier)).replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", ""),
   });
   if (agent === "swapped") return keys(id, await sha256hex(`yawn-agent-key\n${f.code}\n${salt}`));

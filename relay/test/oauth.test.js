@@ -167,6 +167,12 @@ test("the code becomes the key", async () => {
   assert.deepEqual(r.asked, [{ id: v.id, ask: "code", h: s.codeHash, client: s.clientHash, back: s.returnHash, challenge: s.challenge }]);
   assert.deepEqual(r.counted, ["AGENTS_PER_ADDRESS 192.0.2.1", `AGENTS_PER_MAC token:${v.id}`]);
 });
+test("a platform may leave out the return address when it swaps the code, as OAuth 2.1 does", async () => {
+  const r = server({ says: { agent: "swapped", salt: s.salt } }), { status, body } = await r.form(change(s.tokenBody, { redirect_uri: undefined }));
+  assert.deepEqual([status, body], [200, s.token]);
+  assert.deepEqual(r.asked, [{ id: v.id, ask: "code", h: s.codeHash, client: s.clientHash, challenge: s.challenge }]);
+  assert.equal((await r.form(change(s.tokenBody, { redirect_uri: "" }))).status, 400);
+});
 test("a renewal gives back the same key, unless the Mac's list is there without it", async () => {
   for (const [options, good] of [[{ says: { agent: "known" } }, true], [{ says: { agent: "offline" } }, true], [{ says: {} }, true], [{ full: ["AGENTS_PER_MAC"], says: { agent: "unknown" } }, true], [{ full: ["AGENTS_PER_ADDRESS"], says: { agent: "unknown" } }, true], [{ says: { agent: "unknown" } }, false]]) {
     const { status, body } = await server(options).form(s.refreshBody);
@@ -184,7 +190,7 @@ test("whatever is wrong with a request for a key is refused before any object is
   assert.equal(await said(""), "400 invalid_request");
   assert.equal(await said("x".repeat(8193)), "413 invalid_request");
   for (const name of ["grant_type", "code", "client_id", "redirect_uri", "code_verifier"]) {
-    assert.equal(await code({ [name]: undefined }), "400 invalid_request", `no ${name}`);
+    if (name !== "redirect_uri") assert.equal(await code({ [name]: undefined }), "400 invalid_request", `no ${name}`);
     assert.equal(await said(`${s.tokenBody}&${name}=x`), "400 invalid_request", `${name} twice`);
   }
   for (const grant_type of ["client_credentials", "password", "AUTHORIZATION_CODE"]) assert.equal(await code({ grant_type }), "400 unsupported_grant_type");

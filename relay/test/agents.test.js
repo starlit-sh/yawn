@@ -180,6 +180,10 @@ test("a code works once, for two minutes, and only with all three proofs", () =>
     assert.deepEqual(m.swap(), { agent: "refused" }, "also if the Mac sends it again");
     assert.deepEqual(line.sent, [s.saved]);
   }
+  const [newer] = fresh();
+  assert.equal(newer.swap({ back: undefined }).agent, "swapped", "OAuth 2.1 leaves the return address out");
+  for (const wrong of [{ challenge: "a".repeat(43) }, { client: H }]) assert.deepEqual(fresh()[0].swap({ back: undefined, ...wrong }), { agent: "refused" });
+  assert.deepEqual(fresh()[0].swap({ back: "x" }), {});
   const [other] = fresh();
   assert.deepEqual(other.swap({ h: H }), { agent: "refused" });
   assert.equal(other.swap().agent, "swapped", "a stranger's code doesn't end this one");

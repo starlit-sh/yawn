@@ -49,7 +49,7 @@ export class Agents {
     if (q?.v !== 1 || !isHex(q.h)) return {};
     if (q.ask === "wake" && typeof q.nonce === "string" && HEX32.test(q.nonce)) return this.wake(q);
     if (q.ask === "key") return this.has(q);
-    if (q.ask === "code" && isHex(q.client, q.back) && typeof q.challenge === "string") return this.swap(q);
+    if (q.ask === "code" && isHex(q.client) && (q.back === undefined || isHex(q.back)) && typeof q.challenge === "string") return this.swap(q);
     return {};
   }
 
@@ -80,11 +80,12 @@ export class Agents {
 
   // Swaps the one-time code for the salt, which the worker needs to work out the key. Nothing in here waits for
   // anything, so two requests can't both get it. A wrong proof ends the code too, because then somebody else has it.
+  // `back` may be missing, see `swap` in oauth.js.
   swap({ h, challenge, client, back }) {
     const line = this.p.line(), { code, ...rest } = line?.agents ?? {};
     if (!code || code.until <= this.p.now() || !sameText(code.h, h)) return { agent: "refused" };
     line.keep({ ...rest, used: code.h });
-    if (![[code.challenge, challenge], [code.client, client], [code.back, back]].every(([a, b]) => sameText(a, b))) return { agent: "refused" };
+    if (![[code.challenge, challenge], [code.client, client], [code.back, back ?? code.back]].every(([a, b]) => sameText(a, b))) return { agent: "refused" };
     line.send(JSON.stringify({ t: "agent-added", code: code.h }));
     return { agent: "swapped", salt: code.salt };
   }
