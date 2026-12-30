@@ -62,6 +62,13 @@ private struct Box {
         try box.agent.turnOff()
     }
 
+    /// Yawn's Settings has no switch for one agent, so the file says what works: `whatTheUserDeletedStaysAway`.
+    @Test func saysHowToGetRidOfIt() throws {
+        let box = try Box(); defer { box.remove() }
+        try box.agent.turnOn()
+        #expect(try box.text().contains("\n// To remove it, delete this file.\n") && !box.text().contains("Settings"))
+    }
+
     @Test func leavesAFolderThatIsInUseByNow() throws {
         let box = try Box(); defer { box.remove() }
         try box.agent.turnOn()

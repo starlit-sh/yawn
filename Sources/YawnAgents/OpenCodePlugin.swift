@@ -20,7 +20,7 @@ extension OpenCode {
         return #"""
         // Yawn wrote this. It tells Yawn, an app on this Mac, whether OpenCode works, so that the Mac stays awake until it's done.
         // Yawn only gets one word and the numbers of the commands that take long. No chats, code or names.
-        // To remove it, switch OpenCode off in Yawn's Settings.
+        // To remove it, delete this file.
         import { spawn } from "node:child_process"
         import { existsSync } from "node:fs"
 
