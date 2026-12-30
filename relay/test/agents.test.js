@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 import { connect, frame, readFrames } from "../ws.mjs";
 import { Agents, readList } from "../src/agents.js";
 import { RelayCore } from "../src/core.js";
-import { sameText, sha256hex } from "../src/protocol.js";
+import { AGENT_WAIT, REPLY_WAIT, sameText, sha256hex } from "../src/protocol.js";
 import { startLocal } from "../../tests/server-wake/local-server.mjs";
 
 if (!fs.existsSync(new URL("../node_modules/wrangler", import.meta.url))) {
@@ -263,12 +263,12 @@ const LOOK = `import worker, { MacObject as Real } from "./worker.js"; export de
     const all = this.ctx.getWebSockets();
     return Response.json({ lines: all.map((s) => [this.ctx.getTags(s)[0], s.deserializeAttachment()]), stored: [...await this.ctx.storage.list()] });
   } }`;
-async function start({ own = false, spy = LOOK, wait = "20_000", without = [] } = {}) {
+async function start({ own = false, spy = LOOK, wait = "45_000", without = [] } = {}) {
   const { ratelimits, vars } = readConfig({ config: fileURLToPath(new URL(own ? "../wrangler.jsonc" : "../../scripts/wake-server.jsonc", import.meta.url)) }, { hideWarnings: true });
   const module = (name, contents) => ({ type: "ESModule", path: src + name, contents });
   const mf = new Miniflare(convertV4MiniflareOptions({
     name: "relay", host: "127.0.0.1", cf: false, compatibilityDate: "2026-12-01", modulesRoot: src,
-    modules: [module("spy.js", spy), ...fs.readdirSync(src).map((name) => module(name, fs.readFileSync(src + name, "utf8").replace("REPLY_WAIT = 20_000", `REPLY_WAIT = ${wait}`)))],
+    modules: [module("spy.js", spy), ...fs.readdirSync(src).map((name) => module(name, fs.readFileSync(src + name, "utf8").replace("AGENT_WAIT = 45_000", `AGENT_WAIT = ${wait}`)))],
     durableObjects: { MAC: { className: "MacObject", useSQLite: true } },
     ratelimits: Object.fromEntries(ratelimits.filter((l) => !without.includes(l.name)).map(({ name, ...rest }) => [name, rest])),
     bindings: vars,
@@ -344,7 +344,7 @@ async function pair({ mf, url } = usual, pass = (++count).toString(16).padStart(
   p.up = async (answers) => p.sends(await p.connect(answers), list([p.h]));
   return p;
 }
-const NO = "The Mac couldn't be woken.", MANY = "Too many wakes. Try again later.", AWAKE = "The Mac is awake.";
+const NO = "The Mac couldn't be woken.", MANY = "Too many wakes. Try again later.", AWAKE = "The Mac is awake.", LATE = "The Mac hasn't answered yet. Wait a minute, then try again.";
 
 test("one whole sign-in, a renewal, a wake and a wrong key, with the fixed numbers", async () => {
   const p = await pair(usual, v.pass);
@@ -392,7 +392,7 @@ test("each answer of the Mac, a silent Mac, and one that has to rest", async () 
     assert.equal(await p.wake(), hears, says);
   }
   const p = await pair(await start({ wait: "300" })), line = await p.up();
-  assert.equal(await p.wake(), NO);
+  assert.equal(await p.wake(), LATE);
   line.say({ t: "agent-reply", nonce: line.got[0].nonce, result: "awake" });       // too late, and harmless
   line.say(list([{ h: p.h, rest: 2 }]));
   await until(() => line.got.length === 1);
@@ -400,8 +400,11 @@ test("each answer of the Mac, a silent Mac, and one that has to rest", async () 
   assert.equal(await p.wake(), MANY);
   assert.equal(line.got.length, 1, "it didn't reach the Mac");
   await pause(2000);
-  assert.equal(await p.wake(), NO);
+  assert.equal(await p.wake(), LATE);
   assert.equal(line.got.length, 2);
+});
+test("a slow Mac gets more time from an agent than from the iPhone, but less than the platforms' 60 s", () => {
+  assert.ok(AGENT_WAIT > REPLY_WAIT && AGENT_WAIT <= 50_000);
 });
 test("a wake that waits comes again on a new connection, but only after its list", async () => {
   const p = await pair(), old = await p.up(), answer = p.wake();
@@ -573,7 +576,7 @@ test("while the server changes, a wake is only told that it didn't work, and nob
 test("an object that never answers costs no platform its patience", async () => {
   const spy = `import { DurableObject } from "cloudflare:workers"; export { default } from "./worker.js"; export class MacObject extends DurableObject { fetch() { return scheduler.wait(15_000).then(() => new Response("{}")); } }`;
   const p = await pair(await start({ spy, wait: "300" })), began = Date.now();
-  assert.equal(await p.wake(), NO);
+  assert.equal(await p.wake(), LATE);
   assert.equal((await p.token(s.tokenBody)).status, 503);
   assert.ok(Date.now() - began < 8000);
 });
@@ -589,7 +592,7 @@ test("an object that answers only after the wait is over doesn't get the key any
       return new Response(null, { status: 101, webSocket: there });
     } }`;
   const p = await pair(await start({ spy, wait: "300" }));
-  assert.equal(await p.wake(), NO);
+  assert.equal(await p.wake(), LATE);
   await pause(1000);
   assert.deepEqual(await (await p.ask("/got")).json(), ["asked"]);
 });

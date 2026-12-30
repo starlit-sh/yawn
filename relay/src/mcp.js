@@ -23,8 +23,9 @@ export const TOOL = {
 };
 
 // Everything an agent can hear about the Mac.
+const SAYS = { awake: "The Mac is awake.", limit: "Too many wakes. Try again later.", late: "The Mac hasn't answered yet. Wait a minute, then try again." };
 const wakeResult = (said) => ({
-  content: [{ type: "text", text: said === "awake" ? "The Mac is awake." : said === "limit" ? "Too many wakes. Try again later." : "The Mac couldn't be woken." }],
+  content: [{ type: "text", text: Object.hasOwn(SAYS, said) ? SAYS[said] : "The Mac couldn't be woken." }],
   isError: said !== "awake",
 });
 const failed = (status, id, code, message, data) => ({ status, body: { jsonrpc: "2.0", ...(id !== undefined && { id }), error: { code, message, ...(data && { data }) } } });

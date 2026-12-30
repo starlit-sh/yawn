@@ -1,7 +1,7 @@
 // The Cloudflare side: checks the pass, finds that Mac's Durable Object ("the object" in these files) and hands the
 // work to RelayCore.
 import { DurableObject } from "cloudflare:workers";
-import { LANE, REGIONS, REPLY_WAIT, limitKey, macId, networkKey, parseRequest, sha256hex, smallBody } from "./protocol.js";
+import { AGENT_WAIT, LANE, REGIONS, REPLY_WAIT, limitKey, macId, networkKey, parseRequest, sha256hex, smallBody } from "./protocol.js";
 import { FROM_MAC_PER_MINUTE, RelayCore } from "./core.js";
 import { Agents } from "./agents.js";
 import { busy, goBack } from "./oauth.js";
@@ -60,10 +60,10 @@ async function press(object, url, text) {
 
 // Asks the object of a Mac about an agent. The question holds only hashes, and the object gets nothing else.
 const askObject = (object, question, headers) => object.fetch(`https://object${AGENT}`, { headers: { ...headers, "Yawn-Agent": JSON.stringify({ v: 1, ...question }) } });
-// Runs `work`, but for no longer than `ms`. Whatever goes wrong gives `otherwise`.
-async function within(ms, otherwise, work) {
+// Runs `work`, but for no longer than `ms`, after which it gives `late`. Whatever goes wrong gives `otherwise`.
+async function within(ms, otherwise, work, late = otherwise) {
   let timer;
-  try { return await Promise.race([work(), new Promise((done) => { timer = setTimeout(done, ms, otherwise); })]); } catch { return otherwise; } finally { clearTimeout(timer); }
+  try { return await Promise.race([work(), new Promise((done) => { timer = setTimeout(done, ms, late); })]); } catch { return otherwise; } finally { clearTimeout(timer); }
 }
 
 // Passes an agent's wake on and returns what the Mac says. As in `press`, the wait is in the worker. The key only goes
@@ -72,7 +72,7 @@ async function wakeForAgent(object, key) {
   const nonce = [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, "0")).join("");
   const h = await sha256hex(`yawn-agent\n${key}`);
   let line, over = false;
-  const said = await within(REPLY_WAIT, "no", async () => {
+  const said = await within(AGENT_WAIT, "no", async () => {
     const answer = await askObject(object, { ask: "wake", h, nonce }, { Upgrade: "websocket" });
     line = answer.webSocket;
     if (!line) return (await answer.json()).agent;
@@ -83,7 +83,7 @@ async function wakeForAgent(object, key) {
       line.accept();
       line.send(key);
     });
-  });
+  }, "late");
   over = true;
   try { line?.close(); } catch { /* it is closed already */ }
   return said;

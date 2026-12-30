@@ -3,7 +3,7 @@ import http from "node:http";
 import { waitingRoom } from "./waiting-room.mjs";
 import { acceptKey, frame, readFrames } from "../../relay/ws.mjs";
 import { RelayCore } from "../../relay/src/core.js";
-import { macId, sha256hex } from "../../relay/src/protocol.js";
+import { AGENT_WAIT, macId, sha256hex } from "../../relay/src/protocol.js";
 import { Agents } from "../../relay/src/agents.js";
 import { forAgents } from "../../relay/src/mcp.js";
 
@@ -49,7 +49,7 @@ export async function startLocal() {
     if (!waiting) return agent;
     return new Promise((done) => {
       const end = (said) => { clearTimeout(timer); m.waiting.delete(one); done(said); };
-      const one = { ...waiting, say: () => m.agents.pass(one, key), end }, timer = setTimeout(end, 20_000, "no");
+      const one = { ...waiting, say: () => m.agents.pass(one, key), end }, timer = setTimeout(end, AGENT_WAIT, "late");
       m.waiting.add(one);
       m.agents.pass(one, key);
     });

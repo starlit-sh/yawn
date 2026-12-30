@@ -242,7 +242,7 @@ test("a wake, and every answer to it", async () => {
   assert.deepEqual(r.woken, [{ id: v.id, key: s.key }]);
   assert.deepEqual(r.counted, ["AGENTS_PER_ADDRESS 192.0.2.1", `AGENTS_PER_MAC call:${v.id}`]);
   const no = "The Mac couldn't be woken.", many = "Too many wakes. Try again later.";
-  for (const [options, text] of [[{ wakes: "no" }, no], [{ wakes: "offline" }, no], [{ wakes: null }, no], [{ wakes: "AWAKE" }, no], [{ wakes: "limit" }, many], [{ full: ["AGENTS_PER_MAC"] }, many], [{ full: ["AGENTS_PER_ADDRESS"] }, many]]) {
+  for (const [options, text] of [[{ wakes: "no" }, no], [{ wakes: "offline" }, no], [{ wakes: null }, no], [{ wakes: "AWAKE" }, no], [{ wakes: "limit" }, many], [{ wakes: "late" }, "The Mac hasn't answered yet. Wait a minute, then try again."], [{ full: ["AGENTS_PER_MAC"] }, many], [{ full: ["AGENTS_PER_ADDRESS"] }, many]]) {
     const { status, body } = await server(options).mcp(v.wake.call);
     assert.deepEqual([status, body.result], [200, { content: [{ type: "text", text }], isError: true }]);
   }
