@@ -1,6 +1,6 @@
 {
   // Counts how many Macs use Yawn each day, and how often it was newly set up. Its own worker, so it has nothing to do with waking a Mac.
-  // The numbers can only be read in Cloudflare's dashboard: Durable Objects > yawn-counter > Data Studio, object "all":
+  // Double-click show-numbers.command to see the numbers. They're also in Cloudflare's dashboard: Durable Objects > yawn-counter > Data Studio, object "all":
   //   SELECT day, sum(messages) FROM counts GROUP BY day ORDER BY day DESC
   //   SELECT sum(new_macs) FROM counts
   //   SELECT version, messages FROM counts WHERE day = '2030-01-31' ORDER BY 2 DESC

@@ -89,7 +89,7 @@ jobs:
       # With the same test server.
       - name: Counter tests
         if: ${{ !cancelled() }}
-        run: node --test counter/test/counter.test.mjs
+        run: node --test counter/test/*.test.mjs
 
       # With the same test server and a copy of the website. Needs no Cloudflare account.
       - name: Website tests

@@ -21,7 +21,7 @@ The real app changes your Mac once you set it up: it adds itself to your agents'
 The tests of the server, the counter and the website also need Cloudflare's developer tools, so run `npm ci` in `relay/` once:
 
     (cd relay && npm ci && npm test)
-    node --test counter/test/counter.test.mjs
+    node --test counter/test/*.test.mjs
     node --test website/test/website.test.mjs
 
 To try the server on your own Mac, start it in one Terminal window. In a second one, `check.mjs` plays a Mac and an iPhone and says whether a wake request arrives:
@@ -46,7 +46,7 @@ GitHub runs all of these on pull requests, except the tests that need Codex.
 - `Sources/YawnMac`: what Yawn reads from macOS: lid, screen, battery, heat and network.
 - `Sources/YawnCrash`: notices when Yawn crashes, so that a small shell script can open it again.
 - `Sources/YawnLink`: the connection to the server. `relay/`: the server. Their protocol is in [docs/relay-protocol.md](docs/relay-protocol.md).
-- `counter/`: a second server, which counts how many Macs use Yawn.
+- `counter/`: a second server, which counts how many Macs use Yawn, and a page with its numbers for whoever runs it.
 - `tests/`: the tests of the app, and tools for trying things on a real Mac.
 - `iphone/`: the iPhone shortcut. `website/`: the website. `design/`: the logo and pictures for installing. `scripts/`: packing, installing and releasing.
 

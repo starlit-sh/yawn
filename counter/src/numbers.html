@@ -1,0 +1,636 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src data:">
+<title>Yawn</title>
+<style>
+@font-face { font-family: Round; src: url(data:font/woff2;base64,d09GMgABAAAAAEJsABQAAAAAh9AAAEH4AAUAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGVQagRsb9ggcKj9IVkFSggg/TVZBUmMGYD9TVEFUgSIAgSIvJBEICsAwtTEwwHwBNgIkA4JGC4EmAAQgBYdoByAbUIAlbJtK8G4HGDpfd8ORCD0OZCpPNKKgFpX//5yghcgEdMc3aWbnRFOJENHUrvGlfU0A7dW7F4y6Qse2psNlYDho71oRnUGIsoQBBFrNXiPsxo5+IyT0SYgnVA3o0/HRRLZvob9j9b5heNedey4r+p6EVkIkREIkRKIl9Hn479eYRbFBh3Hi8hPQnh8xxMULgyPixvsYi1bDGTjOR83l4XON90+Su1silECggFA+EK5TITsVhshWqPaD+goAA///rZX3VzXBdG0vQS8AKwixJ+EiVE6EilWRPlHzfuC32fsCBlIGFqIoBogSSomKRAragImgEupQN50zFsZSV17UXFTcdrG6XdTCubrbLW+7Rbs6nYt4ph3oCxz+3fQ/xxLiQIXW17F2Itb6Nfl7ol8ixug1lU790m5ek1WgtGggJEDCOVvLvfiXrbKkCOIJeI6e9ompZQvomhpDw7PN/kdkuqsOr3S704tVJBYoIpgMQfrRBK3969zeP/dCCqFQiJA1plSrrBC2wpZ/lIsaa8X6frLxAV5a4CM+/0nX7y8WbLCgFmywwQYLFmywQUyqrV61VaqtXrVVcA9iFiy4Bxss8P8pgP/89wdAJtwoy/yOKR5VuAE1gnLEG3QTWD+RhJZQNtaNin40fD6bVmnXaIlkL5GW6IDi3eguZAgyVv9SV3WpuqZN8llq9fQMq2fc70aSPcAlyVa37SV7ST72HOgAcAEomug4yYGDGIPkguQ2vCjbJD4Cgtxp7QQzefYwDaGllicWSoAZcfOvM13/t+tWV0KrqJ/UAXZSmNth77RLX7FP0j+0L4lkByyfc5GOnqRTgHlYCsNK3z6SD2WFXKSbChPg1rFju93YYey+dgy8fhdtp0D3CoVA4ENg4GBhfed6qG0rTPc7YkTFiBFlqehCRERYIsLeE+EIR1h6P6jKJk7P6mSgfWDRi66UBI4Cx5735/JCjOsmXQ4ertzCiAGZEaMydq+Uoh3z7/r/ggQ9IRTs+hVPE3idue5oBMLFY21NECwQoK8pyIHNJTSgAUnCYCBvSD0beCsg/fs7IL0sEF4AAObzEjEjiCAWYosI4r08CIO+DIZDGFaRgZ1Awjtrf5NT0zPB0Gx4bj4SjcUTSS2V1jOGmc3lLbtAAUSYsBxe7JeMBc2jj4lNYLI4jMZN5QtE4nRJBiDQ2y4J1LoNxhII/tF7By9Csz+Kj/rCqWlN4AsZEiexy0/Gq/QiBx8zr9SPHpOXPUr7/JfSYfFCQCxQAb2cKrKUTZOllhp2EiLXCReLLh5TEjYOFKsXCBZWW4gQD4wG5nUAZnaAZLdO5QtDOkD2BpjJCMyEsiFQMAMwmhEYDQzqMFlr7QBJX9fxhdUdCIq+VnwnaciE1yK01CYywmPwa+9s/Z0M/YWdx5NABcYfjN9j4Oqv27KaasRni+xeh8x583i5a4kgKa+33GIMX2mNjw398SAyTh9WS5PyeTHVZaNW1XPQNaX9qZIRk0IfatuVQei+ccyEmJbLm3h9CgIEnN4cFW1IL2i9Hji8QRRb9RKC5mXSpcJFMgyPHwq0sG4mP9PamPRR7Bmk5EBLwJn6yv0fIJMRYsBZsN0m3BMqKxm/b8wYxq2jpeMP6r1lAQo+G6+KoT1VqtM8qrcx4Wk0pCgZRq0+hYYZnVa4jkeAVOGUViuc56hL5idq0zYQi/7L8GXdMtTTSz7eTkyL+7VbVZBjxvKYZPuSoHQ5NyYEyzpj27dSdQ5qErJZUe0cRBy+8ekYUvfNvCQ+kZzcbKCbxHwL5ujIxBk0uhmy+1gQ3WSL5UGS2o3+fpqrbAF0vHYHVCRIXmOyypB45e5+qx+geNeSBGV6smuOglrsHZNQA7cFoZQdLaFSINmgvc2utcKLMnajkYiWYhbyultJ93F19yJlpqmIARcl12mv5CsMU4SElGcW/vXW1KnCYwXSuUgtUAq5DNGLfGcVpS9T+lljMxrkPSsopA8SzHG5OjE+sxIkc66GPBQkPSbv1YvRT7QDpunYzhnawB4Qf7oHEnhTHtB92YIxrLtN7x4ha1GAqTh0z2foLFVENqC35jqVWLhShGbxVWPqsw9fLToyeVjzq2nrDJ4b6Fgm/3lU2xQFL5cY6woS1X5CNV1LGqYZVZCM7vj+1K23w64b1pgUKgtVBtigiekPOk9bY+F4HZLn2+9+MVyGQq7YVsmmkt+CXislxZyGMiiarqdjNCvrPU/JaiqlmheKuYXh2qFVwxgQWrRrJcLyOvwIDVFKIfQO5w0qiFY5qhyFKsM0KouCKWtM2NZWLE4taQhJw7gJznGB5rQJNN8yZp1WFwEbMfcF8UmQ2Q5sGfnPJT0iHjSxMcUod3th1AWdiJ4fvdfpI5Fc2aiKYx70lSr7xbr/sJclsYdMFSfj5kQOAtWgMkOM3SE/IuZIpdJnJIEphXixZxR8DXoTBJ8iQ35tTiXApqY9anF6dyCyEDmsUjSYfo98MvH9tc/feUBYfssH77BXrTBVNhS4x8W8i+qiOzk3+QHgvKlUkvGxnJN53QWl6cI3X5z8fytky29L9nsKJhA2uVrizvuNuQgp0boJkzG8AQ/mdOpgLipssetOdspRPNBO6PssBBOg+c65eJvTJjJOYIzKoq2pCmPUmYVZ5LpewRKLqqqMKZuC8NgIyGVc+8mLGEykvb1ms7atDHtoULeVkJflFw5qncVn52jMJscCjPnUoJfBKQOSq3HUef433ZfAxhheXx0gHraNIBRZVK8HVSudMWzt6dNbIaVkuVYpCgTmtPun61R6H//uYYZkhUEWnTnvqri6Ip+RBH6is6fLng3YYgxNggdmsJotVkr0otXTRUu7UTghX3jKQ10ncLKgodaWTqUrkoriKQqJWu7Wcafkt2p0zPB9tJe4+ySGjWGLQiMbb0++shjxe4Lhpfv7xnyNJYMqlJhnkqhkQkDLXiItBphiqnmhJgqAjZHffmcMsuM6WOGUp2So1gbofVSb7RdbUzlxT1mYIGLe+qicoXu9USRLoby7C+ou7EkShkg0gMIoOloXvcNyTJeZ7PMEL/1GR+ZsgB1KZMCIDp2hFB3Skl2ziGU8hfDzZzALtcmCDJbRJZwcqYcjY47OqgQFOr/MyUrk8zod83bzRvvvmxdL7xtAaxwFjJ8zkXJbXHD1p8H7+n7nWymS49/CBbaQpc2nhQxva/1hG3Lhottg+DFidUg5HrUycrFrA2AAa6bmsEBQZI3CdW2kFYZF8/h5LmJ+Q6lc8Pe/LqdXNGCuR5FULFLGO0+MJNEZgZ4veSZILvvwnqR7PD4dkbIFCb1/KH5rHcqgXUXMVA3H1clatuv6D2mEPoumhZXOgnNr52mOLm0MWEk5A8w3Nef7ArR1XkZVtzfTOgrf+DthdfyU+VZ8NbBMR8RcdN0NUKUb8vQ+auEyINToLgPKnlq2zFBUoxJB1rgiv3Uw21GncSDCC3WQ5cUXYF+tHhbyeXXipxocno+nNOMaocnEtNbHCRbgGPtDSYykCsR4wssKCdSiwiTPAhE5Psf+iRAkYIHg85JiE5Lb0lFGYVmKXaz0JBDYbhzwfJUYjRxm+SgrMeC0QGFHmOVzGac0JMBgmdHhklPJwRY/9d4YVmSX5+4yTY3AWmTxKLzUwwSyoFNvkR8vaUIA3Rvfaj2cDRXDtFRsfQcDYrUiCJr0YoU5Ld9mi/qeff374qQt1ZnE/ZtqQi7CAg1JW7eiwD+AduS9dem5lxCbrMZYO9vmFoA7ok4kQ+GaMUdPOOnC2bKEjbusszRKe2V+Dvabk7naK32i4eVycLrzJeyZWTcZXVcw9FaPTCq0SFpDx2JyQO6wX8lkCt+CIkXMpVXPPZrCR8Bx67G7JGXCPGOrjA1Puk9BKZeGPfMljyN6OIu2+HWCyhj1ssUcihxt+6hXNCJPaqWe/9XzUA1XtCGX5+eUKaa7e2E1CxzMTqC59KDghY/LNZ4K8+Yx+IHihHWOUG9V1lBpcR7nbZOCztf+2xdDjULxLLgVEt4iAbXV8s4kQdWIQM2daIMFSIP9GTGPA4ZgK2HphBVPCh+mqT3oGJPlOpKCjms78c7B+yDjuHSclMODlSGVROqfwDnzGPZfmGHBx0FOzBBSQOL45o/+qP3/VUg51gH4vmkkvZLEm89Y0PbSVzgW0fov2Alx3aPVgNt+g476ZLQCdWxSdHHQDVCaZrl9QOBGfH6LyuvEjsMg+fDunK8QzqyWysusQPVeZ9HeTkjieRi28j3PoNEYTiRpHpl2ieDSv54SaI7kf7qMszRhKlUoxoQfMrP5iRWRkSpUEEQJZQR3IZBjHcgIS+sIFPWSdOLPVeIwz3NjDgRjH6llphkrU60VqWLt7ioPJkIoAAwFRWOROb8nNXgKpurmEnUdqZ6hmvHz7WiZWmi7uut7+xhBkA9KnQSj/z/gjz2pjANBMADMJfOwABQAKh+DoBGQEiEOD4AHEBBwOAQCQMQgAgAwAVhiNQUoRO/NQaZSQk/6x8AImF1BBN9zn++dyMCKSRIyE4WDWpGE5EkVAB4ATtCV9iGkBqGpBLweTZ/OEqp0deQybS2pyDjjsjkKdQ0BHwBAE8B+ALgOAMeKJeMoSAdfFMZYWw9BtLM1tXF3c/K0svYz8/Jx8faw0DdnUEl4ppCuQ+BrGarUBWpGNF0NMZfHEik1TeQKKSfZRa/J15ztcJ/kCUjf5HSDMGxaFGhry4H2d+Py21dEFmXPAvIBNaA0x+NKORg5M9SbWkt1jiHtJS56FtVfpfmNjpxK7CkR02HszPxG3nljuRdbv7E9joLvQmytM+Aee0xuLswP8AWdDWu26Ks0LYKiIB9gbr/OSVzR4HbQulk3nbGT5WYjU66x2jf9mjsA6G1foDSbl7qmbv5m6BjX0k+sfrokT/kR2B4IaM2wxR416pU06rkfDVpFr5tuYW6C3SK3g+uHwlfCU77rN3t4+mEWjIQq6LogAlo77D4Cx3TVEq0fBlF3Kq+zHVq2Y4vN4L8BU7RtjntqmOvsEm0dxpL6oygEt7YWIeSTt+qevs46aJ9lBwwGeI50UAUUfm6Ol61VofyYDetTK8BHtb8xDs+2X2gS7Rw0qOSkTEfIUClWAsSMBu73xnBPmFOWehLXIVl5DDxbLxcemKzlKoFNNJYjoj8m0ncSIXc9qFkzg9LJJt7An+5oVwWHmSotrawnlT0x/P6Rk8AMffMp8G8PQZAChNm58PrhPbtqnj5YDMvm5hvX+3NHYTvgpvouDMCybhiseIFmvdszYXhsCvXqt5HjNcHTpDCS0KWYTUQArwlzVjnKeU77S0UHJMrEJ27qFPS6tX72rjJqCX4ieiELbg6Dyf7i91Vj/9NeoZMANpcOqRH2qk3GQgtFqXUNaJQIamhtYSHeMZd+zaHTWp3vSi4m7e1zSVlFjdk4h0JPFqgR1GmfBHfQhA4vjEPzRGEYepVgJNtE8Ta5iEm8PC8ACXVUpY8Upt3WuuC87l+4zHTXsSPoYVuc6BZ4Wb/H1UmnS/JyxV0DzY3sAI77opPTzigJ4JgYOeJDv9ouEAf4PJN6+E5R4rRCP6ifarVjx0QsUHc0nZrC1LTHWuOeQv0WXGyK5S944BVzv/u8Yx5RuS1l41G2I9a0hhj5QEBxCo5WBeZaNqDnGnXp4KStLVuLEFi+1+DVHoouGVTdYZWTObIXWjFcxcWOY9cBr5GQf6dNFopglPqoHQ2BxhGVIxfFkMapQrDvXApUPMC3kd8XzwV4iHOh+doUmxb7JeyvomZZIlYllVSu5MxisfxRCyISIUaLoM0LWuPDjW2b9NmhYapt2tsRsY/YVP8iK3eVw+JU3EmqYcYUwE0xscbukgrfqP5WrRsktP7JGbmdij2Bt5NllWgGyTfJ644Cu8CxQtSSIjENIhpkgWMyGNFF7ti7mKf8rRD3IEf0v8pj/CO0ubpGJpZW1ja2dvYOHp5eMI1KhdhsmMtF6OoSjIyoJiY0S0uKlRXZ2hptY4OytSXZ2RHt7ZEODlgPD4ynJ87LC39AGNiYWjmbaTEpsBNaM3aM8WosMp+or+Grzcbq0kyo6kYkhVIs82JIVByhgMcd9d8BRFLc9HeDnwROwgUwmGOyIT5gsq28W0qtQNZk3jpH++ZhfvbPumTbFJQ/yDhW4v6tB/+ErXUJgOwDsDNQk7KdpLNZ7T7572f+FebhsyWTnCRt9rervadCk6095Kx4PIlbi8p7avb4xRO3xuWWbaLUT4fM5OqrVwvZSQqwMmYMpnDL+4pxcPLl7ts6GN95qa0BaQX+nwCgmGwszsO+9YpYtnDjcojBkPlizLMOxfTdnrXOHoixFwT3FVSvJdRRZK0QPfHVmdl6JKPqzgP6QVu6rsCUcLwWTWLuyiLGFZQsY5I2V47UA190PfQTl6BJREBsfIZSbHvens5pt2a9CnEe+gHQLyYlGS1szphZwa3nsLPM8+gcNfW+kzuPu1qwjLoVVEwan4eFNRD1T5mIs61tv72W0b7WO7iyvVXUtehnjNDaEGzgAUq3rPVqs040H6NpYyAi+QsPcC9uaUSBKpawy2mzpPJK08uF9Re4yO6Yam4eQFkNsPydo2QE+NCDrcPJi8VacaauzdCtHJbnC2SyAwAr3K0dOogyZTVJSLBZsbVM60DdMc1S9EaVW48256h+To/f+NG5ODPx+ESfWlrCnWUQJkPPw5Hi2nlO8i3/fCnl1oF2LVqbVFiOdYsPMN5VapyZUvTGxwF80ej2b83tPMTqsbXhMSE7kGaGEQFoKXNBiDYvPEHpyAgMKuZySNoHa+m8gbVQqgdZnMWGALwItg0dm3DpLPlNw8naNl5bL7NqsjypMWGWMwZ3armc8RkwXLsoGDZ3AHD1/1MnPef9GkgGHY+jUbFE/fYxgURGoxAQ5V2w5lnMkMFMwJGoQknVSME3RQoVg0ZCNADohW4M5m6toqdPFrM1OXQLI21dqzg00bHUUpcJ+BKh2hg1Fgre+85ZHRJPBaO0/g97Sk0Dtl77TbvyMtq0FkP8T7PEoykzCIosJIdFF8sirGrOAoYdaO2AJHukMmf6k/+V/GK8B/zgEJEkS37X6XOMReay8iqrvcbhrG9o9DS3tE3v7Jo5BwiMQYdeffrNNWiFYSuts81Bh/wAxUQ8JM487O/6+iVcJRsS+ATGpxJO88JRg3omKHNdmmui1aGfJjNl9xxjaO9YfERfH4osjoqONhw1Mt/ICHpIjOJC15dhPtHkQH9sAJEUgPFGkICAACD0D4gjkfxQYEBPqaeztdOaJq1abxzvaB0c3Nmcaj34akeq8yty96yrDYBXnlPpJughiopcCo2416wEqVu4yfLSllwHch8MCoXxQlPTAwoIcuAfxMad+VrkONrkQJ/F/50Gve6Xe0AC0QfzBTBRMITJxDCUDyzjdeVqaxcCuHOyzY0gYHfOuNsQL3B7duapEDT4Gxeb2hAMRBpzEqSSymGGgLRdJpA4pKlepZKjpnt9c9RMFK13Nmou8enD6u5vEXGpClB/B8hQgkzaII32xxuLlMiPbkU8JrZ0EuXqNeiyZmJ4bOCkBeZlErFw03L2fRt/I9IlAfRQ1+OqrXW1vro+S72+DBBgpEh3ctuJ7+y5NHTUaQysNT3Q02tgAG+plQMS5odhlSJC8hngAXAR9L4B+ncCW4ClAGSOcYPAszbkUEhxXOa69/SthQXQnqbTGtBHmUR5og7AHVCpNfiu2lh0WHAyCRuBJWN5JBKaFIknYcl8BoEQHY0TYklRkfyQkBAsI5kQQ2DEEFikqBRCIikSR8KSpLdFTLM2QRhJYlyLqJP1IrmqriRyFFGrPgKp3wwXgMORIiJImZ1u+rQyDcjSvd/+yCB5RxchLLJdP+rYjC3pGN5UKixEE54RxK/3kYGvBz0oAQ5uEFuDHzSC9AqLQzqbYT2LPxTS/7/5NlzMKocNUi9pRKPYAYAe+g/6EqvqLKKBmTWMkF/PktcLqAdn9r+ojM2xiT+2gwLA4rzxI8PtyNSUdqzw/eFWLxr23NKoaPoWh2tC+tQab0Fwh4Qg5o17B6CeTlKCkJUkSbHGfAFgnzK9pXmfM4g+8uLLFxCfWcaodZUjyIzty/h8JW73MzYJGJiTli31FyOBn5PkOGhx4yP+CE+9sOBkBGPBIhZnCyBYE/pJkvLsZkyvSsIzriz3S+cOMoZcO+ckJeIOY7mJLJqsNJun1yKI40tJz0A277MBOUbeK0N4fso8uvVSWQ5A017okCNiJzQgpsBKRc9KCp6wpWtgn0gAM5j0wM/Nu/B4M/XUs6nHo+M9qUcmf0v3akmmpGOPgtMpFnNwDB6sCSFpMxYqnRZlEUnD4+0TcwmJ3zNA6i5uTLTpu7tunE3ZMmIb53fPmfwtLoxSyZeC9zrxtyjXB91I1uOsCxNf2bgdCBLWEOEPdfqd2TQzhyQit9pfmlJgyRDSbsKOwOzLDUfdKHkuC2ZsMcxMhkIGov4Z8uWTz5rdxlu6Eun99wMcODASIwNzohYQPUx+gX3gxi8N9v2kPuGs3S/PPXzhHSC6CAgRGb3dz8qedKIm3T2wX/vhjx/coMCK7RgQrysGh/i07CaEmpoXroA61gA7dW8b8y5nEHVMibYRM9bf4PFzqiVB1sj9kxGfuLzfaljC5JUp/F3qYC6F19owaTFciy0bOJNw6ORG5xN8ujG596tF9bi2H5utoKNFPCnnhUyNVHmQFK/TFTMhmhEkhhp3LUtcYbb/k7vuxTzQc2ef4mW6BVDkHyI29nrAHEqSbHyMdHahyCMj2ONwTf8CBCUbhAZOLvJf7iYfPHHEl2g+27TRmJ3TKXZmB+I7Rr5zRPzMSbvwrKSdJ3vkRelM6GH4oZr5G053+RSxE4xEPEWpFqOW0CLJtWeO9Ai16qjq1RcMezIKkwMafjE3CwurU5Xn/SXJKUSc5092CBDHOdJ0DpcBcW3/ddOCOh1St+UI1nFetlSYVF3Ig49eXjRSjdRKDoibWTzoGSjmWVNw0WbhU7m+kiOjbGSXL6P282OHx2hWl7Fclx7chrtjRIIc9ab5mAEbldQhZASfgeVopcPuuSsLegGL3aDrr8HQ8TCyy3D2IweKOz1WdXQMYsIithQs/qtIklarnZTu3UeslZWx0iBjS+swesV6pmeEK0XI36/r3EmCss/iyjgi88EBm39sHBWfmuWX0bRuJKQsG8fr9ozkeAZuKSsgo0C3qQFZsno0351+2MacS+qzK5CQDaexaw0mTAsZvMmabaOs7u2XmMhWD6Njy0jSnkbZgAoYvyi2hMMFJsuh4ZfLSo6PVN8eWCnB0xgmvVVo7LliSrJ12aNXkV7EUpLbLjf2Xk3NtS5egZ7LJXxql651/33JKIJeBzWnmLA9yOlGgRerPsjPhJVHRtnrYY08t+M1hoYINYU/pDZLRSDpfQki7iym6AweHSTnCEcDb3sSezDHYEF0z4hWlKTKUf80pP0JyFKLRToF/Kd+vvfur8PkFs/qCjq6JWrhjo7AbQ9vHZb9jTW3tpQElcyoL80/Iympd+cG5TY6TI9ggsJd8pE4O33ZYrbzkGBxdfLuhlr4pA6TdrZI5IqSHx7jzhb+8NLY92FrQnl2Q6fD5+PzPkJNqfr5U8dR4fp/uUjcNV0kyujuSD/6vKQDbt0/q/7j5t0z+xbalGk6XSo4Pu3XHSNpOm0qlEqTVt0MYyvkbOBcePoQ0vMLJJ+KcvNFmYKcHD48noLd0ZKCAnGA8RGGp1FzQV+BigdjFAYMDopUwqVDacPvZkhLWIiTBql2zAzXMpn9mzHtfMFv49m9Z0Z3BX4VlvWsDnkValIPSApyxT5ktLi5EVR7iOL8gvT13C6GmvXph1NNdeFcE8kTBjrWigsKxSBUuzYjL18C9yh7b+2jeUISq19CrCXGpq40G8s8rS2ln+TyRSCiarHtr7cFJjUEZweofKpfR4di5VKJYrf3CkScVyDeKP4uxguLq8gvECUw32dt6j1w7s/j6QU5AwXb2LhwUytiTvPZ+X/kA4IX5OaKmoqnthVClsuYGrL/MKAhZP0husuYCYUtbUUtIqNRAEKDUXQYveNiIJ9aNGoQpUBKjuhf8vr5gEbvKBPl5goBwQuNueK5uhqHBjgFqU7a7XpAYy7XCnONQhAajcIvZOYyKTA1LCq99UtAYy7NFRtzRfCOkrRsebpUsnwJM/GjZWKpcOjjRO9DzLvjBSeeZboqn76ZfYpP3jLeBHF+sWSJJK9Q3DHq8+5K2AXCu5GaB8Wu7s66iJquWXX/0CX5xWJ8piB9geWBPb/iHp0JOo59/vvic+3Vs6fZwsu7pllvcXj5MV2E+FFKR1E8AYB9ga/TLygCNuUYavfj3UJmRSo8t8RNpSjn19bWzrCXYAtm12+Vn80/eHyx965L/v71y7sDifZiWnkQ7DFHdh+okxUVTrOovbNrKk5pLuQcuvgl9iT1FpAI4oKC9OGA4XVXhcVt88kmFL+vSYON+dBDeReT+sHvSbMI6EtMWj6wak7vouGPAo4AyLsp8kei2eAmpRdLheF1y8I1+Y1a4KgkowHrS+K6MXFdARdKz6iFLNDk1IcpI/ifaIqy0sE7UGjR3gwa+SxIlV+nBK4283d8cXpQBSakgnBK8EdBdhrwC7OPE9LSyOWY4HI8Kv13dQYbNDk1AbKgV8MRs0YCfLPqLOGUPqQSE1JJDNKds6j4oJQR6OtD53JA+5Wdp9AMFEHsiMFDgi17+gRq5bLidoNiHvHrPVuhIcD4cSwY1XO5smHXdzAoYQ7R4T/OF1tSdNr+PGBeicL9mmREMww+v0f/yLCzj6VasbNDeoAZHUm3dX7hD01VmRJoea8TPh4GgDd8vT4V0vpA/N06a7kKYqxjCbVfAkCIQJdTDH5KegEspaw8sWMoaOWtfYdy+8LpmoqpddWGJv6XFCNchvGi1Azlr6a5fz745RgjXW+UgFAvZ05PU4qZORuskWecc+eBnVpaT8monparJ6tselhHadxSzstLX+hMVqn5INAZ+AeEuUZBWP8AV5PZ2s0ljlMTFU+SH32oQ91sWr5mAWfB8lVNnqG1/dzeZZuAQ7lJoT9gPqTSbg6P9CeUF9KrEFiWH6lcWpuV0/Tpqrn8uZ+sa8p1qAYdxojZEBNXkR1Xem0JvKKcnqh8mvwIifrRsaGEqcGsedlgFIJ/SIIDqToDH1I1suSKZDo7b3tZ0s3mZZt6Of1Daz1Ny1ctYC8YWgN8yoOQmHusu6GMm+exIT+icF7pKr3mtx/tJD9zZ3Pt1MXrl6Z+8sW2PuNUaexGA04IGnzB56lFI9PB53Za8nUWJP+dfLxzAut6MvGl3OrAY5+X7PsyOt551CcROPdfJZMKf2fWsDcL8w2H5K+3Xuxm2qoptQdgtDIy/QuXprBj0eJecGG27ivpOvNM/I/130TpL+41JVnU88nCHDUfRBojNyloPPjNytkDn83i9gx80uxZ9FE/u39wCO7jBblG0S6hwSAAQfQt3I5m5W2xOjcc/WmbtCgBYymvmmpPZcWsxc5/RIaQVzmtiSoKvAiP8A4qBM5R5hfq+stJkDLZk3RCulyruSeeIQmoQvxuVfEh8Ps9FeDqY3gXBXmZS/9/orhSmPsJ2bHfUKDuFBkWo86ChENZyWf3fm/C8HNy5ubrSnbODwuFPiG3xPH1OXygCh1PPWtNUu4Wu6N+rSPaBOKqHVXuzft/3CN5mVilP3CVNljMHQvrr4u0axJNXKBGi6V9EZ653DE9rmz8Kb0uNed2LDt/l7V249EzuzK9sWittdFW0bXAeZs/0o2QRbmdyLjD/Dcx4fbMO/Eu804C4/bdqV+t6+H1rVjdok3X9PJ6vlwH93dsOuBpfo4hDXhaBXPKovQU4/bK5lMTlY8De5Mf3JuKmCrydvKgXa3Ny9bMZy8aWulpWr6+j9s3tB4ykJ2a5LaTGaonUuPr4FXPWA+R6B8atpSxczO2NSVoZDzg6/X80wZfS0fr1CVrFnB7l69v8gytWsCZv2yt10C8WNnfnZqXtzIqtnjIXhTw0amBySlCvYZ9sghn7V86/TsHv5+XKZ/+3sTKm0csNoMgl7Am2KawFBRKRAi3KGuQuYO3eajba2lk/Y6OA8XW/ViTDtBa/9/P2ZIyFCYh2yslX/Ip61Dql5+3wcd398K/lCWbhlctFMaYZOyvqUUh4eIChr5WSXiQeO9Y/Jmwl8UpETmzBZykbPnm9N4Ml/MeTIRxWz1ltq7FrnsTqVhRubr5FGjUrBXTWtpZxk0VMEHKtMjMget9w+VapxKSnx8c0YcXYsKLzuv3n08GhcYRIQtC4UyW7HTYE5BWIH1C7L+dLNfa5JDy76YV0cGlmBDTV6G/5mSlAl+f9fvngSEmDLlkFX3jhRTIkpdnEU/RJr+T8iGtKPufNZQgAzrIsCribJGMD2lnCVEpZaJVYojsqZLOzwN6USJjMAniB61ZC3O/AENmT1XSZ20Q3ZeQHQ05ol5j7Dw+pHwZ/4AKzp1qVSNFscLt1Rqyvilal9MgA4acc/psFLUGHV37C/W0jJMASnU9RRWN/uGWnJ0Im9NzdCKgVj27XQUAQ6y/WMD6m5UjMejP2cqb/1Tetyn570/0r2SwUl7GzJfqs2LmvhS88zL1WfQFL9T/b3s4ahkdfDBnzuDDi5aRwcfwAh+Z7+IsAHxSn1NO2HDeQWJVeemrKwURwFdoRbvrkIn7VVpSkAkxPQGfXSyrMw1p/Aqrq4q05drTC83UfXCHWlXMabr00ervnlze7+eZcq5+mroLguFUqroh5PuPLRV8KLN35zbPCVHGJ1bugxOmqIxzAl1hUlb59GnlkVUzp7jjk75Jgu4HFGltrCkhF9ZYi1JVUa8nTeawDbAh3Lb6aGP9Cqnnm9unNwZObVhri8G0xc7f3x9+2Osp8LgEgcEgCN/7/Lxprhng1APAjzLUwHNKJQc4SiXXW16SmwmhP52OUVYo8rgc0NoduoXVCeMDjTLrgLG1L0yrZdhvws0SquS9UGdhySvnzKlPcHZ32cQq2h/Xy/Hn4JagrEH8qslmyr7Hsw9wv+e8o0lukJ2ezSo8dP/V8dizOB9gRlwh+f4R2Vx62bU09fADZ9AO+JvkpjzOg4DSX2lb7z4/Qb0QGnD+kaO/301z9vU53P19Lpprfj+c9fGOcfdFvXwAaHiVqlbzXPjRNRrrbDoIP9MXozJPddN9IJlyiXjnAKVr1uEpDEwBs+6ThuDtTy+cPBkbbA9ucH+RG4+5/jfMPtIVcZBw+9L1ujmtVVHW2R2O2p7p1ujKOe21i8xuV1F4YX2dydRQVxheVO+CWPL+ywGG3/5+4ksNcLPGwsItvC4lzYSSakm34YKERrwAjyKWnz61NHBp37D8xmPZTqWlQh2msZQp5WXlKqYotcIHnM5u02k7oJe1USXIV0zbMlto4Guqq3P0tmo9IzpXLa/VLiTCh1O6LV8RQpgULZDOlYJNq7UPS9rNJtCWxFEoOCCEWsLgs2z4906XZ+UfwbajsNlG/rlny/D+d6Djpw1/toVsga+D7X/s8bsF0A//hs/Zv4YtOyK4860yB3kzHA22Fcev38iWK9hZHLmcDX0TJ2uNKe0ruSoV9xTPMwFXqeKdUrlVjpv3K9jQ+O3IZeEcSv6RrJNVlMsUFWaZstSskJWWw0nH786gxxXzr5Hcv8GOuqBHVQt/+HDsjBOhpwMRevgUKohv4Tj00RgDkQTyRij+HMR1iRQGSviUlee6ab8P5TZglWDAIGBVXdkcaDyUVS4NNaM16/828LGFF9r+tC2M2BpL4n1zeGa57/FEWjysJ4AEiYOXigDeAsznsc05/wMKci6N52CvLK8Z+eN8ueBRmajG0lb2lDdBQcvCE9/G+4aBKWtt7dr2XA9/n5Gefr75PRf2XN5ze8/9Pa96+nmZ9/r90+9b/rJQjr0X+4jwm8j4i/x/7v+5+EDy4HbjfoV7WvpDrsTfgn9EPi5PKfWE7xP+RHhBWaVsVI4po4p+La8uJ95D/B7xD8Rn1e3qQfW0Ot4IdeYeAL5QDAFWSr6vzqQ8qan5rTKA0zCzMDHRf7xvM5fDlAMfTIsUXadzw3wWmeYm6wXWkSg59nPxW3sZVzkZopUl50nXUrYdj14eeLSfArbpvnr6o+jFq5+hBgqNgs+HMnu2FmiMfZ9q0n1uYDjq5SBBn4n4MH6dLBmo3sxu+pCockPAj5nQRQDo0jouAOIr+gVcJj10sh9UcmMjl/d+lPYzesAWPdQnTXJ1aY4QwFBpWEGr3PxVT4pvUYIKVXVUvsmON1d8FaQq6XtRvoR57wuybVx6DyCG5Jwh/+9b8+Z99z/Z2aIm2cEi/ou4fJsSrKNITmtDR4fdbvRN8jlbB6huIDqvafOtEZ+vk4FqSt5/k85tte3Wno1RL1JFWF8zbLMwUxX+iVqF2hez6SkACA4CLwQgAAkEeKiBwACQu/lR+rxZOEsoA+kQzJwpKNfZZABh03l6H6LKDT7m/XeyFQxvNRP4FP7tOMPoChJ6EgkM4gUQ6QIEEAgdTdHczvipU+M/Lk0rYjWyylGGfNt2Hzj4fKMa4ttiY38+BainQiS4fhAGknZMMvx/YTmot9OKcJPZu7KQUkBYnzcfnghbwMVWfDAS7e3vl3BmKpbTBu+fZbC9q2lBxxkTAECQnZyaGhsYv35RXNAEbs69Aa/jyCJEreqFyDkkCXZKCHchVIvTvOqjEw8tFE3jo8RH6MQek/nKEqZavIQM/znmtY8DILaugJTSvIHKqNRYRkxyqrgIXxobuTcuuBA6ryWniyWzZjpd6CST6KSuJqqykrQkzo/X3Es+iEm3KSGNFox83MnmSbtsekgOesIsxewxviGeQgZKL2FcwdXXO56hJderdwcebtdU1aldZkmgp399krtNATlZuedtD3pAMZ736tyM4PCkZG87DIBQIwcjEHL4QpHRzAoQhFgejvw9CqCR2qMesbymRhHcw9QadVJL8JulhoP8wVt3BiJa0rrLF0BkHuvHoMiw4mbc/Elrswo0Yt9z6P3m6/39fP83uf+eqkwPQYgycTKXRjVRQltToyERF0y3RywuV4JQuIZwwlGKEwZi6yudzhZnsWtTtqsp59AA79UDe1llzoHGHPh2uamAHK+vrlaCRI6CdEupj+SulkptSpChaoZNalVF4jcrIUCqRFKs0MKcC88tgvyTl9b95vFDhrFEr07Tb7/xhsXMQwmNwETuajE1iM3i/BnL0xDGALmZPahUmiLRWdLbeoiokrXZG9EUQ3IvsK2IjkLSDyckQWMIAAgghMEIrnyUjv5DDgmV5nLjy6Yq4FNU+2/k2b8sWwbxOjs3NkIFeNuot8P4dFW3NHm2CQr2WmcmxbdaN97WqxSTSRIUj1e+NT0pikn8ipXWcXjC5A4PQyDAUCMA8FXCEAZVKK2FO6e+j/TmfV5Fy+bRvlODrSDAR9WNdePT3Y7HvU2Iwlw4h4d5fviwYfutqdYqPsyrQDetQyUwmUD0oXNmmUuJXheR+65lskuY0wW4ViUo6KECTq88YTCh9y3PBrmkB2W/D04Wqrn4ZKlCVVv4r5PK7TJwcgJKTPCTRT2yu1Zh7VSCTtjotDry8hS0tyypzvYjn1EjgxY4yRt5Sc7mbj/+zqnerq8Apc4ng8ffVmgG7PK3MN4YuTjtDbvdCTgZABnJ47IBMCe2MId4cWIyhdlNuW5+vNJ2JawQLT7dbTTZ20w1yjfzWWNqSqTUgCAl/AZLYB+sQ71hGjb0hT748++R48dDQs6f2thrYL55aypRTx+0G6BX2TwAiMyIQz685BMTs1wz2kqzI547E0XThGtPKrIrYT4MwufQ7+tyFSfH0MUlLSpYJc65HPHMVMIyP16NMKdXMDFhZovkxA6jsUQjMDSbqo6NQA32HPp5dCCGRGPejX+95cN3Pt338bPq78TYpFnNETCiE0JTT+GUfwg1AGARk0ECvxPedveazGeJHarkC9IBOtOw59adN42TDdZ13YeMfBqQ32SAnQ0MADYBxIzKBAOxawjRNGrkclAX66rm/tK7u4Veq3xto4h6wM/v24amuHYlHPQ7WOP2EikIh+DUx+FcuFyhsMuBgXe2Tl/4HixWKhvCw8ljowh7KBSBFF9LVZnrfnGkfeZyC7woL/nXcykkW6v73Yyq1xmofKaihDj8Xkib8WRnV16UlOxCi6WSWCopKWna2wkyLEN+gSWCrqmuVoNAkk9FCr0qK6X+6Da9XisHJRwWMciYUnwL6mQbLqi0T59rgS/9jYnNa/NcpuYuy+4dMHD/IxDKXv0iO5ztC7KUkynaEdpKv8sJI+FUGr7VpkoPCXnhmFW/2QumaoCSiAm6ctI999Wahg2y5iXsVqOzo0MNdg/OKnBytpZaTRrIBHJ5NssX30sIT35unNOIU2kryyqx89aGp5ZmZPmM+1505fOlvo3+xq/qAF8L5TcJC1vnVFmtVSJVzaxZSvB7UsnWLHxUZpohgIzotEBLtGfty4P7CDeJDnvj4uh/cZKBup542TCWGp4lbmXmWk4KEB4mFDFTKmigwJ5YqhRnXBlYfqhxqEl1fWCPvVQG32ORwuNRxNX04EStyTNDMdnS3dJe7d3jdfixzuZPAqPokvtgdzXQoKsBiRxHFm7UAkHGq0w+Ocu2tVR5IquKiC01Z9pErIqgs8RFEhSUtunpjFmCfWgarFLFpBgVEnrTKc0pWVscZKmeoIXDszFNMxHLIiFCK2rbg5OyukVp+SzGUPS4iuQIkcv7MySBiMMIKXL5PJ/UdAuzrAPlxengaK+4aU2zJZsoCY75DCaf46b7KTbFwJkOAMtxSFxBBWI5LTQ0LJCgOGw1ZwvlQTCFPLIChzEAoVCe50SXNvXOa6mQP3IkXKr1ZFbrwZNtSM3KjB1PJCaTTlp+cSd1WtHy/AmX63vF1rHrvRMdkb++cI+UpNYqQS14FTe0oHKrZWmxmJ4yR1lj6CXa+199vDcQGHPRIvBCkv4Pd8yjinM9PB6zbjMSUnLomsqlnCSGsR/4Yv8qzDoUWQWOYzmHY9iEAGZS+EngAVlW2mWe8OrlV8QhP0Qx+F6fgOayOqW0YORsvy/CfLCsfN4q7EGNq5T6iwHkMIYMgrAO2yjQZWUJBvEEO0si0zrVwEdZRou2Y83Kor5yzzq53KYCMXBiso//zZgJ2A5J6L+uUkmlEsRgmKiClVxl29FQiO7OEOiyY8O8Zxg+JFwbg6WC1E3e9sLpUoLe+ZQ6z6flrdN9H5hNYEb6xCmPqxMyZEZJVBRubnJWWmqcLf+5TN/geJh4QkUFWj0P9LnYtnnn85wgmsxGDu796pNvDn/2lLizurKzfQCLrqiyvLyE7s+fK5QGmttfaxadGvjEmJG4LEk/nTOwWMSQnPyirSOM4XKmmpTARfkwwZJtBhP4vCC6sCBV+M2Vflix+Q61lPG6vmHc/mt7BlHvfhrXWUPd3d6fapHKyGikBprvT8bSVig5Q0EJEqIo0ei8LZWnk5+wAH/EoPFOUnAgnnMwgb1ek0R99RDV2CqjhYGDsXFOR0iqHCrYXxFZFui8Qf0rMuCqtSAkwqBEgmpcURAZlU7EzNCzcd1mxlOJRCSWyprMk8w3eV99wa49hWAUD3jLoBrO3zbSM2UjuqbnclSUeeAv88IDTeEWCS3mQRTBWVlHjnTpi8urfhWPssyIsTnLy+Mp5ezYKJDlMsuCGPMKoQITGQAmc+Uhrk8QNraWzecJuTExhLGrE5afxBOqxwgvu7mgoF5MYAk8T/wqhuMlJRZU1R10JjE7w/QiX+czYw/qHZ8p+PAv1Ks0VEppVnSQPbwXRJgQliWo0x8UWRNTB23hFr4S7xQsTdSB9JqUsHfZshSW1cpKueniJrAVkYlsk0mWnKkq79KM2qjh4T9vIwvc/nP4zcfXnqEZvZDz32/asLbz6vUralDpsw8ABMkRJNwk70ckqgryxHTs3Tug63feZWIzvrFSwcfx15A/i5U/k80RBNxxkfgWJfQjP15maOiVjI9PX7obEB4eG0tNzWMGFvnFi4zEBYa/88LPTKXRLp6+G0C9cYodPN7WJif/T7q5+Jq6eqxidVsKAEMmkgJWElS/iFD4nRw2CGmKeWV9lx74xS4ghEkHRQq2nTUK+pheKi6Ndzq8DKPt2xF+5IgvTsioUqR+c2/bjSNLr+osQJ+ePSGG5rxPCpN1P3HYQ7vLxGKLEhiUqhbsRuobuUFzIuJ04WZLe0ITWqvsIRG0QJU9RJ2exAge98yuqIjQgIlIqlysZx0rNoer5lFp2wCwC0UiQ73LXR+oougU4Wy73bYuNDcQZaWtR44D9gNCbsW7YRH+S6dU36oAqxtHm7wY4u5n2BpKBPH5KkhxuHZQ+uvi/y8tSdr/itGgOcYfa/tvyt5zrzUr30IQlvHzZbZ8CUTtbJ1c4dIacvFvhUJ4YhbogJJZjZiv2iECz5o7HNtGeHgP7Kwq0E7xGlNARgKRV63lGvYmJDdmZZFymbEhWtXO9aKxtoAXN34bRtsP16o9aZ4T0NxBQYPG47bL8a/Wfv7ChXh7wpsGzV/2Ly4m274RYP9SMDrt5iqKAYLpH+S0/sg5HhEJGdx5vCS9XDFUkcfIAF5tp6/tTnOc2rlFlezZfFlfNTDNURao1JeFzlbzc4JNo44dzmSqVZcZNTSHgMG6X1LBVOal29te2plNen32cb38XMaZ3Vn1iN/xd6VrpdJy9fWWllGYPaO9ymVbO1QAQ4fkZpNLyFcv8IQq7YZRr/4x6s4ZX0xL3rhwLIf1W/xsIzo62BZ/z/rXdinpzbmn6ew2nJntMNSgMvyG4R+mI+nqZM3YejCEQpaUHyGdqWOk4sdxOdNMSuChQlhgae3M5dB8o6W5nzM/7TUMBmFWc2XL3S7IykivA/XnqhK+PMBpfbQmI6OMUKJ8SF/QWzwNbneHEgRg/d5gMlvKptjsrjY5HGc9ktWcNXw5I4qyEEeCgcCnA888m+o6r0eCFnaUZ6bEk7EGY1lkYZpYwMDFzJpMsN+4dZlyY4m71eWqVvF5fIW18pq7w1nZRCYPpk5stODgtFhJSeSlpOdTghdChrv/Y7PReftpFYnUV1NT/RevnD3EQAOxOKlLYCSEhhFSHVhNSBH4TILUVey87pkbq0qL8u2zZnbmaTMYQWOoiCE3tW1vksFeLrftqvpFzby7hg3tdoc+LY2Gpjv2t9cd7+0Nc0jhSTq+TNDBOt3vvaKFu1YqtSoBI/PWoI8fY41XobCfRC2nRqtN+EB+F0xG04gbGjOTPjnpNHertTjDvpTtN55up5/mu9mCt2YWwny/WHn4fT9K361QVM+WAbtTFYqiCbzIQ7uVIAPc1FEnhxbMqc+szN57Uc1yiUAjxEp3twyi50pCkd77VVYFYktZTF5ESHkRRvrdSqVVE8t83qrTaXykpXJ5+YyZEpFYOIG8MlmNEliHFAS7Wq1O+pDZlZWZKQO6zSwQQleK79WK1H2X1rFH+1vAxtmYjvm3Jmcqichkh/P2x5UEMEcOCirfh71KpJw0q8w5s99CdcJq2FQZwWPTizEa5/rv8q3p+Q2dahDzeAK0qsyXh4cJyXAJQ57vmjFDCQ4FSubR3l6Rl8UDGUcuN01c9BqAl/az4czRi8jkaYUudt7i8mlIeFmQr3/kdb2vTwRnTFhIwZnZmNKXCVa79/CJWbplQG+ONDtvAjdkZNiUIHDARFmbzHCa8ht5YwXadJ0j3CgFN4K+uN2Dfq6llGy7+jHDfc4DnGwIGYomwWVUHMGFPgrVXfGTSC07yqVrDjUNDZXFMsg2odstdPS6Fkpsrk3vz3EcN3PhgzU//aGi9oaFHkLBRJMllbwclhf5sOCCucrcHxc1IzT8y4QMh+c/hTVSHr8F5OQ1E6e1K82i4U9q0m7C8hTwfqXIIBCj2kw/NiBy7bPEpoT/o8MTRkm0SB3ef8NmMT5VThaqnx5qVvnYm9emdItl+7u0HKZOj8HOJcrQYyd7yhtlwmKTJtybjU8mrNrUvEZ1uu1KeED63lzYTsBCEVjTJ0YLhapy+z306skjK5rVCiwLS1c82vl4n+sJWsiz65Hg9NTs/zrLsrPj59HD5ZVkJxI1RgtbroD4PHNxNj3o7WWQVRkXPIGK4ymTwwEKZXFinVFO8eMzDJWjjp+jmbXe4ahvwfwewwRDufsVHegU2SyT6RVCeW07SJcY8qIbTaVSqIp7Pdjz+SL6sx/v/fSjrq4TaQekSANDBh9IFEWnH2I9PukMJNmIcPgCkmBbIt/CEGAfpDzGq78/HK7+7/+g1ISaBNn9nCRx49CPGxsatBgTtARE75CrU51dWlp6eujJ1oQ7SiC/RgsfteThSjIofnomOWO6A1nmGmsOkxg/QiWxYnZeeTGPRsMnBXYJPogzUkWVioqoRbXIVlpoLjUyQd4b+5Oembn8fAmfL5OkZNd2w+mi8HcP+Dh59vcL167dwTI3/tYfeO3EiS39AhQmmNAWiI3BQmjXiXGYO/Q+xo/ci5FIzLYcFexH9s2wIKS9ox5WnYgeZdEJhk6fejD3Micte4scLdTfHSdjY5PrB1PFsOKoMRFs8uTKWXmJoS/PqPNlGSN3ls+GkhRo16HSiiASKkFM8Qndzn/J92JW5LsqKZDBRsRsRBGjqmbKJv+H9MB9mD93rFjUK+xVBrpMyGBi74Fu37374DHrz9Q5UENTU3Mjq2dirrIYprGDzWXiHrJ4ptq1uQaKetMnJjDxZwdkMcjLccf4SwCTxgRFxUw4ncr4kLfnTR0rpsudFMr7myPHhtV1bOTm+0rPwVrdh1c4lQ1suTLoC27mP87BGG49aPefN64/dgVwCpXQg0y/Io7/3yh49rwR5MGVhzd/OUxB/+/vH1U1/Q8YJOkdoY4Hr84Dv//rwbC8TZ342YFv+sEkTgCAAH9YuGh02mJZZzBhI5vszwT2ErEuBu+pSk2QHLrs9kGCvw7TyD6GWbYkLo2lk701YSmLycRDCDTkCkIFC2HYEG+/mZFADvSK0gXdIfQMCDGv0ePH1z+abJqFgtGwjuX4YFBe3tJiRlm6t1p+Nl9STYcgxQKBf2WisxmVl+tbRrOXWvXjjDnJ+1toAoX1n50tpzWbRcIoyagqEO8iEhgUghprsb2Bsvx+ssPjIQz8YiRtU5PZ97kBvXLs0PiuSsXnpeVRKaUmwUYmfk/ygo4VD586gzsmz6YcpxZocs2DtlNMinsBpbW1WKhIIZHGju3tvsHn1/3V97qTlKIQFrdCX7rh4hKHjoTGuWuWROCgSY5kBB9+Vb/6y1FvQZUf30v9ZrFvtURiUgCmB9EAv4IwafE2SSRU3+K3/cwXSbxGv1x9OO0LEDLBORNKFQxC7iLs1DlKEs9V6/XqTwYYv8AfC/4QU4UGr7y3wdzZv3km9twcCnBcAM2dcwowskGBiP34bbKXg27S42Sa6ipmh7wsZcdlVmfGFQX+cQX13IVOCoFAdLekx9MJuRtQp8G6WMmB2IeFV6G47VH/BcQ3wxmQ1elyXgdNpm3gTDseqiduvSKi1NTVT1UfgW+bP5cBvV882SgDsdtd/vejpsRg+5vxb35X2Nor9PnYxzb4XE+xbcaNdwMkaHDxYU45QcwcWyifs4D33ZWDAHz+/R/pD4V2zyiJ7xGg5YCEV5+bRh3fY3JP4od3vns7u6PN8oYMEbHdnCYLZE02zIkUmFPeb7kfyJui5ky64igQE/fk0jHtbzVNYdcrspg3ADs/hsiTGjQgNsDpuC6sR4nw+IAbf6BHsaTgb+SvHphUSIsvo5Js4OdvBMenBFHHmR4o05Rp6XHNmiGiwJnOM+1ZjMvHLGkkmOB7m59zlrV4+QJS1LAGMLB5j1Tuiyz/I5Q16HFCTvGFtaCAOGJAFo2YoZMbBrJyUniU04RBWprz//lcV+1pCMD7KmOCinhzLofKG1iIesp5QEPY2cE/0WrFgnqyHoLAHi1w/vJj7kgrHW2IB1As/ACHgSRmVlhjTuNXLHZocSz12tFYnWIR9NONy5wwFwKMzJUxBIrcFvOCKs+OoSHkARnzMDIciwNS3hRLAN98SGbUIt/BpMhZOZfI1VgVQr4lW+PjeEapWYtO09RzcWtDk4qLR4BGq7mJd5nCgcYYr8RGIzdlFU3Rw6R1VHZMpsM07cdL1WGTdBSza3qAaGRyh6FDnr6U7a+hGU3Tqn7zJjQCbFyxI0OFWuLXz4nHIV0VBal/b9rRtFm2V7MOHhqtEY1DOZ0jidhKuK+lRgfZRooHvDYzFLgOcjHF0AmUMKpIM31D6sg0v437qqhnnLx8LU9oKpJGRUZyY+cJD28lTcdm9LtaK9pD1ntR1TAiZgBjMA/0JblCiXllSHBgZnP2Fq0kOKpZV8fZbkQn2OfvimlcD4MF2TZH2v2GFIddHCyTrDNUWMx8yS/S7FHZFE5eq2LnQCOLDzKsp9B85dYNfLUOvplMKp6sr9VIiGtErYqDk93fdHXgcRDl7rX9f9wWAAAA) format("woff2"); font-weight: 600 900; ascent-override: 96.5%; descent-override: 21% }
+:root { --page: #ffdf6b; --ink: #000; --star: #ff5d8f; --pink: #ff5d8f; --yellow: #ffdf6b; --button: #000; --on-button: #fff; --line: .3125rem }
+/* On a big screen everything grows. */
+html { font-size: 100% }
+@media (min-width: 1000px) { html { font-size: clamp(100%, min(1.1111vw, 1.951vh), 200%) } }
+:root.dark { --page: #000; --ink: #fff; --star: #ffdf6b; --button: #ffdf6b; --on-button: #000 }
+* { box-sizing: border-box; margin: 0 }
+[hidden] { display: none !important }
+html { background: var(--page); color: var(--ink); -webkit-text-size-adjust: 100% }
+body { min-height: 100svh; font: 650 1.0625rem/1.3 ui-rounded, "SF Pro Rounded", Round, system-ui, sans-serif; letter-spacing: -.01em; -webkit-font-smoothing: antialiased }
+svg, canvas { display: block; overflow: visible }
+.yawn { position: absolute; left: 0; top: 0; transform-origin: 50% 84.57%; will-change: transform; stroke: #000; stroke-width: 36; stroke-linecap: round; stroke-linejoin: round; paint-order: stroke; pointer-events: none }
+.yawn svg { position: absolute; will-change: transform }
+.big { font-weight: 900; line-height: .76; letter-spacing: -.03em; white-space: nowrap }
+.what span { display: inline-block }
+.what { font-weight: 850; letter-spacing: -.02em; line-height: 1.12 }
+button { border: 0; font: inherit; color: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent }
+:focus { outline: none }
+:focus-visible { outline: .25rem solid var(--ink); outline-offset: .25rem; border-radius: .75rem }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important } }
+/* Yawn walks over the chart. The days are the ground, and Yawn stands on the one you point at. */
+:root { --floor: #000; --on-floor: #fff }
+:root.dark { --floor: #ffdf6b; --on-floor: #000 }
+#screen { position: absolute; left: 0; top: 0; width: 100%; height: 100vh; height: 100svh; visibility: hidden; pointer-events: none }  /* The size that doesn't change while Safari's bars come and go. */
+main { --side: 3rem; position: relative; display: flex; flex-direction: column; min-height: 100vh; min-height: 100svh; overflow: hidden }
+header { flex: none; padding: max(4.4vh, 1.5rem) var(--side) 0 }
+#total { position: relative; line-height: 1 }  /* Its height is that of the drawn digits, comma included. show() measures it. */
+#total span { position: absolute; left: -.03em; top: 0 }
+#total i, .ruler i { display: inline-block; width: 0; height: 0 }
+.ruler { position: absolute; left: 0; top: 0; visibility: hidden; font-size: 100px; line-height: 1 }
+.what { font-size: clamp(1.25rem, 2.5vw, 2.375rem) }
+#chart { flex: 1 0 auto; position: relative; touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; cursor: pointer }
+#chart:focus-visible { outline-offset: -.5rem }
+#chart > *, #bubble > * { position: absolute; left: 0; top: 0; will-change: transform }
+#bars { width: 100%; height: calc(100% + .125rem); overflow: hidden; will-change: auto; contain: strict }
+.moving .bar { will-change: transform }  /* Only then. So many pictures cost time as well. */
+.bar, .gap { position: absolute; left: 0; top: 0; background: #fff; border: 0 solid #000 }
+.bar.on { background: var(--pink) }
+.gap { width: .4375rem; height: .4375rem; border-radius: .5625rem; background: var(--ink) }
+.most { font-weight: 800; font-size: .9375rem; line-height: 1; white-space: nowrap; will-change: opacity }
+#bubble { pointer-events: none; z-index: 1 }
+#bubble i { overflow: hidden; contain: strict }  /* Two round ends, and between them a piece that gets longer. So its outline is never drawn anew. */
+#bubble i::before { content: ""; position: absolute; top: 0; left: 0; right: 0; bottom: 0; background: #fff; border: var(--line) solid #000 }
+#bubble i:nth-child(1)::before { right: -3.75rem; border-radius: 1.8125rem }
+#bubble i:nth-child(2)::before { left: -.5625rem; right: -.5625rem }
+#bubble i:nth-child(3)::before { left: -3.75rem; border-radius: 1.8125rem }
+#bubble div { width: max-content; padding: .5625rem 1.25rem .6875rem; color: #000; text-align: center; text-wrap: balance; line-height: 1.16 }
+#bubble b { display: block; font-size: 1.5625rem; font-weight: 900; letter-spacing: -.025em }
+#bubble span { display: block; font-size: 1rem; font-weight: 700 }
+footer { flex: none; position: relative; background: var(--floor); color: var(--on-floor); padding: 0 var(--side) max(1.375rem, env(safe-area-inset-bottom)); font-size: 1rem }
+#dates { position: relative; touch-action: pan-y; user-select: none; -webkit-user-select: none; cursor: pointer; padding: .5625rem 0 .6875rem; font-weight: 750; font-size: .9375rem; line-height: 1.3 }
+#dates::before { content: "\00a0" }  /* Keeps the height of one line. */
+#dates span { position: absolute; top: .5625rem; transform: translateX(-50%); white-space: nowrap }
+#facts { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .875rem 2.5rem; padding-top: .625rem }
+#lines { display: grid; grid-auto-flow: column; grid-template-rows: auto auto; gap: .1875rem 3rem }
+#range { display: flex; padding: .25rem; border-radius: 6.1875rem; background: var(--on-floor) }
+#range button { min-height: 2.125rem; padding: .1875rem 1rem; border-radius: 6.1875rem; background: none; color: var(--floor); font-size: .9375rem; line-height: 1.1; font-weight: 800 }
+#range [aria-pressed=true] { background: var(--pink); color: #000 }
+@media (max-width: 1100px) { #lines { grid-auto-flow: row; grid-template-rows: none } }
+@media (max-width: 700px) {
+  main { --side: 1.375rem }
+  header { padding-top: max(1.25rem, env(safe-area-inset-top)) }
+  .what { font-size: 1.3125rem }
+  #bubble div { padding: .4375rem 1rem .5625rem }
+  #bubble b { font-size: 1.3125rem }
+  #bubble span { font-size: .9375rem }
+  footer { font-size: .9375rem }
+  #facts { display: block; padding-top: .25rem }
+  #lines { gap: .0625rem }
+  #range { margin-top: .625rem }
+  #range button { flex: 1; min-height: 2.25rem }
+}
+</style>
+</head>
+<body>
+<div id="screen"></div>
+<main hidden>
+  <header>
+    <p id="total" class="big"><span></span></p>
+    <p class="big ruler" aria-hidden="true"><span></span><i></i></p>
+    <p class="what"></p>
+  </header>
+  <div id="chart" tabindex="0" role="slider" aria-label="Days"><div id="bars"></div><p class="most"></p><div id="bubble"><i></i><i></i><i></i><div><b></b><span></span></div></div></div>
+  <footer>
+    <div id="dates" aria-hidden="true"></div>
+    <div id="facts"><p id="lines"></p><div id="range" hidden><button data-range="weeks"></button><button data-range="all">All days</button></div></div>
+  </footer>
+</main>
+<script>
+"use strict";
+const $ = (selector) => document.querySelector(selector);
+
+// ---------- The numbers. show.mjs puts them here: { at, days, downloads }. The page itself asks nobody for anything. ----------
+const saved = null;
+/** The page may stay open for days, or be from when there was no internet. */
+const isOld = () => Date.now() - saved.at > 6e5;
+/** Whether the last day here is still today. */
+const isToday = () => keyOf(saved.at) === keyOf(Date.now());
+
+const dayLength = 864e5;
+const keyOf = (time) => new Date(time).toISOString().slice(0, 10);
+const clock = () => saved.at;
+
+// ---------- The same numbers, ready to draw: every day from the first to today, also the missing ones. ----------
+function arrange({ days, downloads }) {
+  const known = new Map(days.map((day) => [day.day, day]));
+  const last = days.length ? Date.parse(days.at(-1).day) : 0, today = Math.max(Date.parse(keyOf(clock())), last);
+  const list = [];
+  let total = 0;
+  for (let time = days.length ? Date.parse(days[0].day) : today; time <= today; time += dayLength) {
+    const day = known.get(keyOf(time)), before = total;
+    total += day?.new ?? 0;
+    list.push({ time, macs: day?.macs ?? 0, fresh: day?.new ?? 0, known: !!day || time === today, today: time === today, before, versions: day?.versions });
+  }
+  const [yesterday, now] = [list.at(-2), list.at(-1)];
+  // Today has only begun, so the versions are those of the last whole day.
+  const whole = list.findLast((day) => day.versions && !day.today) ?? now;
+  const versions = Object.entries(whole.versions ?? {}).sort((a, b) => (a[0] === "other") - (b[0] === "other") || b[1] - a[1]);
+  return { list, total, now, yesterday, downloads, versions, whole };
+}
+
+// ---------- What the numbers say, only where it can be trusted (numbers-insight/FOUND.md). Never percentages below 100 Macs. ----------
+const mean = (numbers) => numbers.reduce((sum, number) => sum + number, 0) / numbers.length;
+function week(list, back) {  // The seven whole days that ended `back` days before yesterday.
+  const end = list.length - 1 - back, days = end < 7 ? [] : list.slice(end - 7, end).filter((day) => day.known);
+  return days.length >= 5 ? days : undefined;
+}
+function readings({ list, total }) {
+  const found = [], now = week(list, 0), then = week(list, 28), before = now ? now[0].before : 0;
+  if (total < 100) return found;
+  if (before >= 100 && list.length > 14) found.push(`${Math.round(100 * mean(now.map((day) => day.macs - day.fresh)) / before)} of 100 are open on an ordinary day`);
+  if (now && then) {
+    const change = mean(now.map((day) => day.macs)) / mean(then.map((day) => day.macs)) - 1, percent = Math.round(Math.abs(change) * 100);
+    // It can be off by 4%, so less than that is no change.
+    if (Number.isFinite(change)) found.push(percent < 4 ? "About as many Macs a day as four weeks ago" : change >= 1 ? `${(change + 1).toFixed(1)} times as many Macs a day as four weeks ago` : `${percent}% ${change > 0 ? "more" : "fewer"} Macs a day than four weeks ago`);
+  }
+  return found;
+}
+function versionWords({ list, total, versions, whole }) {
+  if (!versions.length) return "";
+  const order = (name) => name.split(".").reduce((sum, part) => sum * 1e4 + (parseInt(part) || 0), 0);
+  const newest = versions.map(([name]) => name).filter((name) => name !== "other").sort((a, b) => order(b) - order(a))[0];
+  const since = list.findIndex((day) => day.versions?.[newest]), age = list.indexOf(whole) - since;
+  let shown = versions;
+  const most = innerWidth < 700 ? 2 : 3;
+  if (shown.length > most) {
+    const rest = shown.slice(most - 1);
+    shown = [...shown.slice(0, most - 1), ["others", rest.reduce((sum, [, count]) => sum + count, 0)]];
+  }
+  // An update needs about three days until its share says something.
+  const share = total >= 100 && newest && since > 0 && age >= 3, all = versions.reduce((sum, [, count]) => sum + count, 0);
+  const amount = (count) => share ? count / all < .01 ? "under 1%" : `${Math.round(count / all * 100)}%` : say(count);
+  const words = shown.map(([name, count], i) => `${name}${name === "others" ? "" : " on"} ${!i && !share ? macs(count) : amount(count)}${share && name === newest ? ` after ${age} days` : ""}`).join(", ");
+  return /^\d/.test(words) ? `Version ${words}` : words;
+}
+
+// ---------- Words ----------
+const say = (number) => number.toLocaleString("en-US");
+const macs = (count) => `${say(count)} ${count === 1 ? "Mac" : "Macs"}`;
+const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"], weekdays = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const shortDate = (time) => `${new Date(time).getUTCDate()} ${months[new Date(time).getUTCMonth()]}`;
+const longDate = (time) => `${weekdays[new Date(time).getUTCDay()]} ${shortDate(time)}`;
+/** Two pieces, so a line can only break between them. */
+const totalWords = ({ total, now }) => {
+  const first = `${total === 1 ? "Mac" : "Macs"} set up with Yawn`;
+  return (now.fresh && now.fresh < total ? [`${first}, `, `${say(now.fresh)} new ${isToday() ? "today" : "that day"}`] : [first]).flatMap((words) => [Object.assign(document.createElement("span"), { textContent: words.trim() }), " "]);
+};
+const todayWords = ({ now }) => isToday() ? now.macs ? `${say(now.macs)} used it so far today` : "Not used yet today" : `${say(now.macs)} used it on ${shortDate(now.time)}`;
+const yesterdayWords = ({ yesterday }) => !yesterday ? "" : (yesterday.known ? `${say(yesterday.macs)} ` : "Nothing counted ") + (isToday() ? "yesterday" : "the day before");
+const dayWords = (day) => day.known ? [macs(day.macs), `${longDate(day.time)}, ${say(day.fresh)} new`] : ["Nothing counted", longDate(day.time)];
+const downloadWords = ({ downloads }) => downloads === null ? "GitHub’s downloads couldn’t be loaded" : `${say(downloads)} GitHub ${downloads === 1 ? "download" : "downloads"}, updates included`;
+const ageWords = () => isOld() ? `Numbers from ${new Date(saved.at).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}` : "";
+/** Short lines for the bottom: what the numbers say, versions, downloads. */
+const lines = (data) => [...readings(data), versionWords(data), downloadWords(data), ageWords()].filter(Boolean).map((text) => Object.assign(document.createElement("span"), { textContent: text }));
+
+// ---------- Motion. Everything hangs on a spring, like in the app. ----------
+const calm = matchMedia("(prefers-reduced-motion: reduce)");
+/** `end`: this close to the end nobody sees the rest, so it's over. */
+const spring = (x, stiffness = 220, damping = 20, end = .001) => ({ x, to: x, speed: 0, stiffness, damping, end });
+function pull(s, seconds) {
+  const away = s.to - s.x, way = Math.sign(away) * Math.min(Math.abs(away), s.far ?? Infinity);  // From further away it pulls no harder, so a long way isn't a leap.
+  s.speed += (s.stiffness * way - s.damping * s.speed) * seconds;
+  s.x += s.speed * seconds;
+  if (Math.abs(s.to - s.x) > s.end || Math.abs(s.speed) > s.end * 12) return true;
+  s.x = s.to; s.speed = 0;
+  return false;
+}
+/** Only transform changes, and only when it's another one, so nothing has to be laid out or drawn anew. */
+const place = (element, transform) => { if (element.now !== transform) element.style.transform = element.now = transform; };
+const actors = new Set();  // Each has step(seconds), which says whether it still moves, and draw().
+let ticking = 0, last;
+function wake() {
+  if (calm.matches) {
+    for (const actor of actors) { for (let i = 0; i < 2400 && actor.step(1 / 120); i++); actor.draw(); }
+    return;
+  }
+  if (!ticking) { last = undefined; ticking = requestAnimationFrame(tick); }
+}
+function tick(now) {
+  ticking = 0;
+  let moves = false;
+  const time = Math.min(.1, (now - (last ?? now - 8)) / 1000), steps = Math.max(1, Math.round(time * 120));
+  for (const actor of actors) {
+    let still = true;
+    for (let i = 0; i < steps; i++) still = !actor.step(time / steps);
+    actor.rested = still;
+    actor.draw();
+    moves ||= !still;
+  }
+  last = now;
+  if (moves) ticking ||= requestAnimationFrame(tick);  // Nothing runs while nothing moves.
+}
+
+// ---------- Yawn, the same drawing as in the app: a box of 512, standing on 433. Eyes open: awake. Closed: asleep. One open: needs you. ----------
+const pillowShape = "M47.5 291.3C45.9 318.0 53.4 332.1 64.2 355.3C73.0 374.2 72.9 380.6 69.5 400.8C66.5 418.5 75.5 432.8 94.6 431.3C99.4 430.9 105.9 428.5 110.8 427.3C143.5 419.1 174.6 427.9 207.3 431.3C267.7 437.7 305.3 428.5 360.8 405.9C381.0 397.7 402.9 388.2 425.0 388.1C440.3 388.0 458.7 391.7 465.1 372.6C469.1 360.7 460.2 348.7 456.9 337.5C451.3 318.7 459.6 300.3 461.6 281.4C462.5 273.0 463.4 239.9 452.4 238.6C444.7 237.7 434.7 245.0 426.9 246.1C403.4 249.4 392.9 228.6 373.0 232.1C356.2 235.1 344.3 242.0 327.5 231.8C312.9 222.9 308.0 207.5 310.9 191.2C314.0 173.1 316.5 169.6 305.8 153.0C295.7 137.2 292.9 134.3 273.6 134.0C219.3 133.3 186.8 146.5 137.7 166.0C118.0 173.8 100.9 180.0 79.3 179.3C65.6 178.8 51.2 177.9 45.0 193.4C39.6 206.9 49.8 218.7 53.0 231.7C57.9 250.9 48.7 271.3 47.5 291.3Z";
+const starShape = "M-6.4 -72.9C-0.7 -80.1 10.5 -78.8 14.4 -70.6L23.1 -50.7C26.9 -42.1 34.1 -35.4 43.0 -32.1L63.2 -24.8C71.8 -21.6 74.0 -10.4 67.3 -4.2L51.2 10.1C44.2 16.4 40.0 25.3 39.6 34.7L38.9 56.4C38.5 65.5 28.7 70.9 20.8 66.6L2.1 55.7C-6.1 50.9 -15.9 49.7 -25.0 52.4L-45.8 58.3C-54.6 60.7 -62.9 53.1 -61.1 44.1L-56.4 23.1C-54.4 13.8 -56.4 4.1 -61.8 -3.8L-73.9 -21.7C-78.8 -29.3 -74.1 -39.5 -65.1 -40.6L-43.7 -43.0C-34.2 -43.8 -25.5 -48.5 -19.6 -55.9Z";
+const starSize = 141.6;
+function svg(name, attributes = {}, parent) {
+  const element = document.createElementNS("http://www.w3.org/2000/svg", name);
+  for (const [key, value] of Object.entries(attributes)) element.setAttribute(key, value);
+  parent?.append(element);
+  return element;
+}
+// Closed, an eye is a fat curve. Opening lifts the upper lid until it's a tall oval.
+function eyeShape(open) {
+  const o = Math.min(1.15, Math.max(0, open));
+  const side = 38 - 22 * o, bottom = 30 + 7 * o, top = bottom - 74 * o, curve = side * (.72 + .28 * o);
+  return `M${-side} 0C${-curve} ${bottom} ${curve} ${bottom} ${side} 0C${curve} ${top} ${-curve} ${top} ${-side} 0Z`;
+}
+class Yawn {
+  /** `size` is the side of the 512 box, and (x, y) where the middle of its bottom stands. Pillow, star and eyes are pictures of their own. */
+  constructor(parent, size) {
+    this.box = Object.assign(document.createElement("div"), { className: "yawn" });
+    const part = (x, y, side) => {  // A square around a place in the box.
+      const picture = svg("svg", { viewBox: `${-side / 2} ${-side / 2} ${side} ${side}`, "aria-hidden": true }, this.box);
+      picture.style.cssText = `left: ${(x - side / 2) / 5.12}%; top: ${(y - side / 2) / 5.12}%; width: ${side / 5.12}%; height: ${side / 5.12}%`;
+      return picture;
+    };
+    svg("path", { d: pillowShape, fill: "#fff", transform: "translate(-256 -256)" }, part(256, 256, 512));
+    this.star = part(395, 156, 220);
+    svg("path", { d: starShape, fill: "var(--star)" }, this.star);
+    this.eyes = [[176, 320], [310, 303]].map(([x, y]) => {
+      const eye = part(x, y, 120);
+      return { eye, lid: svg("path", { fill: "#000" }, eye), glint: svg("circle", { fill: "#fff", stroke: "none" }, eye) };
+    });
+    parent.append(this.box);
+    this.x = spring(0, 400, 38, .05); this.y = spring(0, 760, 52, .05); this.left = spring(0, 320, 24); this.right = spring(0, 320, 24);
+    this.squash = spring(0, 300, 16); this.tilt = spring(0, 260, 22, .01); this.lookX = spring(0, 260, 28);
+    this.springs = [this.x, this.y, this.left, this.right, this.squash, this.tilt, this.lookX];
+    this.time = 0; this.woken = -1.6; this.breath = 0; this.stirred = 0;
+    this.resize(size);
+  }
+  resize(size) { this.size = size; this.box.style.width = this.box.style.height = `${size}px`; }
+  put(x, y) { this.x.x = this.x.to = x; this.y.x = this.y.to = y; this.x.speed = this.y.speed = 0; }
+  open(left, right = left) {
+    for (const [eye, to] of [[this.left, left], [this.right, right]]) Object.assign(eye, { to }, to ? { stiffness: 320, damping: 24 } : { stiffness: 60, damping: 15 });
+    if (left && right) this.woken = this.time;
+  }
+  step(seconds) {
+    this.time += seconds;
+    this.stirred += seconds;
+    // It breathes and blinks for a while. Then it's quite still, and the page costs nothing.
+    this.deep = calm.matches ? 0 : Math.min(1, Math.max(0, (9 - this.stirred) / 2));
+    this.breath += seconds * (this.left.to ? 1.7 : 1.25);
+    let moves = false;
+    for (const s of this.springs) moves = pull(s, seconds) || moves;
+    return moves || this.deep > 0;
+  }
+  draw() {
+    const { size, deep, squash, tilt, lookX } = this, breath = Math.sin(this.breath) * deep;
+    const blink = (this.time - this.woken + 2.6) % 4.3, blinks = deep && this.left.to && this.right.to && blink < .2 ? Math.abs(blink - .1) / .1 : 1;
+    const flat = squash.x - breath * .014;
+    place(this.box, `translate(${(this.x.x - size / 2).toFixed(2)}px, ${(this.y.x - size * 433 / 512).toFixed(2)}px) rotate(${tilt.x.toFixed(3)}deg) scale(${(1 + flat * .7).toFixed(4)}, ${(1 - flat).toFixed(4)})`);
+    place(this.star, `rotate(${(breath * 4).toFixed(2)}deg)`);
+    this.eyes.forEach((parts, i) => {
+      const open = ([this.left, this.right][i].x * blinks).toFixed(2);
+      place(parts.eye, `translate(${(lookX.x * open * 9 / 512 * size).toFixed(2)}px, 0) rotate(-7deg)`);
+      if (parts.open === open) return;
+      parts.open = open;
+      parts.lid.setAttribute("d", eyeShape(+open));
+      parts.glint.setAttribute("cx", 8); parts.glint.setAttribute("cy", -16);
+      parts.glint.setAttribute("r", 11 * Math.min(1, Math.max(0, open * 2 - 1)));
+    });
+  }
+}
+
+/** 1 on most Macs and on the iPhone, more on a big screen. */
+const unit = () => parseFloat(getComputedStyle(document.documentElement).fontSize) / 16;
+
+// ---------- Start ----------
+function dress() { document.documentElement.classList.toggle("dark", matchMedia("(prefers-color-scheme: dark)").matches); }
+dress();
+let numbers, laid, age;
+const ageNow = () => `${isOld()} ${isToday()}`;
+/** All that decides the places, the width of the number in the letters of now included. */
+const sizes = () => [$("#screen").offsetWidth, $("#screen").offsetHeight, unit(), $(".ruler").offsetWidth, $(".ruler").offsetHeight].join();
+async function start(show) {
+  await document.fonts.load("900 20px Round", "0123456789");
+  numbers = arrange(saved);
+  age = ageNow();
+  $("main").hidden = false;
+  show(numbers, "start");
+  laid = sizes();
+}
+function run(show) {
+  start(show);
+  // Laid out again before the next picture is drawn, so there is never one with the old places in a new window.
+  const again = () => {
+    if (!numbers || sizes() === laid && ageNow() === age) return;
+    show(numbers, "place");
+    laid = sizes();
+    age = ageNow();
+  };
+  const seen = new ResizeObserver(again);
+  seen.observe($("#screen"));
+  seen.observe($(".ruler"));  // Its size also changes when the browser enlarges only the text.
+  addEventListener("resize", again);
+  document.fonts.addEventListener("loadingdone", again);
+  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => dress());
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) again(); });
+}
+
+// ---------- The big number. The comma hangs far below the digits, so where the text under it begins is measured from what is drawn. ----------
+function placeNumber(text, width, capHeight) {
+  const total = $("#total"), ruler = $(".ruler"), digits = ruler.firstChild, pen = document.createElement("canvas").getContext("2d");
+  digits.textContent = total.firstElementChild.textContent = text;
+  pen.font = `900 100px ${getComputedStyle(total).fontFamily}`;
+  const ink = pen.measureText(text), room = digits.getBoundingClientRect(), base = ruler.lastChild.getBoundingClientRect().bottom - ruler.getBoundingClientRect().top;
+  // Everything for a size of 100. Where the browser enlarges only text, the ruler is enlarged as well.
+  const grown = parseFloat(getComputedStyle(ruler).fontSize) / 100 || 1;
+  const above = ink.actualBoundingBoxAscent * grown, below = Math.max(0, ink.actualBoundingBoxDescent) * grown;
+  const size = Math.min(width / room.width, capHeight / above) * 100;
+  total.style.fontSize = `${size}px`;
+  total.style.height = `${(above + below) * size / 100}px`;
+  total.firstElementChild.style.top = `${(above - base) * size / 100}px`;
+}
+
+// ---------- One column for each day, or for a few days when they are too many. ----------
+let range = "weeks", columns = [], chosen, yawn, stage;
+
+function group(list, size) {
+  if (size === 1) return list.map((day) => ({ ...day, days: [day] }));
+  const whole = list.slice(0, -1), groups = [];
+  for (let end = whole.length; end > 0; end -= size) groups.unshift(whole.slice(Math.max(0, end - size), end));
+  return [...groups, list.slice(-1)].map((days) => {
+    const known = days.filter((day) => day.known);
+    return { ...days[0], days, known: known.length > 0, fresh: days.reduce((sum, day) => sum + day.fresh, 0), macs: known.length ? Math.round(known.reduce((sum, day) => sum + day.macs, 0) / known.length) : 0, today: days[0].today };
+  });
+}
+
+function words(column) {
+  if (column.today) return [todayWords(numbers), yesterdayWords(numbers)];
+  if (column.days.length === 1) return dayWords(column);
+  const [first, end] = [column.days[0], column.days.at(-1)];
+  return [`${macs(column.macs)} a day`, `${shortDate(first.time)} to ${shortDate(end.time)}, ${say(column.fresh)} new`];
+}
+
+const bars = {
+  step(seconds) {
+    let moves = false;
+    this.time += seconds;
+    for (const column of columns) if (this.time > column.wait) moves = pull(column.height, seconds) || moves; else moves = true;
+    if (moves !== this.moving) $("#bars").classList.toggle("moving", this.moving = moves);
+    return moves;
+  },
+  draw() { for (const { shape, x, height, known } of columns) if (known) place(shape, `translate(${x - stage.gap}px, ${(stage.ground - Math.max(-stage.gap, height.x) - stage.gap).toFixed(2)}px)`); },
+};
+
+/** How high the columns are between two places, with their black line. `later` also counts what they're growing to. */
+function skyline(from, to, later) {
+  let top = 0;
+  for (const { x, width, height, known } of columns) {
+    const high = later ? Math.max(height.x, height.to) : height.x;
+    if (known && high > top && x - stage.line < to && x + width + stage.line > from) top = high;
+  }
+  return top && top + stage.line;
+}
+
+/** Where something that moves will be in a moment. What is above the columns rises before it gets to a higher one. */
+const soon = ({ x, to, speed }) => { const next = x + speed * .2; return (to - x) * speed > 0 ? speed > 0 ? Math.min(to, next) : Math.max(to, next) : next; };
+const between = (least, x, most) => Math.min(most, Math.max(least, x));
+
+// Parts of Yawn's size: how far it reaches to each side, above its feet, and below them with its black line.
+const reach = .46, tall = .765, feet = .03;
+const stand = (from, to = from) => stage.ground - skyline(Math.min(from, to) - stage.pillow * reach, Math.max(from, to) + stage.pillow * reach) - stage.pillow * feet;
+function walk(seconds) {
+  const { x, y, tilt, lookX } = yawn, was = x.x, way = x.to - x.x, u = stage.u;
+  y.to = stand(x.x, soon(x));
+  x.far = stage.width * .3 * between(.25, 1.2 - (y.x - y.to) / stage.pillow, 1);  // Slower the more there is to climb.
+  tilt.to = between(-5, x.speed / u * .0025, 5);  // It leans into its walk.
+  lookX.to = Math.abs(way) > 12 * u ? between(-.8, way / (60 * u), .8) : columns[chosen].today ? -.3 : 0;
+  const moves = Yawn.prototype.step.call(yawn, seconds);
+  // It never walks through a column. In front of one that's too high it climbs first.
+  if (y.x > stand(x.x) + .5) {
+    if (y.x > stand(was) + .5) y.x = Math.max(stand(was), y.x - 3000 * u * seconds); else { x.x = was; x.speed = 0; }
+    y.speed = Math.min(y.speed, -1500 * u);
+  }
+  return moves;
+}
+
+// The bubble is beside Yawn where there's room for it at any place, otherwise above. It never lies on a column.
+const bubble = {
+  parts: Object.fromEntries(["#bubble", "#bubble i", "#bubble i:nth-child(2)", "#bubble i:nth-child(3)", "#bubble div", ".most"].map((name, i) => [["box", "left", "middle", "right", "words", "most"][i], $(name)])),
+  side: -1, wish: -1, open: spring(1, 700, 50), width: spring(0, 700, 50, .05), top: spring(0, 600, 48, .05), fade: spring(1, 900, 58), size: 1, said: {},
+  /** Where its middle is, for a place of Yawn, and how big it can be there. */
+  at(place) {
+    const { edge, width } = stage, half = this.width.x / 2;
+    if (!stage.beside) return [between(half + edge, place, width - half - edge), 1];
+    const near = place + this.side * (stage.pillow * reach + stage.space);
+    const size = between(0, Math.min(this.open.x, (this.side < 0 ? near - edge : width - edge - near) / (half * 2)), 1);
+    return [near + this.side * half * size, size];
+  },
+  step(seconds) {
+    const { pillow, space, ground, most } = stage, { x, y } = yawn, next = soon(x), half = this.width.x / 2;
+    let moves = false;
+    // Going to the other side, it draws in until it's gone, and comes out there.
+    if (this.side !== this.wish && this.open.x < .01) { this.side = this.wish; this.open.x = this.open.speed = 0; }
+    this.open.to = this.side === this.wish ? 1 : -.2;
+    for (const s of [this.open, this.width, this.fade]) moves = pull(s, seconds) || moves;
+    [this.x, this.size] = this.at(x.x);
+    const [then] = this.at(next), left = Math.min(this.x, then) - half - space, right = Math.max(this.x, then) + half + space;
+    this.base = y.x - (stage.beside ? pillow * .3 + stage.bubble / 2 : pillow * tall + space + stage.bubble);
+    this.top.to = Math.min(this.base, ground - skyline(left, right, true) - space - stage.bubble);
+    moves = pull(this.top, seconds) || moves;
+    // It may be late on the way down, but never comes too near to Yawn.
+    if (this.top.x > this.base) { this.top.x = this.base; this.top.speed = Math.min(this.top.speed, y.speed); }
+    // The number on the highest column makes way for both, in time.
+    const { height: grown } = stage.top, later = x.to, [far] = this.at(later), walks = Math.abs(x.speed) > 60;
+    const hides = (from, to, up, down) => most && from < most.right + space && to > most.left - space && (walks || up < most.bottom + space && down > most.top - space);
+    this.fade.to = Math.abs(grown.to - grown.x) > 5 || hides(Math.min(this.x, far) - half, Math.max(this.x, far) + half, this.top.to, this.top.to + stage.bubble) || hides(Math.min(x.x, later) - pillow * reach, Math.max(x.x, later) + pillow * reach, y.x - pillow * tall, y.x) ? 0 : 1;
+    Object.assign(this.fade, this.fade.to ? { stiffness: 900, damping: 58 } : { stiffness: 4000, damping: 110 });
+    return moves;
+  },
+  draw() {
+    const { box, left, middle, right, words, most } = this.parts, { x: width } = this.width, { bubble: height } = stage;
+    place(box, `translate(${this.x.toFixed(2)}px, ${(Math.max(stage.space, this.top.x) + height / 2).toFixed(2)}px) scale(${this.size.toFixed(4)})`);
+    place(left, `translate(${(-width / 2).toFixed(2)}px, ${-height / 2}px)`);
+    place(right, `translate(${(width / 2 - stage.round).toFixed(2)}px, ${-height / 2}px)`);
+    place(middle, `translate(-50px, ${-height / 2}px) scaleX(${((width - stage.round * 2 + 2) / 100).toFixed(4)})`);
+    // While the bubble still grows, its words are as small as it is.
+    place(words, `translate(-50%, -50%) scale(${Math.min(1, width / this.said.width).toFixed(4)})`);
+    const fade = between(0, this.fade.x, 1).toFixed(3);
+    if (most.now !== fade) most.style.opacity = most.now = fade;
+  },
+  /** How much room words take, with the black line. */
+  measure([first, second]) {
+    const box = $("#bubble div"), [big, small] = box.children;
+    box.style.width = "";
+    big.textContent = first; small.textContent = second; small.hidden = !second;
+    return { first, second, width: Math.ceil(box.offsetWidth + stage.line * 2 + 1), height: Math.ceil(box.offsetHeight + stage.line * 2) };
+  },
+  say(said) {
+    const box = this.parts.words, [big, small] = box.children;
+    this.said = said;
+    box.style.width = `${said.width - stage.line * 2}px`;
+    big.textContent = said.first; small.textContent = said.second; small.hidden = !said.second;
+    // All days have the same width, so it doesn't twitch on the way from one to the next.
+    this.width.to = Math.max(said.width, stage.narrow);
+  },
+  /** Stays on its side as long as there's room where Yawn goes. */
+  choose(place) {
+    const far = (side) => place + side * (stage.pillow * reach + stage.space + this.width.to), fits = (side) => far(side) > stage.edge && far(side) < stage.width - stage.edge;
+    if (!fits(this.wish) && fits(-this.wish)) this.wish *= -1;
+  },
+};
+
+function choose(index) {
+  const column = columns[index], old = columns[chosen], { x, y } = yawn;
+  yawn.stirred = 0;
+  chosen = index;
+  if (old) old.shape.classList.remove("on");
+  if (column.known) column.shape.classList.add("on");
+  bubble.say(column.said);
+  $("#chart").setAttribute("aria-valuetext", [column.said.first, column.said.second].filter(Boolean).join(", "));
+  $("#chart").setAttribute("aria-valuenow", index);
+  // One hop to set off. On the way it only gets a new place to go, and keeps its speed.
+  if (old && old !== column && Math.abs(x.speed) < 80 && Math.abs(y.speed) < 40) { y.speed = -190 * stage.u; yawn.squash.speed = -1.6; }
+  x.to = between(stage.pillow * reach + stage.clear, column.x + column.width / 2, stage.width - stage.pillow * reach - stage.clear);
+  bubble.choose(x.to);
+  if (column.today) yawn.open(numbers.now.macs ? 1 : 0); else if (!yawn.left.to) yawn.open(1);
+  wake();
+}
+
+/** `how`: "start", "range" after the switch, "place" for a new window size. */
+function show(data, how) {
+  const root = $("#chart"), u = unit(), width = $("#screen").offsetWidth, high = $("#screen").offsetHeight, phone = matchMedia("(max-width: 700px)").matches;
+  const style = getComputedStyle($("header")), side = parseFloat(style.paddingLeft);
+
+  $(".what").replaceChildren(...totalWords(data));
+  $("#lines").replaceChildren(...lines(data));
+  placeNumber(say(data.total), width - side * 2, Math.max(60, Math.min(high * .26, phone ? 140 : 300 * u)));
+  // Clear space between the lowest drawn part of the number, comma or digit, and the text.
+  $(".what").style.marginTop = `${Math.max(14, parseFloat(getComputedStyle($(".what")).fontSize) * .7)}px`;
+
+  // The switch and the line of dates first: they decide how much is left for the chart.
+  const most = phone ? 28 : width / high > 2.1 ? 56 : 42, { list } = data;
+  $("#range").hidden = list.length <= most;
+  if (list.length <= most) range = "weeks";
+  $("#range [data-range=weeks]").textContent = `Last ${most / 7} weeks`;
+  for (const button of document.querySelectorAll("#range button")) button.setAttribute("aria-pressed", button.dataset.range === range);
+  const size = range === "weeks" ? 1 : Math.max(1, Math.ceil(list.length / (phone ? 34 : 60) / 7) * 7);
+  const shown = group(range === "weeks" ? list.slice(-most) : list, list.length <= (phone ? 34 : 60) ? 1 : size);
+
+  // The first days leave room for a bigger Yawn.
+  const early = list.length < 15 ? 1.4 : 1, pillow = (phone ? Math.min(108, width * .28) : Math.min(230 * u, Math.max(130, high * .2))) * early;
+  const line = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--line")) * 16 * u, space = Math.max(10, 12 * u), edge = phone ? 9 : 16 * u;
+  stage = { width, pillow, u, line, space, edge, round: Math.round(30 * u), clear: phone ? 3 : 6 * u, bar: phone ? 3 : 5 * u };
+
+  // The biggest bubble of all days, so the highest column leaves room for each of them.
+  $("#bubble div").style.maxWidth = `${width - (edge + line) * 2}px`;
+  for (const column of shown) column.said = bubble.measure(words(column));
+  const widest = Math.max(...shown.map(({ said }) => said.width));
+  stage.bubble = Math.max(...shown.map(({ said }) => said.height));
+  for (const [i, part] of [bubble.parts.left, bubble.parts.middle, bubble.parts.right].entries()) { part.style.width = i === 1 ? "100px" : `${stage.round}px`; part.style.height = `${stage.bubble}px`; }
+  stage.narrow = Math.max(0, ...shown.filter((column) => column.known && !column.today).map(({ said }) => said.width));
+  stage.beside = !phone && width / 2 > pillow * reach + space + widest + edge + 4;
+  const head = 8 + (stage.beside ? Math.max(pillow * (tall + feet) + 16, stage.bubble + space * 2) : pillow * (tall + feet) + stage.bubble + space * 2 + 8);
+  root.style.minHeight = `${Math.ceil(head + (phone ? 84 : 76 * u))}px`;
+  const oldRoom = columns.room, ground = stage.ground = root.clientHeight, room = ground - head;
+
+  // Yawn on the last column stays clear of the edge.
+  const broad = phone ? 48 : 84 * u, left = side, right = width - Math.max(side, pillow * reach + (phone ? 5 : 20 * u) - Math.min((width - side * 2) / shown.length, broad) / 2);
+  const pitch = Math.min((right - left) / shown.length, broad), fine = (size) => Math.round(size * devicePixelRatio) / devicePixelRatio, gap = Math.max(1, fine(Math.min(stage.bar, pitch * .3)));  // Whole pixels, so every column is sharp.
+  stage.gap = gap;
+  stage.line = Math.max(line, gap);
+  const highest = Math.max(4, ...shown.map((day) => day.macs)), before = columns;
+  $("#bars").replaceChildren();
+  // After the switch the columns grow out of the old ones.
+  const old = (x) => before.findLast((column) => column.x <= x)?.height.x ?? 0;
+  columns = shown.map((day, i) => {
+    const x = fine(right - (shown.length - i) * pitch) + gap, width = fine(right - (shown.length - i - 1) * pitch) - x, r = Math.min(width * .34, 13 * u);
+    const height = spring(fine(room * day.macs / highest), 300, 31, .05);
+    if (how === "start") height.x = Math.min(height.to, 9 * u);
+    else if (how === "range") height.x = Math.min(room, old(x + width / 2));
+    else if (how === "place" && before.length === shown.length) height.x = before[i].height.x * room / oldRoom;
+    const shape = Object.assign(document.createElement("div"), { className: day.known ? "bar" : "gap" });
+    if (day.known) shape.style.cssText = `width: ${width + gap * 2}px; height: ${room + gap * 2 + r}px; border-width: ${gap}px; border-radius: ${r + gap}px`;
+    else shape.style.transform = `translate(${x + width / 2 - 3.5}px, ${ground - 18}px)`;
+    return { ...day, height, width, x, wait: how === "start" ? i / shown.length * .3 : 0, shape };
+  });
+  columns.room = room;
+  $("#bars").append(...columns.map((column) => column.shape));
+  bars.time = 0;
+
+  // The highest whole day has its number on it, so the height of the others can be judged.
+  const top = columns.reduce((a, b) => b.macs > a.macs && !b.today ? b : a, columns[0]), label = $(".most");
+  label.textContent = columns.length > 6 && !top.today ? say(top.macs) : "";
+  const wide = label.textContent ? label.offsetWidth / 2 : 0, middle = Math.min(width - wide - 8, Math.max(wide + 8, top.x + top.width / 2)), foot = ground - top.height.to - gap - 8 * u;
+  label.style.transform = `translate(${Math.round(middle - wide)}px, ${Math.round(foot - 13 * u)}px)`;
+  stage.top = top;
+  stage.most = wide && { left: middle - wide, right: middle + wide, top: foot - 15 * u, bottom: foot + 2 };
+
+  // Mondays, or the first of a month when there are many days.
+  const dates = $("#dates");
+  dates.replaceChildren();
+  let free = Infinity;
+  const write = (text, x) => {
+    const mark = Object.assign(document.createElement("span"), { textContent: text });
+    dates.append(mark);
+    const half = mark.offsetWidth / 2, at = Math.min(width - half - 12, Math.max(half + 12, x));
+    if (at + half + 14 * u > free) return mark.remove();
+    mark.style.left = `${at - side}px`;
+    free = at - half;
+  };
+  const byMonth = size > 1 && range !== "weeks";
+  for (const column of columns.toReversed()) {
+    const at = column.x + column.width / 2;
+    if (column.today) write(isToday() ? "Today" : shortDate(column.time), at);
+    else if (byMonth ? column.days.some((day) => new Date(day.time).getUTCDate() === 1) : new Date(column.time).getUTCDay() === 1) write(byMonth ? months[new Date(column.days.at(-1).time).getUTCMonth()] : shortDate(column.time), at);
+  }
+
+  if (!yawn) {
+    yawn = new Yawn($("#chart"), pillow);
+    yawn.step = walk;
+    for (const actor of [pointer, bars, yawn, bubble]) actors.add(actor);
+  }
+  yawn.resize(pillow);
+  bars.rested = false;
+  // The day it stands on stays, unless there are other days now.
+  const kept = how === "place" && before.length === columns.length && before.at(-1).time === columns.at(-1).time ? chosen : columns.length - 1;
+  chosen = undefined;
+  choose(kept);
+  if (how === "start" || how === "place") {
+    yawn.put(yawn.x.to, stand(yawn.x.to));  // At the start the growing columns lift it up.
+    bubble.side = bubble.wish; bubble.open.to = 1;
+    for (const s of [bubble.open, bubble.width]) { s.x = s.to; s.speed = 0; }
+    bubble.step(0);
+    bubble.top.x = bubble.top.to; bubble.top.speed = 0; bubble.fade.x = bubble.fade.to; bubble.fade.speed = 0;
+  }
+  root.setAttribute("aria-valuemin", 0);
+  root.setAttribute("aria-valuemax", columns.length - 1);
+  bars.draw(); yawn.draw(); bubble.draw();  // No picture with the old places in a new window.
+}
+
+const nearest = (event) => {
+  const x = event.clientX, away = ({ x: left, width }) => Math.abs(left + width / 2 - x);
+  let best = 0;
+  columns.forEach((column, i) => { if (away(column) < away(columns[best])) best = i; });
+  // Between two days a hand that isn't quite still changes nothing.
+  return columns[chosen] && away(columns[chosen]) - away(columns[best]) < Math.min(8, columns[best].width * .5) ? chosen : best;
+};
+// The dates belong to the columns above them. Off both, it goes home a little later, so slipping over the edge does nothing.
+let home;
+const today = () => { clearTimeout(home); home = undefined; if (chosen !== columns.length - 1) choose(columns.length - 1); };
+const later = () => { home ??= setTimeout(today, 450); };
+function point(event) {
+  if (!event.target.closest?.("#chart, #dates")) return event.type === "pointerdown" ? today() : event.pointerType === "mouse" ? later() : undefined;
+  clearTimeout(home); home = undefined;
+  const index = nearest(event);
+  if (index !== chosen) choose(index);
+}
+// The mouse can report many times for one picture. The last one counts, right before that picture is made.
+let moved;
+document.addEventListener("pointermove", (event) => { if (columns.length) { moved = event; wake(); } });
+document.addEventListener("pointerdown", (event) => { moved = undefined; if (columns.length) point(event); });
+const pointer = { step() { if (moved) { const event = moved; moved = undefined; point(event); } return false; }, draw() {} };
+document.documentElement.addEventListener("pointerleave", (event) => { if (event.pointerType === "mouse" && columns.length) later(); });  // After a touch the day stays, so it can be read.
+$("#chart").addEventListener("keydown", (event) => {
+  const to = { ArrowLeft: chosen - 1, ArrowRight: chosen + 1, Home: 0, End: columns.length - 1 }[event.key];
+  if (to === undefined) return;
+  event.preventDefault();
+  if (columns[to]) choose(to);
+});
+$("#range").addEventListener("click", (event) => { const { range: other } = event.target.dataset; if (other && other !== range) { range = other; show(numbers, "range"); } });
+run(show);
+</script>
+</body>
+</html>
