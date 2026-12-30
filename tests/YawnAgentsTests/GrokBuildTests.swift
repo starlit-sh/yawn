@@ -453,22 +453,18 @@ private struct Box {
     /// The program is called something like grok-macos-aarch64. A shell with that name stands for it here.
     @Test func findsItsProgram() throws {
         let box = try Box.connected(); defer { box.remove() }
-        let program = box.root.appending(path: "grok-macos-aarch64")
-        try FileManager.default.copyItem(atPath: "/bin/bash", toPath: program.path)
-        let sign = Process()        // macOS doesn't run a copy with Apple's signature
-        sign.executableURL = URL(filePath: "/usr/bin/codesign"); sign.arguments = ["-f", "-s", "-", program.path]; sign.standardError = FileHandle.nullDevice
-        try sign.run(); sign.waitUntilExit()
-        try box.fire("UserPromptSubmit", shell: program.path)
+        let program = try HookTests.program(named: "grok-macos-aarch64", in: box.root)
+        try box.fire("UserPromptSubmit", shell: program)
         let event = try #require(AgentEvent.read(from: box.paths.events).first?.event)
         #expect(event.pid != nil && event.pid != getpid() && event.started != nil)
         #expect(GrokBuild.sessions([event], .read()).isEmpty, "it is gone by now")
         // One that is older than Yawn's file never read it. So there Claude Code's entries still speak for it.
         let grok = #"{ "hookEventName": "stop", "hook_event_name": "Stop", "session_id": "a" }"#
         let hook = "'\(box.paths.hook.path.replacing("'", with: "'\\''"))' claude '\(box.paths.events.path.replacing("'", with: "'\\''"))'"
-        try box.run(hook, grok, program.path)
+        try box.run(hook, grok, program)
         #expect(!AgentEvent.read(from: box.paths.events).contains { $0.event.agent == .claude })
         try FileManager.default.setAttributes([.modificationDate: Date.now + 60], ofItemAtPath: box.agent.record.path)
-        try box.run(hook, grok, program.path)
+        try box.run(hook, grok, program)
         #expect(AgentEvent.read(from: box.paths.events).contains { $0.event.agent == .claude })
     }
 

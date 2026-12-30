@@ -619,6 +619,15 @@ extension SessionTracker {
 @Suite struct HookTests {
     private final class Marker {}
     static let hook = Bundle(for: Marker.self).bundleURL.deletingLastPathComponent().appending(path: "YawnHook")
+    /// A shell with this name stands for an agent.
+    static func program(named name: String, in folder: URL) throws -> String {
+        let program = folder.appending(path: name).path
+        try FileManager.default.copyItem(atPath: "/bin/bash", toPath: program)
+        let sign = Process()        // macOS doesn't run a copy with Apple's signature
+        sign.executableURL = URL(filePath: "/usr/bin/codesign"); sign.arguments = ["-f", "-s", "-", program]; sign.standardError = FileHandle.nullDevice
+        try sign.run(); sign.waitUntilExit()
+        return program
+    }
 
     private func fire(_ box: Sandbox, _ json: String, agent: String = "claude") throws {
         let run = Process(), input = Pipe(), output = Pipe()

@@ -198,9 +198,10 @@ let isGrokApp = hook["cursor_version"] != nil || hook["conversation_id"] != nil
 /// The turn of a Grok Build event, and whether the event only says how a tool went.
 var grokTurn: String?, isAfterTool = false
 if isGrokBuild {
-    // `grok` in Terminal also runs what is in the app's file. With a file of its own it would count twice.
+    // `grok` in Terminal also runs what is in the app's file. With a file of its own it would count twice, except in one that
+    // was started before that file was there.
     let isInAppsFile = args[1] == "grok-app"
-    if isInAppsFile, !isGrokApp, grokFile() != nil { exit(0) }
+    if isInAppsFile, !isGrokApp, let since = grokFile(), findAgent("grok").map({ $0.started > since.timeIntervalSince1970 }) ?? true { exit(0) }
     // One that is still open runs its hooks after the switch was turned off. An older `cursor-agent` leaves out which chat it is.
     guard let chat = hook["conversation_id"] ?? hook["sessionId"] ?? hook["session_id"] ?? (isGrokApp ? "app" : nil), grokFile(ofApp: isInAppsFile) != nil else { exit(0) }
     let kind = (hook["notificationType"] ?? hook["notification_type"]) as? String, subagent = clean(hook["subagentType"] ?? hook["subagent_type"])

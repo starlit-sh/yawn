@@ -54,14 +54,14 @@ private struct Box {
         try send(#"{ \#(more.isEmpty ? "" : more + ",") \#(chat.map { "\"conversation_id\": \"\($0)\"," } ?? "") "generation_id": "\#(turn)", "hook_event_name": "\#(event)", "#
             + #""cursor_version": "3.9.8", "model": "SECRET", "workspace_roots": ["/SECRET"], "user_email": "SECRET", "transcript_path": "/SECRET" }"#, as: event)
     }
-    func send(_ json: String, as event: String) throws {
+    func send(_ json: String, as event: String, _ shell: String = "/bin/sh") throws {
         let all = try JSONSerialization.jsonObject(with: Data(contentsOf: app.file)) as! [String: Any]
-        try run((all["hooks"] as! [String: [[String: Any]]])[event]!.last!["command"] as! String, json)
+        try run((all["hooks"] as! [String: [[String: Any]]])[event]!.last!["command"] as! String, json, shell)
     }
     /// For a tool, the app takes output for a decision. The guide's hook that only takes notes prints nothing and ends with 0.
-    func run(_ command: String, _ json: String) throws {
+    func run(_ command: String, _ json: String, _ shell: String = "/bin/sh") throws {
         let run = Process(), input = Pipe(), output = Pipe()
-        run.executableURL = URL(filePath: "/bin/sh"); run.arguments = ["-c", command]
+        run.executableURL = URL(filePath: shell); run.arguments = ["-c", command + "; exit $?"]       // so the shell stays there as the parent
         run.standardInput = input; run.standardOutput = output; run.standardError = output
         try run.run()
         input.fileHandleForWriting.write(Data(json.utf8)); try input.fileHandleForWriting.close()
@@ -328,6 +328,24 @@ private struct Box {
         let fields = #"{ "hookEventName": "x", "sessionId": "t", "promptId": "1" }"#
         try box.send(fields, as: "beforeSubmitPrompt"); #expect(box.working() == ["t"] && box.events[0].app == nil)
         try box.send(fields, as: "preToolUse"); try box.send(fields, as: "stop"); #expect(box.working() == [])
+    }
+
+    /// Yawn makes a file for the Terminal program half a minute after its first start. That one doesn't know the file yet.
+    @Test func theTerminalProgramKeepsCountingAfterItGotAFile() throws {
+        let box = try Box.connected(); defer { box.remove() }
+        let fields = #"{ "hookEventName": "x", "sessionId": "t", "promptId": "1" }"#, grok = try HookTests.program(named: "grok-macos-aarch64", in: box.root)
+        try box.send(fields, as: "beforeSubmitPrompt", grok); #expect(box.working() == ["t"])
+        try FileManager.default.createDirectory(at: box.root.appending(path: ".grok"), withIntermediateDirectories: true)
+        box.hooks.connectNew()
+        let record = box.paths.yawn.appending(path: "hooks-grok.json")
+        #expect(box.has(record))
+        try FileManager.default.setAttributes([.modificationDate: Date.now + 60], ofItemAtPath: record.path)       // later than its start
+        try box.send(fields, as: "stop", grok); #expect(box.working() == [], "its end arrives")
+        try box.send(fields, as: "beforeSubmitPrompt", grok); #expect(box.working() == ["t"], "and its next turn")
+        // The next one knows the file, and would count twice.
+        try box.send(fields, as: "stop", grok)
+        try FileManager.default.setAttributes([.modificationDate: Date.now - 60], ofItemAtPath: record.path)
+        try box.send(fields, as: "beforeSubmitPrompt", grok); #expect(box.working() == [])
     }
 
     @Test(arguments: ["", "not json", "[]", "{}", #"{"conversation_id":5}"#, #"{"conversation_id":"//"}"#])
