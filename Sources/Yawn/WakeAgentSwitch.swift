@@ -66,16 +66,20 @@ import YawnCore
     func add(_ platform: WakePlatform) {
         guard !adding.page.isGoingOn, offered.contains(platform) else { return }
         adding.open(platform, at: clock.steady)
-        limit?.cancel()
-        limit = Task { [weak self, clock] in
-            do { try await clock.sleep(AgentAdding.lasts) } catch { return }
-            self?.tick()
-        }
+        waitForTheEnd()
         changed(nil)
         run { [link, makesKeys, weak self] in
             await makesKeys()
             let address = try await link.prepareForAgents()
             return { $0.isReady(address: address); self?.goThere(platform, address) }
+        }
+    }
+
+    private func waitForTheEnd() {
+        limit?.cancel()
+        limit = Task { [weak self, clock] in
+            do { try await clock.sleep(AgentAdding.lasts) } catch { return }
+            self?.tick()
         }
     }
 
@@ -87,7 +91,13 @@ import YawnCore
         }
     }
 
-    func goThereAgain() { if case .steps(let platform, let address) = adding.page { goThere(platform, address) } }
+    /// Someone who closed the page in the browser goes on from here.
+    func goThereAgain() {
+        guard case .steps(let platform, let address) = adding.page else { return }
+        adding.goOn(at: clock.steady)
+        waitForTheEnd()
+        goThere(platform, address)
+    }
 
     private func tick() {
         adding.tick(at: clock.steady)

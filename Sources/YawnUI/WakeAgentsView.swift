@@ -38,10 +38,22 @@ enum WakeAgentWords {
     /// The names of the buttons come from the makers' guides.
     static func steps(_ agent: WakePlatform) -> [String] {
         switch agent {
-        case .claude: ["Everything is filled in. Click Add, then Connect.", "Click Open Yawn."]
-        case .chatgpt: ["Click the plus, then Add custom MCP server.", "Name it Wake Mac, paste the copied address and choose OAuth.",
-                        "Create, install and connect it, then click Open Yawn."]
-        case .grok: ["Send the message that’s in the box. If the box is empty, paste it.", "Connect Wake Mac, then click Open Yawn."]
+        case .claude: ["Everything is filled in. Confirm it, then click Connect.", "Let your browser open Yawn."]
+        // The maker's guides don't agree on which plans have that button.
+        case .chatgpt: ["Click the plus, then Add custom MCP server. Not there? Your plan can’t do this yet.", "Name it Wake Mac, paste the URL, pick OAuth.",
+                        "Create it. Add it with the plus under Personal, connect it and let your browser open Yawn."]
+        case .grok: ["Send the message that’s in the box. If there is none, paste it to your Bot.", "Click the button that connects Wake Mac.", "Let your browser open Yawn."]
+        }
+    }
+
+    static func numbered(_ agent: WakePlatform) -> [String] { steps(agent).enumerated().map { "\($0 + 1). \($1)" } }
+
+    static func canWake(_ agent: WakePlatform) -> String { "\(agent.name) can wake this Mac" }
+    /// Otherwise the first question may come at night.
+    static func allow(_ agent: WakePlatform) -> String {
+        switch agent {
+        case .claude, .grok: "When \(agent.name) asks about Wake Mac, always allow it. Then it also works while you’re away."
+        case .chatgpt: "In ChatGPT’s settings, open Plugins, then Wake Mac, and allow low-risk tools. Then it also works while you’re away."
         }
     }
 }
@@ -135,7 +147,6 @@ extension SettingsView {
 struct AddAgentPage: View {
     let controller: any YawnControlling
     let title: (String) -> AnyView, paragraphs: ([String]) -> AnyView
-    @State private var copied = false
     /// A click in the first second may have been meant for a web page.
     @State var mayAllow = false
     @Environment(\.textScale) private var u
@@ -149,7 +160,7 @@ struct AddAgentPage: View {
             case .preparing: waiting("One moment…")
             case .steps(let agent, _):
                 title("Go on in \(agent.name)")
-                paragraphs(WakeAgentWords.steps(agent).enumerated().map { "\($0 + 1). \($1)" })
+                paragraphs(WakeAgentWords.numbered(agent))
                 buttons {
                     Button("Open it again", action: controller.openAgentPage).buttonStyle(FatButton())
                     cancel
@@ -171,17 +182,10 @@ struct AddAgentPage: View {
                 .onDisappear { mayAllow = false }
             case .finishing: waiting("Connecting…")
             case .added(let agent):
-                title("\(agent.name) can wake this Mac")
-                if agent == .grok {     // the message that added it said when to use it
-                    paragraphs(["When Grok Bot asks about Wake Mac, choose “Always allow”."])
-                    buttons { Button("Done", action: controller.closeAddAgent).buttonStyle(FatButton()).keyboardShortcut(.defaultAction) }
-                } else {
-                    paragraphs(["In \(agent.name), always allow Wake Mac. Then tell your agent:", "“\(WakePlatform.hint.curly)”"])
-                    buttons {
-                        Button(copied ? "Copied" : "Copy") { controller.copy(WakePlatform.hint); copied = true }.buttonStyle(FatButton())
-                        Button("Done", action: controller.closeAddAgent).buttonStyle(QuietButton()).keyboardShortcut(.cancelAction)
-                    }
-                }
+                // The server tells the agent when to use it, so there is nothing to copy.
+                title(WakeAgentWords.canWake(agent))
+                paragraphs([WakeAgentWords.allow(agent)])
+                buttons { Button("Done", action: controller.closeAddAgent).buttonStyle(FatButton()).keyboardShortcut(.defaultAction) }
             case .failed(let problem, let agent):
                 title("This didn’t work")
                 paragraphs([problem.text(agent, ownServer: controller.ownServer?.isEmpty == false)])
@@ -191,7 +195,6 @@ struct AddAgentPage: View {
                 }
             }
         }
-        .onChange(of: page) { copied = false }
     }
 
     private var cancel: some View { Button("Cancel", action: controller.closeAddAgent).buttonStyle(QuietButton()).keyboardShortcut(.cancelAction) }

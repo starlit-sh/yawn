@@ -430,7 +430,6 @@ public enum PhoneTrouble: Sendable {
     func openAgentPage()
     func answerAgent(allow: Bool)
     func closeAddAgent()
-    func copy(_ text: String)
     func removeAgent(_ id: WakeAgent.ID)
     /// An agent that was removed, but may be back when Yawn is opened again, because that couldn't be saved.
     var agentThatStays: WakePlatform? { get }

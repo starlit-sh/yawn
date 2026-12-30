@@ -104,6 +104,7 @@ private final class Adding {
     func opened(_ link: URL, server: URL, at now: Double) -> Bool { value.opened(link, server: server, at: now) }
     func answer(at now: Double) -> AgentRequest? { value.answer(at: now) }
     func allowed() { value.allowed() }
+    func goOn(at now: Double) { value.goOn(at: now) }
     func ended(_ problem: AgentProblem?) { value.ended(problem) }
     func tick(at now: Double) { value.tick(at: now) }
 }
@@ -149,6 +150,23 @@ struct AgentAddingTests {
         adding = waiting()
         #expect(adding.opened(link(), server: server, at: 699))
         #expect(adding.answer(at: 701) == nil && adding.page == .failed(.notFinished, .claude))
+    }
+
+    /// The page in the browser may be closed, and opened again from Yawn.
+    @Test func openingThePageAgainGivesTheWholeTime() {
+        var adding = waiting()
+        adding.goOn(at: 650)
+        adding.tick(at: 1249)
+        #expect(adding.page == .steps(.claude, address: "x") && adding.opened(link(), server: server, at: 1249))
+        adding = waiting()
+        adding.goOn(at: 700)
+        #expect(!adding.opened(link(), server: server, at: 701), "too late")
+    }
+
+    @Test func yawnComesBackOnceItIsOver() {
+        let end = AgentAdding.Page.finishing(.claude)
+        for page in [AgentAdding.Page.added(.claude), .failed(.notFinished, .claude)] { #expect(page.isEnd(of: end) && !page.isEnd(of: .steps(.claude, address: "x"))) }
+        #expect(!AgentAdding.Page.closed.isEnd(of: end) && !end.isEnd(of: end))
     }
 
     @Test func saysWhatIsWrongWithALink() {

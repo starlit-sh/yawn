@@ -115,7 +115,7 @@ import YawnCore
     @Test(arguments: WakePlatform.allCases) func saysWhatIsLeftToDo(agent: WakePlatform) {
         let fake = Self.fake(.steps(agent, address: "https://wake.example.com/mcp")), said = Self.read(fake)
         let steps = WakeAgentWords.steps(agent)
-        #expect(steps.indices.allSatisfy { said.contains("\($0 + 1). \(steps[$0])") } && steps.last!.contains("Open Yawn"), "\(said)")
+        #expect(steps.indices.allSatisfy { said.contains("\($0 + 1). \(steps[$0])") } && steps.last!.contains("browser open Yawn"), "\(said)")
         #expect(!said.contains { $0.contains("https://") }, "nobody has to type or read the address")
         #expect(steps.contains { $0.contains("paste") } == (agent != .claude))
         for button in ["Open it again", "Cancel"] { #expect(Accessible.press(button, in: SettingsView(controller: fake))) }
@@ -133,13 +133,10 @@ import YawnCore
         #expect(fake.agentClicks == ["allow", "refuse"])
     }
 
-    @Test func theEndSaysWhatToTellTheAgent() {
-        let fake = Self.fake(.added(.claude)), said = Self.read(fake)
-        #expect(said.contains("Claude can wake this Mac") && said.contains("“\(WakePlatform.hint.curly)”"))
-        #expect(Accessible.press("Copy", in: SettingsView(controller: fake)) && Accessible.press("Done", in: SettingsView(controller: fake)))
-        #expect(fake.agentClicks == [WakePlatform.hint, "close"])
-        // The message that Grok Bot got has it already.
-        #expect(!Self.read(Self.fake(.added(.grok))).contains("Copy"))
+    @Test(arguments: WakePlatform.allCases) func nothingIsLeftToCopyAtTheEnd(agent: WakePlatform) {
+        let fake = Self.fake(.added(agent)), said = Self.read(fake)
+        #expect(said.contains("\(agent.name) can wake this Mac") && said.contains(WakeAgentWords.allow(agent)) && !said.contains("Copy"))
+        #expect(Accessible.press("Done", in: SettingsView(controller: fake)) && fake.agentClicks == ["close"])
     }
 
     @Test func eachProblemHasItsOwnWords() {

@@ -81,7 +81,7 @@ func outsideMainQueue(_ work: @escaping @MainActor () -> Void) {
     @objc func opened(_ event: NSAppleEventDescriptor, reply: NSAppleEventDescriptor) {
         guard started else { openedByLink = true; return }
         guard let link = Self.link(event), controller.opened(link, from: Self.sender(event)) else { return }
-        YawnWindows.showSettings(controller)
+        YawnWindows.showAgent(controller)
     }
 
     static func link(_ event: NSAppleEventDescriptor) -> URL? { event.paramDescriptor(forKeyword: AEKeyword(keyDirectObject))?.stringValue.flatMap { URL(string: $0) } }

@@ -132,12 +132,33 @@ public struct YawnKeys: Scene {
     /// After Yawn was removed, Settings shows a last page. Closing the window then quits Yawn, like the button "Done".
     static func settingsClosed(_ controller: any YawnControlling) { if controller.removal.isOver { controller.quit() } }
 
+    /// Where an agent in the cloud is being added. Call this when it has a question.
+    public static func showAgent(_ controller: any YawnControlling) { showSettings(controller) }
+
+    private static weak var followed: (any YawnControlling)?
+    /// After Allow the browser is in front. Yawn comes back once it knows how that ended.
+    private static func followAgent(of controller: any YawnControlling) {
+        guard followed == nil else { return }
+        followed = controller
+        let before = controller.agentAdding
+        withObservationTracking { _ = controller.agentAdding } onChange: {
+            Task { @MainActor in
+                guard let controller = followed else { return }
+                followed = nil
+                guard settings != nil else { return }
+                if controller.agentAdding.isEnd(of: before) { showAgent(controller) }
+                followAgent(of: controller)
+            }
+        }
+    }
+
     public static func showSettings(_ controller: any YawnControlling) {
         if settings == nil {
             let window = HostWindow(title: "Yawn Settings") { _ in SettingsView(controller: controller) }
             window.window.followTheme(of: controller)
             window.onClose = { settings = nil; settingsClosed(controller) }
             settings = window
+            followAgent(of: controller)
         }
         settings?.show()
     }

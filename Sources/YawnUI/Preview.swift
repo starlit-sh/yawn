@@ -21,7 +21,6 @@ import YawnCore
     func openAgentPage() { agentClicks.append("open") }
     func answerAgent(allow: Bool) { agentClicks.append(allow ? "allow" : "refuse") }
     func closeAddAgent() { agentClicks.append("close") }
-    func copy(_ text: String) { agentClicks.append(text) }
     func removeAgent(_ id: WakeAgent.ID) { agentClicks.append("remove \(id)") }
     var steps: [SetupStep: StepState]
     var helperIsOutdated = false

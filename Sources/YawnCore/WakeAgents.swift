@@ -52,7 +52,7 @@ public enum WakePlatform: String, Codable, CaseIterable, Sendable {
     public static let hint = "When you need my Mac and it's offline, use Wake Mac, wait until it's online, then go on."
 
     private static func message(for address: String) -> String {
-        "Add this MCP server by URL and name it Wake Mac: \(address) It uses OAuth, so show me the button to connect it. \(hint)"
+        "Add this custom MCP server by URL and name it Wake Mac: \(address) It uses OAuth, so show me the button to connect it. \(hint)"
     }
 
     /// The only addresses that ever get a code. The server has the same list, but this one is what protects the Mac.
@@ -175,6 +175,9 @@ public struct AgentAdding: Equatable, Sendable {
         page = .preparing(platform)
     }
 
+    /// The user goes on with the same agent, so the 10 minutes begin again.
+    public mutating func goOn(at now: Double) { if case .steps = page, isOpen(at: now) { began = now } }
+
     public mutating func isReady(address: String) { if case .preparing(let platform) = page { page = .steps(platform, address: address) } }
 
     /// True if the question is on the page now. False: ignore the link, or `page` says why not.
@@ -238,6 +241,9 @@ extension AgentAdding.Page {
         case .closed, .added, .failed: false
         }
     }
+
+    /// The user said yes on the page `before`, and this is how it ended.
+    public func isEnd(of before: Self) -> Bool { if case .finishing = before { !isGoingOn && self != .closed } else { false } }
 }
 
 /// The agents' side of the connection to the server.

@@ -1168,7 +1168,6 @@ struct NoPhone: PhoneLinking {
     func answerAgent(allow: Bool) { agentSwitch?.answer(allow: allow) }
     func closeAddAgent() { agentSwitch?.close() }
     func removeAgent(_ id: WakeAgent.ID) { agentSwitch?.remove(id) { [coordinator] in coordinator.forgetAgentWake(id) } }
-    func copy(_ text: String) { pieces.copy(text) }
 
     /// Call this for a link that opens Yawn. Returns whether there is something to show now.
     func opened(_ link: URL, from sender: pid_t?) -> Bool {
