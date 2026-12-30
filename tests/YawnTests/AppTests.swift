@@ -2846,6 +2846,17 @@ private final class Cloud: WakeAgentLinking, @unchecked Sendable {
         await w.end()
     }
 
+    /// Somebody closed setup right after an agent was connected, with no agent on this Mac and no iPhone. Unless Yawn opens at
+    /// login then, nobody can wake this Mac after it was restarted.
+    @Test(arguments: [true, false]) func restartingTheMacFinishesSetupForThemToo(connected: Bool) async {
+        let (w, _, _, _, _) = await world(connected ? [claude] : [])
+        await w.app.run(.keepAwake)
+        #expect(w.login.state == .off && w.app.steps[.claude] == .waiting && w.app.steps[.phone] == .waiting)
+        await w.app.stop(macIsShuttingDown: true)
+        #expect(w.login.state == (connected ? .on : .off))
+        await w.end()
+    }
+
     // MARK: Removing
 
     @Test func removingSaysIfItCouldNotBeSaved() async {

@@ -666,7 +666,7 @@ struct NoPhone: PhoneLinking {
     /// Whether Yawn is useful already. Then restarting the Mac with setup still open finishes setup, like closing its
     /// window. Otherwise Yawn wouldn't open again, and the user might count on it.
     private var worksAlready: Bool {
-        steps[.keepAwake] == .done && steps.contains { $0 != .keepAwake && $1 == .done }
+        steps[.keepAwake] == .done && (!wakeAgents.isEmpty || steps.contains { $0 != .keepAwake && $1 == .done })
     }
 
     /// Turns on opening at login once, and once more on a new Mac if Yawn still opened at login on the old one. Only
