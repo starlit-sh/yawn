@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Security problem
+    url: https://github.com/starlit-sh/yawn/security/advisories/new
+    about: Tell me in private if somebody else could wake or control a Mac, or get a key.

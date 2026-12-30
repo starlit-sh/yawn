@@ -1,0 +1,65 @@
+name: Something doesn't work
+description: For example, your Mac doesn't wake up, falls asleep during work, or stays awake.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Don't post your Wake Mac shortcut, a link to it, or a picture of its steps.** The key to your Mac is inside, and everyone can read this page. The same goes for `yawn-pairing.json` and the files in `~/Library/Application Support/Yawn`.
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: What happened, and what have you tried?
+      description: Say which agent or iPhone app it was, and whether the lid was closed.
+    validations:
+      required: true
+
+  - type: textarea
+    id: menu
+    attributes:
+      label: What does Yawn say?
+      description: Click Yawn in the menu bar and write down the words, or add a screenshot of only that. If your iPhone or your agent showed a message about it, add that too. If Yawn doesn't open, write down what macOS says.
+    validations:
+      required: true
+
+  - type: textarea
+    id: mac
+    attributes:
+      label: Versions of macOS and Yawn, and your chip
+      description: |
+        Paste this into Terminal and copy the three lines it prints:
+        ```
+        sw_vers -productVersion; sysctl -n machdep.cpu.brand_string; defaults read /Applications/Yawn.app/Contents/Info CFBundleShortVersionString
+        ```
+      placeholder: |
+        27.0
+        Apple M1
+        0.2.0
+    validations:
+      required: true
+
+  - type: input
+    id: ios
+    attributes:
+      label: iOS version
+      description: Only if it's about your iPhone. It's in Settings > General > About.
+
+  - type: textarea
+    id: log
+    attributes:
+      label: Yawn's log
+      description: |
+        Not needed, but it helps if your Mac didn't wake up, fell asleep or stayed awake. Paste this into Terminal within a day, and copy the lines from around that time:
+        ```
+        /usr/bin/log show --last 1d --style compact --predicate 'subsystem == "sh.starlit.yawn"'
+        ```
+        They show when your Mac slept and was woken, its battery and lid, whether it was on a VPN or cable, and which agents worked. They have no chats, folders, names or keys.
+      render: text
+
+  - type: checkboxes
+    id: key
+    attributes:
+      label: Your key
+      options:
+        - label: Wake Mac, a link to it and pictures of its steps aren't in here.
+          required: true
