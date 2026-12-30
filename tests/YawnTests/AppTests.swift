@@ -2573,7 +2573,7 @@ private final class Cloud: WakeAgentLinking, @unchecked Sendable {
         change { $0.append(WakeAgent(id: "new", platform: request.platform, added: Date())) }
     }
     /// The new agent wakes the Mac.
-    func wake() { change { $0[$0.count - 1].wakes = [Date()] } }
+    func wake(_ place: Int? = nil) { change { $0[place ?? $0.count - 1].wakes = [Date()] } }
     func finish(_ error: (any Error)? = nil) {
         let wait = state.withLockUnchecked { state in defer { state.wait = nil }; return state.wait }
         if let error { wait?.resume(throwing: error) } else { wait?.resume() }
@@ -2604,9 +2604,9 @@ private final class Cloud: WakeAgentLinking, @unchecked Sendable {
         return (w, phone, own, cloud, outside)
     }
 
-    private func link(_ platform: WakePlatform = .claude, server: URL = server) -> URL {
+    private func link(_ platform: WakePlatform = .claude, server: URL = server, state: String = "s") -> URL {
         let values = [("v", "1"), ("server", server.absoluteString), ("return", platform.returnAddresses[0]), ("client", "c"),
-                      ("challenge", "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM"), ("state", "s")]
+                      ("challenge", "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM"), ("state", state)]
         return URL(string: "sh.starlit.yawn://agent?" + values.map { "\($0)=\(AgentRequest.encoded($1))" }.joined(separator: "&"))!
     }
 
@@ -2675,7 +2675,7 @@ private final class Cloud: WakeAgentLinking, @unchecked Sendable {
         w.app.answerAgent(allow: true)
         #expect(w.app.agentAdding == .asking(request), "a click in the first second was meant for the web page")
         try? await Task.sleep(for: .milliseconds(1050))
-        #expect(!w.app.opened(link(), from: 6), "one question at a time")
+        #expect(!w.app.opened(link(state: "t"), from: 6), "one question at a time")
         w.app.answerAgent(allow: true)
         #expect(await w.until { cloud.isAdding })
         #expect(w.app.agentAdding == .finishing(.claude) && w.app.wakeAgents.isEmpty)
@@ -2720,6 +2720,60 @@ private final class Cloud: WakeAgentLinking, @unchecked Sendable {
         await w.end()
     }
 
+    /// Somebody clicked in the browser, and its window covers the question. "Open Yawn" on that page brings it back.
+    @Test func theSameLinkShowsTheQuestionAgain() async throws {
+        let (w, _, _, cloud, outside) = await world()
+        await steps(w)
+        #expect(w.app.opened(link(), from: 5))
+        let page = w.app.agentAdding
+        try await Task.sleep(for: .milliseconds(1050))
+        #expect(w.app.opened(link(), from: 6) && w.app.agentAdding == page)
+        #expect(!w.app.opened(link(.chatgpt), from: 6) && !w.app.opened(URL(string: "sh.starlit.yawn://sleep")!, from: 6))
+        w.app.answerAgent(allow: true)
+        #expect(w.app.agentAdding == page, "a web page has just brought it to the front, so this click may have been meant for that page")
+        try await Task.sleep(for: .milliseconds(1050))
+        w.app.answerAgent(allow: true)
+        #expect(await w.until { cloud.isAdding })
+        #expect(outside.senders.last == 5, "it goes on where it began")
+        #expect(!w.app.opened(link(), from: 5), "there is no question any more")
+        await w.end()
+    }
+
+    /// Given up once, then two of them right after each other. Each first message only ends with a wake by its own agent.
+    @Test func givenUpOnceAndThenTwoOfThem() async throws {
+        let (w, phone, _, cloud, _) = await world()
+        let flow = SetupFlow(controller: w.app, page: .alwaysOn)
+        flow.start(at: .alwaysOn)
+        for _ in 0..<2 {
+            flow.connect(.claude)
+            #expect(await w.until { flow.sentTo == .cloud(.claude) })
+            w.app.closeAddAgent()
+            #expect(await w.until { flow.sentTo == nil && !phone.isPaired })
+        }
+        for platform in [WakePlatform.claude, .chatgpt] {
+            flow.connect(platform)
+            #expect(await w.until { flow.sentTo == .cloud(platform) })
+            #expect(w.app.opened(link(platform), from: 5))
+            try await Task.sleep(for: .milliseconds(1050))
+            w.app.answerAgent(allow: true)
+            #expect(await w.until { cloud.isAdding })
+            cloud.finish()
+            #expect(await w.until { flow.isConnected(platform) && w.app.agentAdding == .added(platform) })
+            w.app.tryAgent()
+            #expect(await w.until { flow.sentTo == .chat(platform) })
+            phone.press()       // the iPhone at this very moment
+            if platform == .chatgpt { cloud.wake(0) }
+            try await Task.sleep(for: .milliseconds(100))
+            #expect(w.app.agentAdding == .trying(platform))
+            cloud.wake()
+            #expect(await w.until { w.app.agentAdding == .worked(platform) && flow.sentTo == nil })
+        }
+        flow.skip()
+        #expect(flow.page == .finish && w.app.agentAdding == .closed && w.app.wakeAgents.count == 2 && phone.isPaired)
+        flow.close()
+        await w.end()
+    }
+
     @Test func noMeansNo() async {
         let (w, phone, _, cloud, outside) = await world()
         await steps(w)
@@ -2755,7 +2809,10 @@ private final class Cloud: WakeAgentLinking, @unchecked Sendable {
         let began = clock.steady
         await steps(w)
         #expect(await w.until { w.app.agentAdding == .failed(.notFinished, .claude) })
-        #expect(clock.steady - began >= AgentAdding.lasts && !w.app.opened(link(), from: 5))
+        #expect(clock.steady - began >= AgentAdding.lasts)
+        // Whoever took longer in the browser sees why nothing happens there, but there is no question any more.
+        #expect(w.app.opened(link(), from: 5) && w.app.agentAdding == .failed(.notFinished, .claude))
+        #expect(!w.app.opened(link(.chatgpt), from: 5) && !w.app.opened(URL(string: "sh.starlit.yawn://agent?v=1")!, from: 5))
         #expect(await w.until { !phone.isPaired })
         await w.end()
     }

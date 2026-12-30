@@ -102,6 +102,7 @@ private final class Adding {
     func open(_ agent: WakePlatform, at now: Double) { value.open(agent, at: now) }
     func isReady(address: String) { value.isReady(address: address) }
     func opened(_ link: URL, server: URL, at now: Double) -> Bool { value.opened(link, server: server, at: now) }
+    func answers(_ link: URL, at now: Double) -> Bool { value.answers(link, server: server, at: now) }
     func answer(at now: Double) -> AgentRequest? { value.answer(at: now) }
     func allowed() { value.allowed() }
     func goOn(at now: Double) { value.goOn(at: now) }
@@ -152,6 +153,18 @@ struct AgentAddingTests {
         adding = waiting()
         #expect(adding.opened(link(), server: server, at: 699))
         #expect(adding.answer(at: 701) == nil && adding.page == .failed(.notFinished, .claude))
+    }
+
+    /// The link brings Yawn to the front again, but never for another sign-in, and not days later.
+    @Test func theSameLinkOnlyCountsForAWhile() {
+        let adding = waiting()
+        #expect(!adding.answers(link(), at: 101), "it is a new one")
+        #expect(adding.opened(link(), server: server, at: 101))
+        #expect(adding.answers(link(), at: 102) && !adding.answers(with("state", "other"), at: 102))
+        adding.tick(at: 700)
+        #expect(adding.answers(link(), at: 3699) && !adding.answers(link(), at: 3700))
+        adding.ended(.noServer)
+        #expect(!adding.answers(link(), at: 701))
     }
 
     /// The page in the browser may be closed, and opened again from Yawn.

@@ -218,6 +218,16 @@ public struct AgentAdding: Equatable, Sendable {
         return false
     }
 
+    /// Whether the page already has the answer to this link: its question is still open, or its 10 minutes are over. After an hour
+    /// the user has given up, and a link can only be from another web page.
+    public func answers(_ link: URL, server: URL, at now: Double) -> Bool {
+        switch page {
+        case .asking(let request): (try? AgentRequest.read(link, server: server, picked: request.platform).get()) == request
+        case .failed(.notFinished, let platform) where now - began < 3600: (try? AgentRequest.read(link, server: server, picked: platform).get()) != nil
+        default: false
+        }
+    }
+
     /// The request to go on with. Nil if there is no question, or the 10 minutes are over.
     public mutating func answer(at now: Double) -> AgentRequest? {
         tick(at: now)
