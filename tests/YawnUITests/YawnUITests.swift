@@ -389,6 +389,25 @@ import YawnCore
         #expect(try labels("noadmin").contains(Account.setup(isAdmin: false)) && labels("password").contains(Account.setup(isAdmin: true)))
     }
 
+    /// Since macOS 27, the password window says that Apple couldn't check Yawn. Nobody should read that there first.
+    @Test(arguments: [1, 1.15, 1.3], [true, false]) func saysWhatThePasswordWindowWillSay(scale: Double, isAdmin: Bool) {
+        func elements(_ warns: Bool) -> [Accessible.Element] {
+            Accessible.elements(Shots.setup(.password, isAdmin: isAdmin, macOSWarns: warns, scale: scale)).filter { !$0.label.isEmpty && !$0.label.hasPrefix("Step") }
+        }
+        #expect(elements(false).map(\.label) == ["Let Yawn keep your Mac awake", Account.setup(isAdmin: isAdmin), "Enter password", "Not now"])
+        let page = elements(true)
+        #expect(page.map(\.label) == ["Let Yawn keep your Mac awake", Account.setup(isAdmin: isAdmin), Account.warning, "See the helper’s code", "Enter password", "Not now"])
+        for (above, below) in zip(page, page.dropFirst().dropLast()) { #expect(above.frame.maxY <= below.frame.minY + 1, "\(below.label)") }
+        for element in page { #expect(element.frame.minY > 26 && element.frame.maxX < 372 && element.frame.maxY < 440, "\(element.label)") }
+    }
+
+    /// The link on the password page leads to the helper's folder, so it has to stay there.
+    @Test func theLinkLeadsToTheHelper() {
+        let folder = Account.helperCode.path.split(separator: "main/").last.map(String.init) ?? ""
+        let here = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        #expect(FileManager.default.fileExists(atPath: here.appending(path: "\(folder)/HelperServer.swift").path))
+    }
+
     /// The cards in the picture are the buttons.
     @Test(arguments: [1.0, 1.3]) func withoutAnAgentItOffersFour(scale: Double) throws {
         let page = Accessible.elements(Shots.setup(.agents, [.claude: .notNeeded, .codex: .notNeeded], scale: scale)).map(\.label)

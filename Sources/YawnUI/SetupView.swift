@@ -154,13 +154,31 @@ struct SetupView: View {
         } else {
             Screen {
                 title(flow.isUpdate ? MenuWords.update : "Let Yawn keep your Mac awake")
-                text(Account.setup(isAdmin: flow.isAdmin, isUpdate: flow.isUpdate))
+                let warns = flow.controller.macOSWarnsAboutYawn
+                // Together, larger words would push the buttons onto the progress stars.
+                text(Account.setup(isAdmin: flow.isAdmin, isUpdate: flow.isUpdate), most: warns ? 1.12 : 1.3)
+                if warns { warning }
                 buttons {
                     main("Enter password") { flow.enterPassword() }
                     notNow
                 }
             }
         }
+    }
+
+    private var warning: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Lines(Account.warning, 15, 600, line: 20.4, width: Self.column, most: 1.12).padding(.top, 10)
+            Link("See the helper’s code", destination: Account.helperCode)
+                .buttonStyle(QuietButton(size: 15))
+                .fixedSize()
+                .padding(EdgeInsets(top: 2, leading: -4, bottom: -8, trailing: 0))
+                .environment(\.textScale, min(textScale, 1.12))
+        }
+        .opacity(flow.movesOn ? 0 : 1)
+        .disabled(flow.looksAway || flow.movesOn)
+        .accessibilityHidden(flow.movesOn)
+        .modifier(Arriving(1))
     }
 
     private var sleep: some View {

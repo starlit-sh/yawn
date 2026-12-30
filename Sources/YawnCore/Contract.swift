@@ -462,6 +462,9 @@ public enum PhoneTrouble: Sendable {
     /// Whether the Wake Mac made on this Mac still has its automation when it reaches the iPhone. A macOS before 27
     /// leaves it out. This doesn't apply to the shared Wake Mac behind the QR code, which isn't made on this Mac.
     var sendsAutomation: Bool { get }
+    /// Whether macOS's password window says that Apple couldn't check Yawn for malware. Since macOS 27 it says so about
+    /// every app that isn't notarized, and Yawn isn't, because that needs a paid Apple membership.
+    var macOSWarnsAboutYawn: Bool { get }
     /// When the iPhone's automation last woke this Mac, since Yawn was opened. The shared Wake Mac
     /// behind the QR code never says whether the user tapped it, and neither does an iPhone before iOS
     /// 27. So every wake from those counts here.

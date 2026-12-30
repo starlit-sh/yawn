@@ -1,4 +1,4 @@
-import Darwin
+import Foundation
 
 /// The user's account on this Mac. Only an administrator's password lets Yawn keep the Mac awake.
 enum Account {
@@ -29,4 +29,9 @@ enum Account {
     static func popUp(isAdmin: Bool = isAdmin) -> String {
         isAdmin ? "Yawn needs your Mac password to keep your Mac awake" : "Yawn needs an administrator’s password to keep your Mac awake"
     }
+
+    /// Only if `macOSWarnsAboutYawn`.
+    static let warning = "macOS will say that Apple couldn’t check Yawn for malware, because Yawn has no paid developer account."
+    /// What will run with administrator rights, for whoever wants to check it.
+    static let helperCode = URL(string: "https://github.com/starlit-sh/yawn/tree/main/Sources/YawnHelper")!
 }

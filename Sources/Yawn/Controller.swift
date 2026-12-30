@@ -153,6 +153,7 @@ struct NoPhone: PhoneLinking {
     var lastPhoneAutomation: Date? { coordinator.lastAutomation }
     var phoneShowsList: Bool { coordinator.lastWasFirst }
     var sendsAutomation: Bool { pieces.macOS >= 27 }
+    var macOSWarnsAboutYawn: Bool { pieces.macOS >= 27 }
     private(set) var ownServer: String?
     private(set) var phoneIsPaired = false
     var phoneIsLost: Bool {

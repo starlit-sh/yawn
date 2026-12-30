@@ -12,7 +12,7 @@ import YawnCore
     struct Moment { var picture: String, view: AnyView }
 
     static func setup(_ page: SetupFlow.Page, _ steps: [SetupStep: StepState] = [:], looksAway: Bool = false, movesOn: Bool = false,
-                      taken: Bool = false, inTerminal: Bool = false, claudeInTerminal: Bool = false, isAdmin: Bool = true, counts: Bool? = nil,
+                      taken: Bool = false, inTerminal: Bool = false, claudeInTerminal: Bool = false, isAdmin: Bool = true, counts: Bool? = nil, macOSWarns: Bool = false,
                       trouble: PhoneTrouble? = nil, isOff: Bool = false, sleepTrouble: SleepTrouble? = nil, part: SetupFlow.PhonePart = .add, scale: Double = 1) -> AnyView {
         let order: [SetupFlow.Page] = [.password, .sleep, .agents, .phone]
         var all: [SetupStep: StepState] = [:]
@@ -26,6 +26,7 @@ import YawnCore
         fake.codexIsInTerminal = inTerminal
         fake.claudeIsInTerminal = claudeInTerminal
         fake.countsThisMac = counts
+        fake.macOSWarnsAboutYawn = macOSWarns
         fake.phoneTrouble = trouble
         fake.settings.enabled = !isOff
         fake.sleepIsOffElsewhere = page == .sleep
@@ -50,6 +51,8 @@ import YawnCore
             Moment(picture: "wrongplace", view: setup(.password, [.keepAwake: .failed(wrongPlace)], scale: scale)),
             Moment(picture: "wrongsomehow", view: setup(.password, [.keepAwake: .failed("")], scale: scale)),
             Moment(picture: "noadmin", view: setup(.password, isAdmin: false, scale: scale)),
+            Moment(picture: "password27", view: setup(.password, macOSWarns: true, scale: scale)),
+            Moment(picture: "noadmin27", view: setup(.password, isAdmin: false, macOSWarns: true, scale: scale)),
             Moment(picture: "nosleep", view: setup(.sleep, scale: scale)),
             Moment(picture: "nosleepagain", view: setup(.sleep, sleepTrouble: .offAgain, scale: scale)),
             Moment(picture: "nosleepfailed", view: setup(.sleep, sleepTrouble: .failed, scale: scale)),

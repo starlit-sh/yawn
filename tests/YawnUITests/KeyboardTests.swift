@@ -34,7 +34,7 @@ import YawnCore
 
     /// macOS 15 gives the keyboard to no button in a window that is never on the screen. On the screen it does, and the line shows.
     @Test(.enabled(if: isNew),
-          arguments: ["welcome", "password", "none", "phonecode", "readyskipped", "alwayson", "Settings: removing", "Settings: everything", "Settings: server"]) func everyButtonShowsThatItHasTheKeyboard(name: String) throws {
+          arguments: ["welcome", "password", "password27", "none", "phonecode", "readyskipped", "alwayson", "Settings: removing", "Settings: everything", "Settings: server"]) func everyButtonShowsThatItHasTheKeyboard(name: String) throws {
         _ = NSApplication.shared
         try Self.withKeyboardNavigation {
             let view = try #require(Shots.moments().first { $0.picture == name }?.view ?? Shots.smallShots.first { $0.name == name }?.view)

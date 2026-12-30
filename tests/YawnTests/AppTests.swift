@@ -1427,6 +1427,15 @@ private final class StoppedClock: TimeKeeping, @unchecked Sendable {
         await w.end()
     }
 
+    /// Seen in the password windows of macOS 15.8.3, 26.7.3 and 27.0.1.
+    @Test(arguments: [15, 26, 27]) func onlyMacOS27WarnsAboutYawn(macOS: Int) async {
+        let (w, _, _) = World.own()
+        w.macOS = macOS
+        await w.app.start()
+        #expect(w.app.macOSWarnsAboutYawn == (macOS == 27))
+        await w.end()
+    }
+
     @Test func knowsThisMacsVersion() throws {
         let program = Process(), output = Pipe()
         (program.executableURL, program.arguments, program.standardOutput) = (URL(filePath: "/usr/bin/sw_vers"), ["-productVersion"], output)
