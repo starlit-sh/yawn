@@ -203,8 +203,7 @@ test("an impatient agent doesn't get the Mac cut off", async () => {
   const core = new RelayCore({ agents, now: () => 1, testMode: false, waiting: () => [] });
   const say = (nonce) => core.fromMac("main", JSON.stringify({ t: "agent-reply", nonce, result: "awake" }), {});
   for (let i = 0; i < 100; i++) assert.equal(await say(NONCE), "answer");
-  for (let i = 0; i < 20; i++) assert.equal(await say("made up"), true);
-  assert.equal(await say("made up"), false, "answers that nobody waits for do count");
+  for (let i = 0; i < 100; i++) assert.equal(await say("made up"), true);
 });
 test("the core passes on only two messages, only from the lane `main`, and works without this part", async () => {
   const got = [], agents = { list: (m) => got.push(m.t), reply: (m) => { got.push(m.t); return m.result === "awake"; } };
@@ -527,6 +526,15 @@ test("answers to agents keep a connection alive, and everything else still count
   const now = await kept();
   assert.deepEqual([now.from, now.count, now.agents.keys.length], [from, 0, 1]);
   for (let i = 0; i < 100; i++) line.say(list([p.h]));
+  await until(() => line.ended);
+});
+// The Mac was out of reach for longer than an agent waits, and then answers everything at once.
+test("answers that come too late for an agent don't cut the iPhone off", async () => {
+  const p = await pair(await start({ wait: "300" })), line = await p.up();
+  for (let i = 0; i < 20; i++) assert.equal(await p.wake(), LATE);
+  for (let i = 0; i < 2; i++) for (const { nonce } of line.got.slice(0, 20)) line.say({ t: "agent-reply", nonce, result: "awake" });
+  assert.equal((await p.press()).ok, true);
+  for (let i = 0; i < 61; i++) line.say({ t: "agent-reply", nonce: NONCE, result: "awake" });
   await until(() => line.ended);
 });
 test("an old Yawn gets nothing new, and other lanes can't speak for the agents", async () => {

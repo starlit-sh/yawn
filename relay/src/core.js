@@ -106,10 +106,11 @@ export class RelayCore {
       return "answer";
     }
     if (m?.t === "agents" && lane === "main") this.p.agents?.list(m, line);
-    if (m?.t === "agent-reply" && lane === "main" && this.p.agents?.reply(m)) {
+    if (m?.t === "agent-reply" && lane === "main" && this.p.agents) {
       // Not counted: an agent that asks again and again must not get the Mac cut off, because the iPhone needs it too.
+      // After bad Wi-Fi, many answers can come at once, all too late. `CUT_OFF_AFTER` in worker.js still counts those.
       this.fromMacTimes.pop();
-      return "answer";
+      if (this.p.agents.reply(m)) return "answer";
     }
     if (m?.t === "ack" && this.p.testMode) {
       const replied = this.p.now();
