@@ -453,7 +453,7 @@ struct SessionTracker {
             // It did send events, so a forgotten command must not start to count again.
             let heard = isHooked ? latest[process.started] : nil
             let silent = heard.map { clock.now.awake - $0.awake } ?? .infinity
-            return count + worthwhile(process, silent: silent, unfinishedSince: nil, shared: false).count
+            return count + worthwhile(process, silent: silent, unfinishedSince: nil, shared: false, isHooked: isHooked).count
         }
         let busy = processes.contains { one in
             guard !drawing.contains(one.pid), let above = loads[Limit(pid: one.pid, share: busyAgent)]?.above else { return false }
@@ -500,7 +500,7 @@ struct SessionTracker {
     /// The commands worth staying awake for. `silent` is how long ago the session's last event was. If a turn isn't over,
     /// `unfinishedSince` is when it had its last event that commands can follow from. If several sessions share the process
     /// (`shared`), nobody knows for sure whose command it is.
-    private func worthwhile(_ process: AgentProcess, silent: TimeInterval, unfinishedSince: TimeInterval?, shared: Bool) -> [AgentProcess.Command] {
+    private func worthwhile(_ process: AgentProcess, silent: TimeInterval, unfinishedSince: TimeInterval?, shared: Bool, isHooked: Bool = true) -> [AgentProcess.Command] {
         process.commands.filter { command in
             let lastOutput = outputs[command.pid].map { now - $0.seen } ?? 0
             let still = steps[command.pid].map { now - $0.seen } ?? 0
@@ -517,8 +517,11 @@ struct SessionTracker {
             // `tail -f`, which does nothing, or a program that watches for changed files all day and takes more CPU than
             // `busyCommand`. So one that takes less than `busyServer` is quiet too, if it has no connection and reads, writes and
             // prints nothing. Codex's commands print into a pipe, which Yawn can't see, so there one that only prints counts as
-            // quiet. Without events, nobody knows whether the agent waits for the command, so this second rule isn't used.
-            let idle = silent == .infinity || command.isConnected ? 0 : min(quietTime(command.pid, busyServer), lastOutput, still)
+            // quiet. Without hooks, nobody knows whether the agent waits for the command, so this second rule isn't used. If only
+            // the events are missing, it was most likely forgotten more than a day ago, and Yawn was opened again since. In case
+            // the agent waits for it after all, it gets the 3 hours of such a command.
+            let idle = command.isConnected ? 0 : min(quietTime(command.pid, busyServer), lastOutput, still)
+            if silent == .infinity { return quiet < 3600 && (!isHooked || idle < 3 * 3600) }
             return min(silent, max(quiet, idle)) < 3600
         }
     }

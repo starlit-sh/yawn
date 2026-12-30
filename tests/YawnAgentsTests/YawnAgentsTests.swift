@@ -429,6 +429,20 @@ extension SessionTracker {
         #expect(look([], from: 7006, for: 600, cpu: 0.5) == .hold(.agentsWorking), "it works again")
     }
 
+    /// Yawn is updated or opened again days after the last news of a chat, whose events are long deleted. It left `esbuild --watch` running.
+    @Test func aForgottenFileWatcherEndsAlsoAfterYawnWasOpenedAgain() {
+        func after(_ seconds: Double, cpu: Double = 0.03, isHooked: Bool = true, goesOn: Bool = false) -> Decision {
+            var tracker = SessionTracker()
+            return decision(tracker.watch([], for: seconds, hooked: isHooked ? [.claude] : []) {
+                [process(.claude, commands: [command(started: start.awake - 5, cpu: $0 * cpu, output: 5, steps: goesOn ? UInt64($0 / 60) : 5)])]
+            }, after: seconds)
+        }
+        #expect(after(10_700) == .hold(.agentsWorking), "in case Claude Code waits for it")
+        #expect(after(11_200) == .allowSleep(.agentsDone))
+        #expect(after(11_200, cpu: 0.5) == .hold(.agentsWorking) && after(11_200, goesOn: true) == .hold(.agentsWorking), "it does something")
+        #expect(after(11_200, isHooked: false) == .hold(.agentsWorking), "without hooks nobody knows whether it is forgotten")
+    }
+
     /// Neither what it takes of the processor nor that it reads and writes nothing ends that sooner. The second is a subagent whose chat is done.
     @Test(arguments: AgentKind.main, [false, true]) func aCommandThatAnAgentWaitsForKeepsItsHours(agent: AgentKind, bySubagent: Bool) {
         var step = event("PostToolBatch", 0, agent); step.by = "one"
