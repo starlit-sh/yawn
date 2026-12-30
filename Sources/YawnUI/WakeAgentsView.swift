@@ -71,6 +71,8 @@ enum WakeAgentWords {
     /// Otherwise the first question may come at night.
     static let tryIt = "Try it once now, so that nothing has to be allowed while you’re away. Yawn copies the message for you."
     static func woke(_ agent: WakePlatform) -> String { "\(agent.agent) woke this Mac" }
+    /// The Mac was awake for this. If the network doesn't let anybody wake it from sleep, that matters more.
+    @MainActor static func worked(_ agent: WakePlatform, _ controller: any YawnControlling) -> String { controller.agentTrouble?.agentText ?? worked(agent) }
     /// Yawn can't see what the user chose there.
     static func worked(_ agent: WakePlatform) -> String { "It works. If \(agent.agent) asked you, choose to always allow Wake Mac." }
 }
@@ -214,7 +216,7 @@ struct AddAgentPage: View {
                 }
             case .worked(let agent):
                 title(WakeAgentWords.woke(agent))
-                paragraphs([WakeAgentWords.worked(agent)])
+                paragraphs([WakeAgentWords.worked(agent, controller)])
                 buttons { Button("Done", action: controller.closeAddAgent).buttonStyle(FatButton()).keyboardShortcut(.defaultAction) }
             case .failed(let problem, let agent):
                 title("This didn’t work")

@@ -323,7 +323,7 @@ struct SetupView: View {
             let isSkipped = !flow.controller.offeredAgents.contains(where: flow.isConnected)
             Screen {
                 title(added.map(hasWorked ? WakeAgentWords.woke : WakeAgentWords.canWake) ?? "Your agents can wake this Mac")
-                if let added { text(hasWorked ? WakeAgentWords.worked(added) : WakeAgentWords.tryIt) } else {
+                if let added { text(hasWorked ? WakeAgentWords.worked(added, flow.controller) : WakeAgentWords.tryIt) } else {
                     text("When one needs your Mac, it can wake it, even at night.")
                     text("Click the ones you use.")
                 }

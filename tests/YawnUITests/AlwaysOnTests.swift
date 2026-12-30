@@ -188,6 +188,16 @@ import YawnCore
         }
     }
 
+    /// With a VPN, the first message arrives because the Mac is awake. Asleep it wouldn't, so Yawn must not say that it works.
+    @Test(arguments: [PhoneTrouble.vpnOrCable, .network]) func itDoesNotPromiseWhatTheNetworkForbids(trouble: PhoneTrouble) {
+        let fake = Self.fake(.worked(.claude), [.claude])
+        fake.agentTrouble = trouble
+        let flow = SetupFlow(controller: fake, page: .alwaysOn)
+        for said in [read(SetupView(flow: flow, settled: true) {}), read(SettingsView(controller: fake))] {
+            #expect(said.contains("Duet woke this Mac") && said.contains(trouble.agentText) && !said.contains(WakeAgentWords.worked(.claude)), "\(said)")
+        }
+    }
+
     // MARK: Room
 
     /// The words stay left of the picture and above the stars, at every size.
@@ -201,6 +211,27 @@ import YawnCore
             for (i, card) in cards.enumerated() {
                 #expect(CGRect(x: 380, y: 0, width: 380, height: 220).contains(card), "\(moment.picture): \(card)")
                 #expect(!cards.dropFirst(i + 1).contains { $0.intersects(card) })
+            }
+        }
+    }
+
+    /// The same for the longest names and every problem.
+    @Test(arguments: [1, 1.15, 1.3]) func everyAgentAndEveryProblemFits(scale: Double) throws {
+        for agent in WakePlatform.allCases {
+            let values = [("v", "1"), ("server", "https://wake.example.com"), ("return", agent.returnAddresses[0]), ("client", "c"),
+                          ("challenge", "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM"), ("state", "s")]
+            let link = URL(string: "sh.starlit.yawn://agent?" + values.map { "\($0)=\(AgentRequest.encoded($1))" }.joined(separator: "&"))!
+            let request = try AgentRequest.read(link, server: URL(string: "https://wake.example.com")!, picked: agent).get()
+            for page in [.asking(request), .finishing(agent), .added(agent), .worked(agent)] + AgentProblem.allCases.map({ AgentAdding.Page.failed($0, agent) }) {
+                for trouble in [nil, PhoneTrouble.vpnOrCable, .noServer, .network, .helper, .macOS] {
+                    guard trouble == nil || page == .worked(agent) else { continue }
+                    let fake = Self.fake(page, [agent])
+                    fake.agentTrouble = trouble
+                    let flow = SetupFlow(controller: fake, page: .alwaysOn), view = SetupView(flow: flow, settled: true, mayAllowAgent: true) {}.environment(\.textScale, scale)
+                    for one in Accessible.elements(view) where !one.label.isEmpty && !one.label.hasPrefix("Step ") && !one.label.hasPrefix("Connect ") && !one.label.hasSuffix(", connected") {
+                        #expect(one.frame.minY > 30 && one.frame.maxX < 372 && one.frame.maxY < 440, "\(page): \(one.label) \(one.frame)")
+                    }
+                }
             }
         }
     }
