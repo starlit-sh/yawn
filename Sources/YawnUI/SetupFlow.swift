@@ -101,6 +101,9 @@ import YawnCore
         case airDrop
     }
     private(set) var sentTo: Elsewhere?
+    /// The user never sent the first message, and nobody waits for it any more. Yawn has nothing to say then.
+    @ObservationIgnored private(set) var endedQuietly = false
+    @ObservationIgnored private var wentBack = false
     /// Told about changes that VoiceOver should read out.
     @ObservationIgnored var announce: (String) -> Void = { _ in }
     /// The window is on the screen, so its own pillow is the one that looks away from the password.
@@ -459,6 +462,12 @@ import YawnCore
         controller.addAgent(agent)
     }
 
+    /// "Back" in the small window. macOS may not know yet that this click was in Yawn.
+    func stopAdding() {
+        wentBack = true
+        controller.closeAddAgent()
+    }
+
     func isConnected(_ agent: WakePlatform) -> Bool { controller.wakeAgents.contains { $0.platform == agent } }
 
     /// The buttons on the last page that open the settings of an agent's app.
@@ -595,6 +604,7 @@ import YawnCore
         listening?.cancel()
         sending?.cancel()
         sentTo = nil
+        (endedQuietly, wentBack) = (false, false)
         isSlow = false
         looksAway = false
         movesOn = false
@@ -731,6 +741,8 @@ import YawnCore
         adding = controller.agentAdding
         if !controller.wakeAgents.isEmpty { stars.insert(.alwaysOn) }
         guard adding != before else { return }
+        if case .trying = before, adding == .closed, !wentBack { endedQuietly = true } else { endedQuietly = false }
+        wentBack = false
         sentTo = switch adding {
         case .steps(let agent, _): .cloud(agent)
         case .trying(let agent): .chat(agent)

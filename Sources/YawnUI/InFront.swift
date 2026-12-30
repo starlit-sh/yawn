@@ -77,6 +77,13 @@ enum Pressed {
         window.orderFrontRegardless()
     }
 
+    /// Leaves the front to the app where the user is.
+    func stepBack() {
+        settling?.cancel()
+        window.level = level
+        if window.isVisible, let other = screen().first(where: { $0.level == 0 && $0.pid != getpid() }) { window.order(.below, relativeTo: other.number) }
+    }
+
     /// While macOS asks for the password, its window keeps the front and the keyboard.
     private func showBehind() {
         guard isClosed else { return }

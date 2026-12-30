@@ -153,7 +153,7 @@ enum Beside {
         host.front.level = .normal
         window.collectionBehavior = before
         if let room = (window.screen ?? NSScreen.main)?.visibleFrame { go(to: Beside.middle(SetupView.size, of: room)) }
-        host.show()
+        if flow.endedQuietly, !host.front.isActive() { host.front.stepBack() } else { host.show() }
     }
 
     /// The first app that comes to the front is the one the user was sent to. For Shortcuts the name is known.
@@ -266,7 +266,7 @@ struct SmallSetup: View {
                 if hasNext { Button("Next") { flow.next() }.buttonStyle(FatButton(height: 40, side: 18, size: 15)).fixedSize() }
                 if let openAgain, flow.isSlow || isCloud, !flow.movesOn { Button(PhoneWords.openAgain, action: openAgain).buttonStyle(QuietButton(size: 14)).fixedSize() }
                 if case .remoteControl = flow.sentTo { Button("Back") { flow.comeBack() }.buttonStyle(QuietButton(size: 14)).fixedSize() } else if isCloud {
-                    Button("Back", action: flow.controller.closeAddAgent).buttonStyle(QuietButton(size: 14)).fixedSize()
+                    Button("Back", action: flow.stopAdding).buttonStyle(QuietButton(size: 14)).fixedSize()
                 } else {
                     Button(flow.isPhoneAgain ? "Close" : "Not now") { flow.skip() }.buttonStyle(QuietButton(size: 14)).fixedSize()
                 }

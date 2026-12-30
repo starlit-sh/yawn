@@ -40,6 +40,8 @@ import YawnCore
             mover?.isCalm = { true }
             fit = { [weak self] in self?.mover?.fit($0) }
             window.collectionBehavior = Self.usual
+            // Otherwise a click of whoever sits at this Mac counts as one of the test.
+            (host.front.pressed, host.front.holdsKey) = ({ _ in false }, { false })
             flow.cameBack = { [host] in host.show() }
             flow.end = { [window] in window.close() }
             host.onClose = { [weak self] in self?.mover?.stop(); self?.mover = nil; self?.flow.close() }
@@ -142,6 +144,65 @@ import YawnCore
         fake.results[.claude] = [.needsYou("")]
         try await wait("found it", play) { play.flow.sentTo == nil }
         try await wait("big again", play) { play.isBig && play.window.isVisible }
+        play.window.close()
+    }
+
+    /// The first message was never sent, and after ten minutes nobody waits for it any more. The user has long been typing
+    /// somewhere else, so Yawn must not take the front and the keyboard.
+    @Test(arguments: [false, true]) func theFirstMessageThatWasNeverSentTakesNothingAway(isInYawn: Bool) async throws {
+        let fake = AlwaysOnTests.fake(.added(.claude), [.claude]), play = Play(fake, quick)
+        play.host.front.isActive = { isInYawn }
+        play.host.front.screen = { [ScreenWindow(number: 7, pid: 1, frame: .zero)] }
+        play.flow.start(at: .alwaysOn)
+        try await settles(play)
+        fake.agentAdding = .trying(.claude)
+        try await wait("small", play) { play.window.level == .floating && play.window.frame.width == SmallSetup.width }
+        let came = play.window.came
+        fake.agentAdding = .closed
+        try await wait("big again", play) { play.isBig }
+        try await settles(play)
+        #expect((play.window.came > came) == isInYawn && play.window.isBehind != isInYawn)
+        // On the last page it comes back as always.
+        play.flow.skip()
+        #expect(play.flow.page == .finish)
+        play.flow.openRemoteControl(for: .claude)
+        try await wait("small again", play) { play.window.level == .floating && play.window.frame.width == SmallSetup.width }
+        let then = play.window.came
+        play.flow.comeBack()
+        try await wait("the last page", play) { play.isBig && play.window.came > then }
+        play.window.close()
+    }
+
+    /// Yawn may not be the active app yet when the button does its work.
+    @Test func backFromTheFirstMessageStaysInFront() async throws {
+        let fake = AlwaysOnTests.fake(.added(.claude), [.claude]), play = Play(fake, quick)
+        play.host.front.isActive = { false }
+        play.host.front.screen = { [ScreenWindow(number: 7, pid: 1, frame: .zero)] }
+        play.flow.start(at: .alwaysOn)
+        try await settles(play)
+        fake.agentAdding = .trying(.claude)
+        try await wait("small", play) { play.window.level == .floating && play.window.frame.width == SmallSetup.width }
+        let came = play.window.came
+        play.flow.stopAdding()
+        fake.agentAdding = .closed
+        try await wait("big again", play) { play.isBig }
+        #expect(play.window.came > came && !play.window.isBehind)
+        play.window.close()
+    }
+
+    /// Whoever put it into the Dock finds it there.
+    @Test func theFirstMessageThatWasNeverSentLeavesTheDockAlone() async throws {
+        let fake = AlwaysOnTests.fake(.added(.claude), [.claude]), play = Play(fake, quick)
+        play.host.front.isActive = { false }
+        play.host.front.screen = { [ScreenWindow(number: 7, pid: 1, frame: .zero)] }
+        play.flow.start(at: .alwaysOn)
+        try await settles(play)
+        fake.agentAdding = .trying(.claude)
+        try await wait("small", play) { play.window.level == .floating && play.window.frame.width == SmallSetup.width }
+        play.window.miniaturize(nil)
+        fake.agentAdding = .closed
+        try await wait("big again", play) { play.isBig }
+        #expect(play.window.isMiniaturized && !play.window.isBehind)
         play.window.close()
     }
 
