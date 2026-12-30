@@ -67,10 +67,12 @@ public struct YawnKeys: Scene {
     public static func showLastPage(_ controller: any YawnControlling) { showSetup(controller, phoneAgain: false, lastPage: true) }
 
     /// Whether the open setup window can't show what is wanted now, so that a new one has to replace it. The last page
-    /// is in the way if nothing is left to do there, or if the user wants to set up the iPhone from Settings. Any other
-    /// page is in the way if this setup doesn't come to the agents in `only` any more.
+    /// is in the way if nothing is left to do there, or if the user wants to set up the iPhone from Settings. So is the page about
+    /// agents in the cloud then, because it comes after the iPhone. Any other page is in the way if this setup doesn't come to the
+    /// agents in `only` any more.
     static func isInTheWay(_ flow: SetupFlow?, phoneAgain: Bool, only: [AgentKind]? = nil) -> Bool {
         guard let flow else { return false }
+        if phoneAgain, flow.page == .alwaysOn { return true }
         return flow.page == .finish ? phoneAgain || !isUnfinished(flow) : only.map { !flow.connects($0) } ?? false
     }
 

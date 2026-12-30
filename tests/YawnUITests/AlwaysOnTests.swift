@@ -83,6 +83,13 @@ import YawnCore
         flow.close()
     }
 
+    /// The iPhone's page is over by then, so whoever clicks "Set up" beside the iPhone in Settings needs a new window.
+    @Test func theIPhoneCanStillBeSetUpFromSettings() {
+        let flow = arrive(Self.fake())
+        #expect(YawnWindows.isInTheWay(flow, phoneAgain: true) && !YawnWindows.isInTheWay(flow, phoneAgain: false))
+        flow.close()
+    }
+
     // MARK: Connecting
 
     @Test func fromTheClickToTheEnd() async throws {
