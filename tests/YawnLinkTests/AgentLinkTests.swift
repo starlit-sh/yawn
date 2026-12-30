@@ -202,6 +202,20 @@ import YawnCore
         try await until("the next one works") { agents.count == 1 }
     }
 
+    /// The question was still open when the Mac slept. Whoever opens it and clicks Allow is faster than the connection.
+    @Test func allowWaitsForTheConnection() async throws {
+        try await pair()
+        await link.stop()
+        let request = try request(), link = link, adding = Task { try await link.add(request) { _ in true } }
+        try await Task.sleep(for: .milliseconds(300))
+        await start()
+        try await said(1)
+        let code = try #require(try list(0).code?["h"] as? String)
+        relay.push(#"{"t":"agent-added","code":"\#(code)"}"#)
+        try await adding.value
+        try await until("added") { agents.count == 1 }
+    }
+
     @Test func aFullListTakesNobody() async throws {
         try await pair()
         let id = AgentBook.id(of: try #require(store.saved))

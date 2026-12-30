@@ -67,18 +67,23 @@ extension PhoneLink: WakeAgentLinking {
         let server = ownServer ?? usual
         try await Server.takesAgents(server)
         do { try await makeKeys() } catch { throw Self.problem(error) }
-        // The connection starts with the keys. Whoever calls this has turned it on.
+        try await waitForConnection()
+        return AgentRequest.text(of: server) + "/mcp"
+    }
+
+    /// It starts with the keys, and right after sleep it may be gone for a moment. Whoever calls this has turned it on.
+    private func waitForConnection() async throws {
         let began = ContinuousClock.now
         while state.withLock({ $0.live == nil }) {
             guard ContinuousClock.now - began < .seconds(waits.connected) else { throw AgentProblem.noServer }
             try await Task.sleep(for: .milliseconds(50))
         }
-        return AgentRequest.text(of: server) + "/mcp"
     }
 
     public func add(_ request: AgentRequest, open: @escaping @Sendable (URL) async -> Bool) async throws {
         let (news, input) = AsyncStream.makeStream(of: AgentState.SignIn.News.self)
         let code: String, key: WakeAgent.ID
+        try await waitForConnection()
         do { (code, key) = try await inOrder { [self] in try begin(request, input) } } catch { throw Self.problem(error) }
         do {
             var stages = news.makeAsyncIterator()
