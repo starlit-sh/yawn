@@ -34,7 +34,7 @@ import YawnCore
 
     /// macOS 15 gives the keyboard to no button in a window that is never on the screen. On the screen it does, and the line shows.
     @Test(.enabled(if: isNew),
-          arguments: ["welcome", "password", "none", "phonecode", "readyskipped", "Settings: removing", "Settings: everything", "Settings: server"]) func everyButtonShowsThatItHasTheKeyboard(name: String) throws {
+          arguments: ["welcome", "password", "none", "phonecode", "readyskipped", "alwayson", "Settings: removing", "Settings: everything", "Settings: server"]) func everyButtonShowsThatItHasTheKeyboard(name: String) throws {
         _ = NSApplication.shared
         try Self.withKeyboardNavigation {
             let view = try #require(Shots.moments().first { $0.picture == name }?.view ?? Shots.smallShots.first { $0.name == name }?.view)
@@ -111,7 +111,7 @@ import YawnCore
             let way = Typed(SettingsView(controller: SettingsTests.full(false), room: room)).way
             #expect(way == ["Keep my Mac awake while agents work", "After an agent stops, stay awake for", "Show when an agent needs you",
                             "Set up iPhone again", "Let my iPhone wake this Mac", Wait.tap.title, Wait.open.title, "Battery drops to", "The Mac gets",
-                            "Open Yawn when your Mac starts", "Theme", "Update Yawn automatically", "Count this Mac"] + WakePlatform.offered.map { "Connect \($0.name)" }
+                            "Open Yawn when your Mac starts", "Theme", "Update Yawn automatically", "Count this Mac"] + WakePlatform.offered.map { "Connect \($0.agent)" }
                             + ["Use your own server…", "Remove Yawn…"])
         }
     }

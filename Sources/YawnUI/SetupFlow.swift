@@ -9,7 +9,10 @@ import YawnCore
         case welcome, password
         /// Only if something other than Yawn turned sleep off.
         case sleep
-        case agents, phone, finish
+        case agents, phone
+        /// The agents in the cloud that may wake this Mac. Nobody needs one, so nothing says later that this page was skipped.
+        case alwaysOn
+        case finish
     }
 
     /// What the iPhone page asks for, one after the other.
@@ -90,6 +93,8 @@ import YawnCore
         case browser(AgentKind)
         /// In the settings of an agent's app, from the last page.
         case remoteControl(AgentKind)
+        /// Where this agent in the cloud gets connected.
+        case cloud(WakePlatform)
         /// In macOS's window for AirDrop, which belongs to Yawn itself.
         case airDrop
     }
@@ -131,6 +136,8 @@ import YawnCore
     /// `controller.lastPhoneAutomation` when the iPhone step or its part about the automation last began. If it is
     /// different later, a new wake request came that didn't say it was a tap.
     @ObservationIgnored private var automationBefore: Date?
+    /// The page that adds an agent in the cloud, as it was before the last change.
+    @ObservationIgnored private var adding = AgentAdding.Page.closed
     /// `controller` waits for a new wake request, although the iPhone step was done before.
     @ObservationIgnored private var phoneIsOpen = false
 
@@ -191,7 +198,8 @@ import YawnCore
     /// The pages with a progress star.
     var pages: [Page] {
         if isPhoneAgain { return [] }
-        let all: [Page] = controller.steps[.phone] == .notNeeded ? [.password, .sleep, .agents] : [.password, .sleep, .agents, .phone]
+        var all: [Page] = controller.steps[.phone] == .notNeeded ? [.password, .sleep, .agents] : [.password, .sleep, .agents, .phone]
+        if isMissing(.alwaysOn) || stars.contains(.alwaysOn) { all.append(.alwaysOn) }
         return all.filter { $0 == page || !canWait($0) && ($0 != .sleep || isMissing(.sleep) || afterSleep != nil) }
     }
 
@@ -202,7 +210,7 @@ import YawnCore
         case .password, .finish: [.keepAwake]
         case .agents: agents
         case .phone: [.phone]
-        case .welcome, .sleep: []
+        case .welcome, .sleep, .alwaysOn: []
         }
         for step in steps { if case .failed(let text) = controller.steps[step] { return text.curly } }
         return nil
@@ -255,14 +263,14 @@ import YawnCore
         let step: SetupStep? = switch page {
         case .agents: agents.first { if case .needsYou = controller.steps[$0] { true } else { false } }
         case .phone: .phone
-        case .welcome, .password, .sleep, .finish: nil
+        case .welcome, .password, .sleep, .alwaysOn, .finish: nil
         }
         if let step, case .needsYou(let text) = controller.steps[step] { return text }
         return nil
     }
 
     /// Whether this visit is at the page for these agents, or still comes to it.
-    func connects(_ agents: [AgentKind]) -> Bool { !isPhoneAgain && page != .phone && agents.allSatisfy(wanted.compactMap(\.agent).contains) }
+    func connects(_ agents: [AgentKind]) -> Bool { !isPhoneAgain && ![.phone, .alwaysOn].contains(page) && agents.allSatisfy(wanted.compactMap(\.agent).contains) }
 
     // MARK: - What the buttons do
 
@@ -443,6 +451,14 @@ import YawnCore
         controller.openHelp(for: .codex)
     }
 
+    /// A card on the page about agents in the cloud.
+    func connect(_ agent: WakePlatform) {
+        guard page == .alwaysOn, !controller.agentAdding.isGoingOn, !isConnected(agent) else { return }
+        controller.addAgent(agent)
+    }
+
+    func isConnected(_ agent: WakePlatform) -> Bool { controller.wakeAgents.contains { $0.platform == agent } }
+
     /// The buttons on the last page that open the settings of an agent's app.
     func openRemoteControl(for agent: AgentKind) {
         guard page == .finish else { return }
@@ -507,10 +523,10 @@ import YawnCore
     // MARK: - Moving on
 
     /// Waking from the iPhone and turning sleep back on need the helper, so those pages only come after the password.
-    private func isNeeded(_ page: Page) -> Bool { isMissing(page) && (![.phone, .sleep].contains(page) || isDone(.keepAwake)) && !canWait(page) }
+    private func isNeeded(_ page: Page) -> Bool { isMissing(page) && (![.phone, .sleep, .alwaysOn].contains(page) || isDone(.keepAwake)) && !canWait(page) }
 
     private func canWait(_ page: Page) -> Bool {
-        isConnectAgain && isMissing(page) && (page == .phone || page == .sleep || page == .password && controller.oldHelperWorks)
+        isConnectAgain && isMissing(page) && ([.phone, .sleep, .alwaysOn].contains(page) || page == .password && controller.oldHelperWorks)
     }
 
     private func isMissing(_ page: Page) -> Bool {
@@ -519,12 +535,13 @@ import YawnCore
         case .sleep: controller.sleepIsOffElsewhere && !controller.knowsSleepIsOff
         case .agents: !agentsAreDone
         case .phone: !isDone(.phone) && controller.steps[.phone] != .notNeeded
+        case .alwaysOn: !controller.offeredAgents.isEmpty && controller.wakeAgents.isEmpty
         case .welcome, .finish: true
         }
     }
 
     private func next(after page: Page) -> Page {
-        let order: [Page] = [.welcome, .password, .agents, .phone, .finish]
+        let order: [Page] = [.welcome, .password, .agents, .phone, .alwaysOn, .finish]
         return order.drop { $0 != page }.dropFirst().first(where: isNeeded) ?? .finish
     }
 
@@ -557,6 +574,7 @@ import YawnCore
         stop()
         self.page = page
         entered = .now
+        adding = .closed
         if page == .finish { controller.finishSetup() }
         if page == .phone {
             (usesCode, phoneBegan, openedAgain, addedAgain, showsList, airDrop) = (false, false, false, false, false, nil)
@@ -567,6 +585,7 @@ import YawnCore
     }
 
     private func stop() {
+        if page == .alwaysOn { controller.closeAddAgent() }
         work.forEach { $0.cancel() }
         work = []
         asking?.cancel()
@@ -606,7 +625,7 @@ import YawnCore
                 if self?.phonePart == .add { self?.sentTo = .shortcuts }
                 await controller.run(.phone)
             })
-        case .welcome, .password, .sleep, .finish: break
+        case .welcome, .password, .sleep, .alwaysOn, .finish: break
         }
         update()
     }
@@ -649,7 +668,7 @@ import YawnCore
 
     private func watch() {
         withObservationTracking {
-            _ = (controller.steps, controller.sleepIsOffElsewhere, controller.phoneShortcut, controller.lastPhoneAutomation, controller.phoneShowsList, controller.removal)
+            _ = (controller.steps, controller.sleepIsOffElsewhere, controller.phoneShortcut, controller.lastPhoneAutomation, controller.phoneShowsList, controller.removal, controller.agentAdding, controller.wakeAgents)
         } onChange: { [weak self] in
             Task { @MainActor in
                 guard let self, !self.closed else { return }
@@ -673,6 +692,7 @@ import YawnCore
         case .sleep where !controller.sleepIsOffElsewhere:
             stars.insert(.sleep)
             leave()
+        case .alwaysOn: followAdding()
         case .agents where agentsAreDone: finish("Connected.", after: pace.look)
         case .phone where controller.steps[.phone] == .notNeeded: leave()
         case .phone where phonePart == .find || phonePart == .automate:
@@ -701,6 +721,16 @@ import YawnCore
             if let news, news != said { announce(news) }
             said = news
         }
+    }
+
+    /// The window is small beside the browser while the user is there, and comes back with the question and at the end.
+    private func followAdding() {
+        let before = adding
+        adding = controller.agentAdding
+        if !controller.wakeAgents.isEmpty { stars.insert(.alwaysOn) }
+        guard adding != before else { return }
+        if case .steps(let agent, _) = adding { sentTo = .cloud(agent) } else { sentTo = nil }
+        if adding.isEnd(of: before) { cameBack() }
     }
 
     private var isOpenInShortcuts: Bool { if case .open = controller.phoneShortcut { true } else { false } }

@@ -28,7 +28,7 @@ enum WakeAgentWords {
         }
     }
 
-    static func stays(_ agent: WakePlatform) -> String { "Yawn couldn’t save this. \(agent.name) may be back when you open Yawn again." }
+    static func stays(_ agent: WakePlatform) -> String { "Yawn couldn’t save this. \(agent.agent) may be back when you open Yawn again." }
 
     /// For before this Mac gets new keys. Nil if nobody loses anything.
     @MainActor static func addAgain(_ controller: any YawnControlling, too: Bool = true) -> String? {
@@ -48,11 +48,17 @@ enum WakeAgentWords {
 
     static func numbered(_ agent: WakePlatform) -> [String] { steps(agent).enumerated().map { "\($0 + 1). \($1)" } }
 
-    static func canWake(_ agent: WakePlatform) -> String { "\(agent.name) can wake this Mac" }
+    /// What the question says about the connection. It belongs to the whole account there, not only to the agent.
+    static func can(_ agent: WakePlatform) -> String {
+        let all = "It can wake your Mac up to \(AgentLimits.perDay) times a day, for \(minutes(AgentLimits.minutes)) each. It can’t do anything else."
+        return agent.agent == agent.name ? all : "\(all) Your \(agent.name) chats can use it too."
+    }
+
+    static func canWake(_ agent: WakePlatform) -> String { "\(agent.agent) can wake this Mac" }
     /// Otherwise the first question may come at night.
     static func allow(_ agent: WakePlatform) -> String {
         switch agent {
-        case .claude, .grok: "When \(agent.name) asks about Wake Mac, always allow it. Then it also works while you’re away."
+        case .claude, .grok: "When \(agent.agent) asks about Wake Mac, always allow it. Then it also works while you’re away."
         case .chatgpt: "In ChatGPT’s settings, open Plugins, then Wake Mac, and allow low-risk tools. Then it also works while you’re away."
         }
     }
@@ -131,12 +137,12 @@ extension SettingsView {
     private func row(_ one: Cell) -> some View {
         HStack(spacing: 10) {
             WakeAgentSign(agent: one.platform)
-            RowTitle(one.platform.name).frame(maxWidth: .infinity, alignment: .leading).accessibilityHidden(one.agent == nil)
+            RowTitle(one.platform.agent).frame(maxWidth: .infinity, alignment: .leading).accessibilityHidden(one.agent == nil)
             if let agent = one.agent {
                 Button("Remove") { controller.removeAgent(agent.id) }.buttonStyle(QuietButton(size: 14)).padding(.trailing, -4)
-                    .accessibilityLabel("Remove \(one.platform.name)")
+                    .accessibilityLabel("Remove \(one.platform.agent)")
             } else {
-                PillButton(words: "Connect") { controller.addAgent(one.platform) }.accessibilityLabel("Connect \(one.platform.name)")
+                PillButton(words: "Connect") { controller.addAgent(one.platform) }.accessibilityLabel("Connect \(one.platform.agent)")
             }
         }
         .frame(height: 34 * u)      // the same with either button
@@ -166,8 +172,8 @@ struct AddAgentPage: View {
                     cancel
                 }
             case .asking(let request):
-                title("Let \(request.platform.name) wake this Mac?")
-                paragraphs(["It can wake your Mac up to \(AgentLimits.perDay) times a day, for \(minutes(AgentLimits.minutes)) each. It can’t do anything else.",
+                title("Let \(request.platform.agent) wake this Mac?")
+                paragraphs([WakeAgentWords.can(request.platform),
                             "Only allow this if you just connected it at \(request.host)."])
                 buttons {
                     Button("Allow") { controller.answerAgent(allow: true) }.buttonStyle(FatButton()).disabled(!mayAllow)

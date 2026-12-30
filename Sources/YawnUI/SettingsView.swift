@@ -400,8 +400,9 @@ struct SettingsView: View {
         }
     }
 
+    /// The small pillow is to the right of it, so a title there has two lines rather than a long one.
     private func asked(_ title: String) -> some View {
-        Lines(title, 34, 900, line: 36, tracking: -0.4, width: 400 * u).accessibilityAddTraits(.isHeader).accessibilityFocused($titleFocused)
+        Lines(title, 34, 900, line: 36, tracking: -0.4, width: isWide ? 400 * u : column - 194).accessibilityAddTraits(.isHeader).accessibilityFocused($titleFocused)
             .frame(minHeight: isWide ? 0 : 72 * u, alignment: .bottomLeading)
     }
 

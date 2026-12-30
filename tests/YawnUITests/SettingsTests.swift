@@ -66,7 +66,7 @@ import YawnCore
         let said = Accessible.elements(SettingsView(controller: Self.full(true), room: room)).map(\.label).filter { !$0.isEmpty }
         let phone = ["iPhone", "Set up iPhone again", "Let my iPhone wake this Mac", PhoneTrouble.vpnOrCable.text, Wait.tap.title, Wait.open.title]
         let yawn = ["Yawn", "Open Yawn when your Mac starts", "Theme", "Update Yawn automatically", "Count this Mac", SettingsView.counting]
-        let cloud = (WakePlatform.offered.isEmpty ? [] : [WakeAgentWords.group]) + WakePlatform.offered.map { "Connect \($0.name)" }
+        let cloud = (WakePlatform.offered.isEmpty ? [] : [WakeAgentWords.group]) + WakePlatform.offered.map { "Connect \($0.agent)" }
         #expect(said == ["Settings"] + Self.agents + phone + Self.limits + yawn + cloud + ["Use your own server…", "Remove Yawn…"])
     }
 

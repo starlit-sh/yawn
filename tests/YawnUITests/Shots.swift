@@ -87,7 +87,7 @@ import YawnCore
             Moment(picture: "notconnectednone", view: setup(.finish, [.keepAwake: .done, .claude: .notNeeded, .codex: .notNeeded, .phone: .notNeeded], scale: scale)),
             Moment(picture: "notconnectedphone", view: setup(.finish, [.keepAwake: .done, .phone: .done], scale: scale)),
             Moment(picture: "noperm", view: setup(.finish, scale: scale)),
-        ]
+        ] + AlwaysOnTests.moments(scale: scale)
     }
 
     static let refused = "macOS didn’t start Yawn’s helper. If Yawn is turned off in System Settings, under General > Login Items, turn it on there, then try again."

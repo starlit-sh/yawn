@@ -2684,6 +2684,30 @@ private final class Cloud: WakeAgentLinking, @unchecked Sendable {
         await w.end()
     }
 
+    /// In setup, after the iPhone was skipped: the keys that its page made must not take the agent's with them.
+    @Test func connectingInSetupWithoutAnIPhone() async throws {
+        let (w, phone, _, cloud, _) = await world()
+        let run = Task { await w.app.run(.phone) }
+        #expect(await w.until { w.needsYou(.phone) })
+        run.cancel(); await run.value
+        let flow = SetupFlow(controller: w.app, page: .alwaysOn)
+        flow.start(at: .alwaysOn)
+        flow.connect(.claude)
+        #expect(await w.until { flow.sentTo == .cloud(.claude) })
+        #expect(w.app.opened(link(), from: 5))
+        try await Task.sleep(for: .milliseconds(1050))
+        w.app.answerAgent(allow: true)
+        #expect(await w.until { cloud.isAdding })
+        cloud.finish()
+        #expect(await w.until { flow.isConnected(.claude) && flow.stars.contains(.alwaysOn) })
+        flow.skip()
+        #expect(flow.page == .finish)
+        try await Task.sleep(for: .milliseconds(1500))      // it looks 20 times whether Wake Mac was added
+        #expect(phone.isPaired && cloud.forgotten == 0 && w.app.wakeAgents.count == 1 && !w.app.phoneIsPaired)
+        flow.close()
+        await w.end()
+    }
+
     @Test func noMeansNo() async {
         let (w, phone, _, cloud, outside) = await world()
         await steps(w)

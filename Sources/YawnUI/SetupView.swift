@@ -6,6 +6,8 @@ struct SetupView: View {
     let flow: SetupFlow
     /// Shows every movement at its end, for pictures.
     var settled = false
+    /// For pictures and tests: the question about an agent is there for longer than a second.
+    var mayAllowAgent = false
     let onClose: () -> Void
 
     static let size = CGSize(width: 760, height: 500)
@@ -20,13 +22,14 @@ struct SetupView: View {
     @State private var peek = false
     /// The pointer is on its card.
     @State private var picked: AgentKind?
+    @State private var pickedWaker: WakePlatform?
     /// The `screen` whose title VoiceOver goes to. The old one is still there for a moment, and must not get it.
     @AccessibilityFocusState private var titleFocused: String?
 
     var body: some View {
         ZStack(alignment: .topLeading) {
             SetupScene(picture: picture, step: step, done: Set(flow.pages.indices.filter { flow.stars.contains(flow.pages[$0]) }),
-                       steps: flow.pages.count, link: picture == .phone && flow.phonePart == .code && flow.problem == nil ? flow.controller.phoneLink : nil, peek: peek, picked: picked, settled: settled)
+                       steps: flow.pages.count, link: picture == .phone && flow.phonePart == .code && flow.problem == nil ? flow.controller.phoneLink : nil, peek: peek, picked: picked, pickedWaker: connecting ?? pickedWaker, settled: settled)
             if flow.page == .finish, flow.ending == .ready {
                 ready.id(screen).transition(leaving).environment(\.settled, settled)
             } else {
@@ -39,6 +42,7 @@ struct SetupView: View {
                 .frame(width: Self.column, height: 452, alignment: .leading)
                 .padding(.leading, 44)
                 if picture == .noAgents { offers.transition(.identity) }
+                if flow.page == .alwaysOn { wakers.environment(\.settled, settled).transition(.identity) }
             }
         }
         .frame(width: Self.size.width, height: Self.size.height)
@@ -51,7 +55,7 @@ struct SetupView: View {
             titleFocused = screen
         }
         .onChange(of: seen, initial: true) { flow.isSeen = seen }
-        .onChange(of: screen) { peek = false; picked = nil; titleFocused = screen }
+        .onChange(of: screen) { peek = false; picked = nil; pickedWaker = nil; titleFocused = screen }
     }
 
     /// Old words leave to the left. The new ones arrive line by line, see `Arriving`.
@@ -82,6 +86,7 @@ struct SetupView: View {
             case .send: .send
             case .again, .code, .find, .automate: .phone
             }
+        case .alwaysOn: return .alwaysOn(flow.controller.offeredAgents.map { .init(platform: $0, isOn: flow.isConnected($0)) })
         case .finish:
             switch flow.ending {
             case .notAllowed: return .notAllowed
@@ -105,6 +110,7 @@ struct SetupView: View {
         // While Yawn looks away its old words stay.
         case .password: "password \(flow.problem != nil && !flow.movesOn)"
         case .sleep: "sleep \(flow.controller.sleepTrouble as Any)"
+        case .alwaysOn: "always on \(added as Any) \(asksOrFails ? "\(flow.controller.agentAdding)" : "")"
         case .finish: "finish \(flow.ending)"
         case .welcome: "welcome"
         }
@@ -117,6 +123,7 @@ struct SetupView: View {
         case .sleep: sleep
         case .agents: agents
         case .phone: phone
+        case .alwaysOn: alwaysOn
         case .finish: if flow.ending == .notAllowed { notAllowed } else { notConnected }
         }
     }
@@ -278,6 +285,66 @@ struct SetupView: View {
         case .add: (PhoneWords.openAgain, flow.addShortcut)
         case .press where flow.usesCode: (PhoneWords.scanAgain, flow.showCode)
         case .press, .send, .again, .code, .find, .automate: nil
+        }
+    }
+
+    // MARK: Agents in the cloud
+
+    private var adding: AgentAdding.Page { flow.controller.agentAdding }
+    /// The one that has just been connected.
+    private var added: WakePlatform? { if case .added(let agent) = adding { agent } else { nil } }
+    /// The one whose card was clicked.
+    private var connecting: WakePlatform? {
+        switch adding {
+        case .preparing(let agent), .steps(let agent, _), .finishing(let agent): agent
+        case .asking(let request): request.platform
+        case .closed, .added, .failed: nil
+        }
+    }
+    /// The same page as in Settings takes the place of the words. Until then the click on the card shows there.
+    private var asksOrFails: Bool {
+        switch adding {
+        case .asking, .finishing, .failed: true
+        case .closed, .preparing, .steps, .added: false
+        }
+    }
+
+    @ViewBuilder private var alwaysOn: some View {
+        if asksOrFails {
+            AddAgentPage(controller: flow.controller, title: { AnyView(title($0)) },
+                         paragraphs: { all in AnyView(VStack(alignment: .leading, spacing: 0) { ForEach(all, id: \.self) { text($0) } }) }, mayAllow: mayAllowAgent)
+        } else {
+            let isSkipped = !flow.controller.offeredAgents.contains(where: flow.isConnected)
+            Screen {
+                title(added.map(WakeAgentWords.canWake) ?? "Your agents can wake this Mac")
+                if let added { text(WakeAgentWords.allow(added)) } else {
+                    text("When one needs your Mac, it can wake it, even at night.")
+                    text("Click the ones you use.")
+                }
+                buttons { main(isSkipped ? "Not now" : "Next") { flow.skip() }.disabled(connecting != nil) }
+            }
+        }
+    }
+
+    /// The name of each agent above its card. The cards in the picture are the buttons.
+    private var wakers: some View {
+        let agents = flow.controller.offeredAgents, side = WakerCards.width + 12
+        return ForEach(Array(zip(agents, WakerCards.places(agents.count))), id: \.0) { agent, x in
+            Lines(agent.agent, 17, 850, line: 20, width: 122, alignment: .center, most: 1.12)
+                .frame(width: 122, height: 26).offset(x: x - 61, y: WakerCards.y - 87)
+                .accessibilityHidden(true)
+                .modifier(Arriving(1))
+            if flow.isConnected(agent) {
+                Color.clear.frame(width: side, height: side).offset(x: x - side / 2, y: WakerCards.y - side / 2).allowsHitTesting(false)
+                    .accessibilityElement().accessibilityLabel("\(agent.agent), connected").accessibilityAddTraits(.isImage)
+            } else {
+                Button { flow.connect(agent) } label: { Color.clear.frame(width: side, height: side) }
+                    .buttonStyle(CardButton())
+                    .disabled(connecting != nil)
+                    .onHover { if $0 { pickedWaker = agent } else if pickedWaker == agent { pickedWaker = nil } }
+                    .accessibilityLabel("Connect \(agent.agent)")
+                    .offset(x: x - side / 2, y: WakerCards.y - side / 2)
+            }
         }
     }
 

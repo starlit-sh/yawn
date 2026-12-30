@@ -31,10 +31,13 @@ If someone else might have it, open Yawn's Settings and click "Set up again" bes
 
 ## Agents that can wake your Mac
 
-If you add Claude, ChatGPT or Grok Bot in Yawn's Settings, each gets a key of its own. It can only wake your Mac, up to 4 times an hour and 12 times a day, for 15 minutes each. The limits for battery and heat still count. "Remove" in Settings works at once.
+If you connect Duet, Dots or Grok Bot in setup or Settings, each gets a key of its own. It can only wake your Mac, up to 4 times an hour and 12 times a day, for 15 minutes each. The limits for battery and heat still count. "Remove" in Settings works at once.
 
 - These agents can't sign a wake request like your iPhone does. They send their key each time, and the server sees it while passing it on. It doesn't save it. **A hacked server could keep such a key and wake your Mac with it, within these limits, until you remove the agent.** It couldn't do anything else on your Mac.
 - Anyone who gets hold of an agent's key can do the same.
+- You connect Duet at Claude and Dots at ChatGPT, so your other chats there can wake your Mac too.
+- Some agents can also use your Mac through their maker's own app, for example Claude's or ChatGPT's. Such an agent can wake your Mac when nobody is there and then use that access. So can someone who tricks it. Yawn itself only wakes your Mac.
+- Turning off "Let my iPhone wake this Mac" doesn't stop these agents. "Remove" does.
 - Only click "Allow" if you just connected this agent yourself.
 
 ## What the server sees

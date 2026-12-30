@@ -255,11 +255,19 @@ struct SmallSetup: View {
                 Lines(text, isAirDrop ? 14 : 15, 600, line: isAirDrop ? 18 : 20, width: Self.width - 2 * Self.side, most: isAirDrop ? 1.12 : 1.3).padding(.top, 8)
             }
             if case .remoteControl(let agent) = flow.sentTo { FindSetting(setting: RemoteStart.setting(agent), width: Self.width - 2 * Self.side).padding(.top, 10) }
+            if case .cloud(let agent) = flow.sentTo {
+                VStack(alignment: .leading, spacing: 8) {
+                    ForEach(Array(WakeAgentWords.numbered(agent).enumerated()), id: \.offset) { _, line in Lines(line, 15, 600, line: 20, width: Self.width - 2 * Self.side) }
+                }
+                .padding(EdgeInsets(top: 8, leading: 0, bottom: 6, trailing: 0))
+            }
             drawing
             HStack(spacing: 14) {
                 if hasNext { Button("Next") { flow.next() }.buttonStyle(FatButton(height: 40, side: 18, size: 15)).fixedSize() }
-                if let openAgain, flow.isSlow, !flow.movesOn { Button(PhoneWords.openAgain, action: openAgain).buttonStyle(QuietButton(size: 14)).fixedSize() }
-                if case .remoteControl = flow.sentTo { Button("Back") { flow.comeBack() }.buttonStyle(QuietButton(size: 14)).fixedSize() } else {
+                if let openAgain, flow.isSlow || isCloud, !flow.movesOn { Button(PhoneWords.openAgain, action: openAgain).buttonStyle(QuietButton(size: 14)).fixedSize() }
+                if case .remoteControl = flow.sentTo { Button("Back") { flow.comeBack() }.buttonStyle(QuietButton(size: 14)).fixedSize() } else if isCloud {
+                    Button("Back", action: flow.controller.closeAddAgent).buttonStyle(QuietButton(size: 14)).fixedSize()
+                } else {
                     Button(flow.isPhoneAgain ? "Close" : "Not now") { flow.skip() }.buttonStyle(QuietButton(size: 14)).fixedSize()
                 }
             }
@@ -280,10 +288,12 @@ struct SmallSetup: View {
         case .shortcuts: flow.addShortcut
         case .agent: flow.openCodex
         case .remoteControl(let agent): { flow.openRemoteControl(for: agent) }
+        case .cloud: flow.controller.openAgentPage
         case .airDrop, .browser, nil: nil
         }
     }
     private var isAdding: Bool { flow.sentTo == .shortcuts }
+    private var isCloud: Bool { if case .cloud = flow.sentTo { true } else { false } }
     private var isAirDrop: Bool { flow.sentTo == .airDrop }
     private var hasNext: Bool { flow.phonePart == (isAdding ? .add : .send) && flow.hasNext }
 
@@ -294,6 +304,7 @@ struct SmallSetup: View {
         case .agent: ("Approve Yawn", flow.request)
         case .browser(let agent): ("Install \(agent.name)", "Setup continues as soon as it’s installed.")
         case .remoteControl: ("Turn on Remote Control", nil)
+        case .cloud(let agent): ("Go on in \(agent.name)", nil)
         }
     }
 
@@ -302,7 +313,7 @@ struct SmallSetup: View {
         switch flow.sentTo {
         case .shortcuts, nil: (.addShortcut, .init(x: 352, y: 0, width: 388, height: 506))        // room between the laptop and the button
         case .airDrop: (.send, .init(x: 338, y: 36, width: 422, height: 424))
-        case .agent, .browser, .remoteControl: nil
+        case .agent, .browser, .remoteControl, .cloud: nil
         }
     }
 

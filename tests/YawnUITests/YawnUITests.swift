@@ -422,7 +422,8 @@ import YawnCore
         ("welcome", ["Set up Yawn"]), ("password", ["Enter password", "Not now"]), ("wrong", ["Try again", "Not now"]),
         ("both", ["Open ChatGPT", "Not now"]), ("codex", ["Open Terminal", "Not now"]), ("none", ["Install an agent", "Not now"]),
         ("phone", ["Not now"]), ("taken", ["Use this Mac", "Not now"]), ("ready", ["Done"]), ("readyskipped", ["Set up", "Done"]), ("notconnected", ["Go back", "Done"]), ("noperm", ["Enter password", "Done"]),
-    ]) func everyScreenHasItsButtons(picture: String, buttons: [String]) throws {
+        ("alwayson", ["Not now"]), ("alwaysonadded", ["Next"]), ("alwaysonasks", ["Allow"]), ("alwaysonfailed", ["Try again"]),
+    ] as [(String, [String])]) func everyScreenHasItsButtons(picture: String, buttons: [String]) throws {
         let moment = try #require(Shots.moments().first { $0.picture == picture })
         let request = VNRecognizeTextRequest()
         request.recognitionLanguages = ["en-US"]

@@ -5,12 +5,12 @@ import YawnCore
 
 @MainActor struct WakeAgentViewTests {
     private static let minute = 60.0, day = 86_400.0
-    private static func agent(_ platform: WakePlatform, _ wakes: [Date] = [], added: Date = Date()) -> WakeAgent {
+    static func agent(_ platform: WakePlatform, _ wakes: [Date] = [], added: Date = Date()) -> WakeAgent {
         var agent = WakeAgent(id: platform.rawValue, platform: platform, added: added)
         agent.wakes = wakes
         return agent
     }
-    private static let request: AgentRequest = {
+    static let request: AgentRequest = {
         let values = [("v", "1"), ("server", "https://wake.example.com"), ("return", WakePlatform.claude.returnAddresses[0]), ("client", "c"),
                       ("challenge", "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM"), ("state", "s")]
         let link = URL(string: "sh.starlit.yawn://agent?" + values.map { "\($0)=\(AgentRequest.encoded($1))" }.joined(separator: "&"))!
@@ -58,7 +58,7 @@ import YawnCore
         }
         // Whoever has one keeps the group, but can't add another.
         let said = Self.read(Self.fake(.closed, [Self.agent(.claude)], offered: []))
-        #expect(said.contains(WakeAgentWords.group) && said.contains("Remove Claude") && !said.contains { $0.hasPrefix("Connect") })
+        #expect(said.contains(WakeAgentWords.group) && said.contains("Remove Duet") && !said.contains { $0.hasPrefix("Connect") })
     }
 
     // MARK: The group
@@ -67,13 +67,13 @@ import YawnCore
     @Test func oneButtonForEachAgent() {
         let fake = Self.fake(), all = WakePlatform.allCases
         let said = Self.read(fake)
-        #expect(said.filter { $0.hasPrefix("Connect ") } == all.map { "Connect \($0.name)" } && !said.contains { $0.hasPrefix("Remove ") && $0 != "Remove Yawn…" })
-        for agent in all { #expect(Accessible.press("Connect \(agent.name)", in: SettingsView(controller: fake))) }
+        #expect(said.filter { $0.hasPrefix("Connect ") } == all.map { "Connect \($0.agent)" } && !said.contains { $0.hasPrefix("Remove ") && $0 != "Remove Yawn…" })
+        for agent in all { #expect(Accessible.press("Connect \(agent.agent)", in: SettingsView(controller: fake))) }
         #expect(fake.agentClicks == all.map { "add \($0.rawValue)" })
         // An agent that is there has "Remove" instead.
         let some = Self.fake(.closed, [Self.agent(.chatgpt)]), then = Self.read(some)
-        #expect(!then.contains("Connect ChatGPT") && then.contains("Remove ChatGPT") && then.contains("Connect Claude"))
-        #expect(Accessible.press("Remove ChatGPT", in: SettingsView(controller: some)) && some.agentClicks == ["remove chatgpt"])
+        #expect(!then.contains("Connect Dots") && then.contains("Remove Dots") && then.contains("Connect Duet"))
+        #expect(Accessible.press("Remove Dots", in: SettingsView(controller: some)) && some.agentClicks == ["remove chatgpt"])
     }
 
     /// Connecting one must not move the others, and three fit beside each other in the narrowest window that has two columns.
@@ -84,12 +84,12 @@ import YawnCore
             return Dictionary(Accessible.elements(view.environment(\.textScale, scale)).filter { !$0.label.isEmpty }.map { ($0.label, $0.frame) }) { first, _ in first }
         }
         let none = places([]), one = places([Self.agent(.chatgpt)])
-        for name in ["Connect Claude", "Connect Grok Bot"] { #expect(none[name] == one[name] && none[name] != nil) }
-        #expect(none["Connect Claude"]?.minY == none["Connect Grok Bot"]?.minY)
+        for name in ["Connect Duet", "Connect Grok Bot"] { #expect(none[name] == one[name] && none[name] != nil) }
+        #expect(none["Connect Duet"]?.minY == none["Connect Grok Bot"]?.minY)
         // Room for the sign and the whole name, before each button.
-        let cell = (none["Connect ChatGPT"]?.maxX ?? 0) - (none["Connect Claude"]?.maxX ?? 0) - 36
+        let cell = (none["Connect Dots"]?.maxX ?? 0) - (none["Connect Duet"]?.maxX ?? 0) - 36
         for agent in WakePlatform.allCases {
-            let name = NSHostingView(rootView: RowTitle(agent.name).environment(\.textScale, scale)).fittingSize.width
+            let name = NSHostingView(rootView: RowTitle(agent.agent).environment(\.textScale, scale)).fittingSize.width
             #expect(WakeAgentSign.size * scale + 10 + name + 10 + 150 * scale <= cell, "\(agent): \(cell)")
         }
     }
@@ -124,18 +124,25 @@ import YawnCore
 
     @Test func theQuestionSaysWhoAndWhat() {
         let fake = Self.fake(.asking(Self.request)), said = Self.read(fake)
-        #expect(said.contains("Let Claude wake this Mac?") && said.contains("Only allow this if you just connected it at claude.ai."))
-        #expect(said.contains("It can wake your Mac up to 12 times a day, for 15 minutes each. It can’t do anything else."), "\(said)")
+        #expect(said.contains("Let Duet wake this Mac?") && said.contains("Only allow this if you just connected it at claude.ai."))
+        #expect(said.contains("It can wake your Mac up to 12 times a day, for 15 minutes each. It can’t do anything else. Your Claude chats can use it too."), "\(said)")
         func isOn(_ mayAllow: Bool) -> Bool? { Accessible.elements(SettingsView(controller: fake, mayAllowAgent: mayAllow)).first { $0.label == "Allow" }?.isOn }
         #expect(isOn(false) == false && isOn(true) == true, "not in the first second")
         #expect(Accessible.press("Allow", in: SettingsView(controller: fake, mayAllowAgent: true)))
         #expect(Accessible.press("Don’t Allow", in: SettingsView(controller: fake)))
         #expect(fake.agentClicks == ["allow", "refuse"])
+        #expect(!WakeAgentWords.can(.grok).contains("chats"), "it is the same everywhere")
+    }
+
+    /// The question is about the agent that was clicked, and the way there about the site.
+    @Test func theAgentAndItsSiteHaveTheirOwnNames() {
+        #expect(WakePlatform.allCases.map(\.agent) == ["Duet", "Dots", "Grok Bot"] && WakePlatform.allCases.map(\.name) == ["Claude", "ChatGPT", "Grok Bot"])
+        #expect(Self.read(Self.fake(.steps(.claude, address: "x"))).contains("Go on in Claude") && WakeAgentWords.can(.chatgpt).hasSuffix("Your ChatGPT chats can use it too."))
     }
 
     @Test(arguments: WakePlatform.allCases) func nothingIsLeftToCopyAtTheEnd(agent: WakePlatform) {
         let fake = Self.fake(.added(agent)), said = Self.read(fake)
-        #expect(said.contains("\(agent.name) can wake this Mac") && said.contains(WakeAgentWords.allow(agent)) && !said.contains("Copy"))
+        #expect(said.contains("\(agent.agent) can wake this Mac") && said.contains(WakeAgentWords.allow(agent)) && !said.contains("Copy"))
         #expect(Accessible.press("Done", in: SettingsView(controller: fake)) && fake.agentClicks == ["close"])
     }
 

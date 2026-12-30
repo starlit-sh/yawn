@@ -133,7 +133,9 @@ public struct YawnKeys: Scene {
     static func settingsClosed(_ controller: any YawnControlling) { if controller.removal.isOver { controller.quit() } }
 
     /// Where an agent in the cloud is being added. Call this when it has a question.
-    public static func showAgent(_ controller: any YawnControlling) { showSettings(controller) }
+    public static func showAgent(_ controller: any YawnControlling) {
+        if let setup, flow?.page == .alwaysOn { setup.show() } else { showSettings(controller) }
+    }
 
     private static weak var followed: (any YawnControlling)?
     /// After Allow the browser is in front. Yawn comes back once it knows how that ended.

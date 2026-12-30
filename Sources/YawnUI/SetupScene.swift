@@ -20,12 +20,15 @@ enum SetupPicture: Hashable {
     case press, send, find, automation, automated
     /// Wake Mac on the iPhone belongs to another Mac, or to an earlier setup of this one.
     case phoneTaken
+    /// Agents in the cloud above the closed Mac.
+    case alwaysOn([Waker])
     /// Yawn may keep the Mac awake, but no agent is connected.
     case notConnected
     /// The last page. `phone` is whether the iPhone can wake the Mac, or nil if this Yawn has no iPhone step.
     case ready(phone: Bool?)
 
     struct Agent: Hashable { var kind: AgentKind, isOn: Bool }
+    struct Waker: Hashable { var platform: WakePlatform, isOn: Bool }
 
     var isReady: Bool { if case .ready = self { true } else { false } }
     /// The iPhone has just reached the Mac.
@@ -58,6 +61,8 @@ struct SetupScene: View {
     var peek = false
     /// The pointer is on this card, which can be clicked.
     var picked: AgentKind?
+    /// The same for an agent in the cloud. It also stays while it is being connected.
+    var pickedWaker: WakePlatform?
     /// For pictures: everything is in its place and nothing moves.
     var settled = false
 
@@ -118,6 +123,7 @@ struct SetupScene: View {
         .onChange(of: scheme) { stage.dark = scheme == .dark }
         .onChange(of: peek) { stage.peek(peek) }
         .onChange(of: picked) { stage.pick(picked) }
+        .onChange(of: pickedWaker) { stage.pickWaker(pickedWaker) }
         .onChange(of: moment) { old, new in
             // The iPhone's star has to reach the Mac before it wakes up.
             if new.picture.isAnswer, old.picture.hasPhone { stage.send() } else { move() }
@@ -162,6 +168,7 @@ struct SetupScene: View {
         case antigravityX, antigravityY, antigravityCord, opencodeX, opencodeY, opencodeCord, cardWidth
         case phoneY, phonePulse, bigPhone, bigScreen, phoneSwitch
         case macLine, phoneLine, menuBarLine, smallLid
+        case laptopSize, waker1, waker2, waker3, wakerCord1, wakerCord2, wakerCord3, wakerSize1, wakerSize2, wakerSize3
     }
 
     private static func parts(_ agent: AgentKind) -> (x: Part, y: Part, cord: Part) {
@@ -179,6 +186,14 @@ struct SetupScene: View {
         let parts = Self.parts(agent)
         return (.init(x: self[parts.x], y: self[parts.y]), self[parts.cord])
     }
+
+    /// By their places. There are as many as `WakePlatform` has.
+    private static let wakerParts: [(y: Part, cord: Part, size: Part)] = [(.waker1, .wakerCord1, .wakerSize1), (.waker2, .wakerCord2, .wakerSize2), (.waker3, .wakerCord3, .wakerSize3)]
+
+    /// How high the card of an agent in the cloud is now, and how far its cord is plugged in.
+    func waker(_ i: Int) -> (y: Double, cord: Double, size: Double) { (self[Self.wakerParts[i].y], self[Self.wakerParts[i].cord], self[Self.wakerParts[i].size]) }
+
+    var macIsClosed: Bool { self[.lid] < 0.1 }
 
     static let size = CGSize(width: 760, height: 500)
 
@@ -209,6 +224,8 @@ struct SetupScene: View {
     @ObservationIgnored private var phoneWakes: Bool?
     /// The last page with agents. Their cards and cords stay as they were there while they leave.
     @ObservationIgnored private var agents = SetupPicture.noAgents
+    /// The same for the page about agents in the cloud.
+    @ObservationIgnored private var wakers: [SetupPicture.Waker] = []
     @ObservationIgnored private var springs: [Spring]
     @ObservationIgnored private let usual: [Spring]
     @ObservationIgnored private var clock = Later()
@@ -239,7 +256,7 @@ struct SetupScene: View {
             case .bigScreen: Spring(0, 170, 22)
             case .phoneSwitch: Spring(0, 260, 17)
             case .check: Spring(0, 190, 15)
-            case .claudeCord, .codexCord, .grokCord, .antigravityCord, .opencodeCord: Spring(0, 170, 18)
+            case .claudeCord, .codexCord, .grokCord, .antigravityCord, .opencodeCord, .wakerCord1, .wakerCord2, .wakerCord3: Spring(0, 170, 18)
             case .macLine, .phoneLine, .menuBarLine: Spring(0, 230, 16)
             case .smallLid: Spring(0, 110, 12)
             default: Spring(0)
@@ -257,6 +274,7 @@ struct SetupScene: View {
 
     private static let rest: [Part: Double] = [
         .laptop: 780, .laptopX: 512, .lid: 0.25, .bigPhone: 760, .bigScreen: 1, .code: 1, .boxX: 554, .boxY: 760, .boxWidth: 288, .phoneY: 720, .smallLid: 0.9,
+        .laptopSize: 1, .waker1: -130, .waker2: -130, .waker3: -130,
     ]
 
     private static func places(_ scene: SetupPicture, _ textScale: Double) -> [Part: Double] {
@@ -280,7 +298,17 @@ struct SetupScene: View {
         case .automated: [.x: 440, .y: 368, .size: 190, .tilt: -2, .left: 1, .right: 1, .lookX: 1, .lookY: -0.4, .bigPhone: 246, .phoneSwitch: 1]
         case .phoneTaken: [.x: 506, .y: 268, .size: 300, .tilt: 2, .right: 1, .phoneY: 366, .lookX: 1, .lookY: 0.4]
         case .ready: ready(LastPage.pillow(textScale))
+        case .alwaysOn(let agents): alwaysOn(agents)
         }
+    }
+
+    /// The Mac stays closed, also once one of them can wake it. Yawn sleeps on it until then.
+    private static func alwaysOn(_ agents: [SetupPicture.Waker]) -> [Part: Double] {
+        let isOn = agents.contains(where: \.isOn), open = isOn ? 1.0 : 0
+        var places: [Part: Double] = [.x: 562, .y: 340, .size: 200, .tilt: isOn ? -2 : 2, .left: open, .right: open, .lookX: -0.8 * open, .lookY: -0.5 * open,
+                                      .laptop: 432, .laptopX: 562, .laptopSize: 0.86, .lid: 0.02, .code: 0]
+        for (part, agent) in zip(wakerParts, agents) { (places[part.y], places[part.cord]) = (WakerCards.y, agent.isOn ? 1 : 0) }
+        return places
     }
 
     private static func ready(_ pillow: (x: Double, y: Double, size: Double)) -> [Part: Double] {
@@ -342,6 +370,7 @@ struct SetupScene: View {
         }
         scene = new
         if Self.isAgents(new) { agents = new }
+        if case .alwaysOn(let agents) = new { wakers = agents }
         isLively = true
         clock.cancel()
         let places = Self.rest.merging(Self.places(new, textScale)) { $1 }
@@ -373,7 +402,8 @@ struct SetupScene: View {
         if new == .phone { change(.code) { $0.x = 0; $0.speed = 0 } }     // it grows once the laptop is there, and leaves with it
         if new == .addShortcut { change(.shortcut) { $0.x = 0; $0.speed = 0 } }
         plugIn(after: Self.isAgents(old) ? 0 : 0.45)
-        if self[.laptop] > 700 { change(.laptopX) { $0.settle() } }
+        if self[.laptop] > 700 { change(.laptopX, .laptopSize) { $0.settle() } }
+        if case .alwaysOn(let agents) = new, !agents.contains(where: \.isOn) { showWakes(agents.count) }
 
         if old == .welcome { change(.left, .right) { $0.speed += 8 } }
         if abs(places[.x]! - self[.x]) + abs(places[.size]! - self[.size]) > 60, old != .asking {
@@ -415,6 +445,22 @@ struct SetupScene: View {
                 self?.change(cord) { $0.target = 1 }
                 self?.change(.squash) { $0.speed += 1.1 }
             }
+        }
+    }
+
+    /// Each agent wakes the Mac once with a star, and then it sleeps again. After that nothing moves any more.
+    private func showWakes(_ count: Int) {
+        for i in 0..<count {
+            let time = 1.5 + 3.2 * Double(i), x = WakerCards.places(count)[i]
+            clock.after(time) { [weak self] in
+                guard let self else { return }
+                (sent, sentFrom) = (now, .init(x: x, y: WakerCards.y))
+            }
+            clock.after(time + 0.4) { [weak self] in
+                self?.change(.left, .right) { $0.target = 1 }
+                self?.change(.squash) { $0.speed += 3 }
+            }
+            clock.after(time + 2) { [weak self] in self?.change(.left, .right) { $0.target = 0 } }
         }
     }
 
@@ -474,6 +520,9 @@ struct SetupScene: View {
         return (self[.left] * blink, self[.right] * blink)
     }
 
+    /// Also while it blinks.
+    var isAwake: Bool { self[.left] > 0.5 }
+
     /// How far it has turned away, from 0 to 1.
     var looksAway: Double { min(self[.shut], self[.away]) }
 
@@ -482,7 +531,6 @@ struct SetupScene: View {
         [Part.x, .y, .size, .boxX, .boxY, .boxWidth].map { abs(self[$0] - target($0)) }.max() ?? 0
     }
 
-    /// Opens one eye while the pointer is over the welcome button.
     /// One of the cards without a cord gets bigger. The spring of its cord is free for that.
     func pick(_ picked: AgentKind?) {
         guard scene == .noAgents else { return }
@@ -490,6 +538,12 @@ struct SetupScene: View {
         isLively = true
     }
 
+    func pickWaker(_ picked: WakePlatform?) {
+        for (part, agent) in zip(Self.wakerParts, wakers) { change(part.size) { $0.target = agent.platform == picked && !agent.isOn ? 1 : 0; if still { $0.settle() } } }
+        isLively = true
+    }
+
+    /// Opens one eye while the pointer is over the welcome button.
     func peek(_ on: Bool) {
         guard scene == .welcome else { return }
         change(.right) { $0.target = on ? 1 : 0; if still { $0.settle() } }
@@ -552,6 +606,9 @@ struct SetupScene: View {
         if bursts { drawBurst(in: c, since, x, y, size, ink) }
         drawPasswordBox(in: c, t)
         drawCords(in: c, x, y, t, ink)
+        // On a closed Mac the pillow lies on top. Otherwise the laptop is drawn over the pillow, so Yawn looks over its lid.
+        if macIsClosed { drawLaptop(in: c) }
+        drawWakerCords(in: c, x, y, t, ink)
 
         var pillow = pillow
         if bursts {
@@ -559,13 +616,10 @@ struct SetupScene: View {
             pillow.starTurn += since * 72
         }
         pillow.draw(in: c)
-        // The laptop is drawn over the pillow, so Yawn looks over its lid.
-        if self[.laptop] < 770 {
-            Laptop(x: self[.laptopX], y: self[.laptop], open: self[.lid]).draw(in: c, code: link == nil && scene == .phone ? nil : code, codeScale: self[.code])
-            if self[.shortcut] > 0.02 { AddSheet.draw(in: c.at(self[.laptopX], self[.laptop] - 143, scale: self[.shortcut])) }
-        }
+        if !macIsClosed { drawLaptop(in: c) }
 
         drawCards(in: c, ink)
+        drawWakers(in: c)
 
         let touch = (now - sent) / 0.7, pressed = touch > 0 && touch < 0.35 ? 1 - 0.25 * sin(touch / 0.35 * .pi) : 1
         Phone.draw(in: c, y: self[.phoneY], star: 60 * pressed * (1 + 0.05 * self[.phonePulse] * sin(t * 3.2)), turn: breath * 3)
@@ -578,6 +632,12 @@ struct SetupScene: View {
             c.at(mix(sentFrom.x, x + 20, along), mix(sentFrom.y, y + 20, along) - 70 * sin(wave * .pi))
                 .drawStar(size: star, turn: wave * 220, fill: Brand.pink, line: star * 1.3 / 6, onTop: true)
         }
+    }
+
+    private func drawLaptop(in c: GraphicsContext) {
+        guard self[.laptop] < 770 else { return }
+        Laptop(x: self[.laptopX], y: self[.laptop], scale: self[.laptopSize], open: self[.lid]).draw(in: c, code: link == nil && scene == .phone ? nil : code, codeScale: self[.code])
+        if self[.shortcut] > 0.02 { AddSheet.draw(in: c.at(self[.laptopX], self[.laptop] - 143, scale: self[.shortcut])) }
     }
 
     private func drawBurst(in c: GraphicsContext, _ since: Double, _ x: Double, _ y: Double, _ size: Double, _ ink: Color) {
@@ -653,6 +713,31 @@ struct SetupScene: View {
         }
     }
 
+    /// The cards in the cloud that are on the screen, from left to right.
+    private var onWakers: [(platform: WakePlatform, x: Double, now: (y: Double, cord: Double, size: Double), side: Double)] {
+        zip(wakers.indices, WakerCards.places(wakers.count)).map { i, x in (wakers[i].platform, x, waker(i), x < WakerCards.middle ? -1 : x > WakerCards.middle ? 1 : 0) }.filter { $0.now.y > -120 }
+    }
+
+    /// From each card down to the pillow on the closed Mac.
+    private func drawWakerCords(in c: GraphicsContext, _ x: Double, _ y: Double, _ t: Double, _ ink: Color) {
+        let scale = 0.78, c = c.at(0, 0, scale: scale)
+        for (i, card) in onWakers.enumerated() {
+            let on = card.now.cord, from = CGPoint(x: card.x, y: card.now.y + WakerCards.width / 2)
+            func at(_ loose: (Double, Double), _ plugged: (Double, Double)) -> (Double, Double) { (mix(loose.0, plugged.0, on) / scale, mix(loose.1, plugged.1, on) / scale) }
+            let end = at((card.x - card.side * 12, from.y + 56), (x + card.side * 62, y - 22)), first = at((0, 30), (0, 60)), second = at((card.side * 16, -26), (card.side * 10, -50))
+            Cord(from: .init(x: from.x / scale, y: from.y / scale), to: .init(x: end.0, y: end.1), bend: (.init(dx: first.0, dy: first.1), .init(dx: second.0, dy: second.1)))
+                .draw(in: c, ink: ink, beads: on > 0.9 && !still ? t + 0.4 * Double(i) : nil)
+        }
+    }
+
+    private func drawWakers(in c: GraphicsContext) {
+        for card in onWakers {
+            let c = c.at(card.x, card.now.y, turn: 4 * card.side, scale: 1 + 0.08 * card.now.size), width = WakerCards.width, edge = 11.5
+            c.box(.init(x: -width / 2, y: -width / 2, width: width, height: width), radius: width * 0.26, fill: .white, edge: edge)
+            AgentLogo.draw(AgentLogo.sign(card.platform), in: c, size: (width - edge) * 0.76)
+        }
+    }
+
     /// The small pictures in front of the lines. They also shrink away when the page goes.
     private func drawLastPage(in c: GraphicsContext, _ ink: Color) {
         if case .ready(let phone) = scene { phoneWakes = phone }
@@ -709,6 +794,12 @@ struct Cards {
         default: (places, width, cord, x, y, size) = (at((434, 104), (434, 332), (562, 414), (690, 332), (690, 104)), 102, 0.68, 558, 220, 176)
         }
     }
+}
+
+/// Where the cards of the agents in the cloud stand, above the Mac.
+enum WakerCards {
+    static let y = 124.0, width = 92.0, middle = 562.0
+    static func places(_ count: Int) -> [Double] { (0..<count).map { middle + 124 * (Double($0) - Double(count - 1) / 2) } }
 }
 
 /// White in both modes, because most of the signs are black. The words beside it say the names.

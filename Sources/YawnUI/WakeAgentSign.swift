@@ -3,7 +3,7 @@ import SwiftUI
 import YawnCore
 
 /// An agent's own sign, as large as the text beside it. It only names the agent, always has its original shape, and belongs to its
-/// owner. Black signs are white in dark mode, as their owners do it too.
+/// owner. In dark mode Grok Bot's sign is white, as its owner does it too, and the black dot stands on white.
 struct WakeAgentSign: View {
     let agent: WakePlatform
     @Environment(\.textScale) private var u
@@ -15,23 +15,17 @@ struct WakeAgentSign: View {
     var body: some View {
         let side = Self.size * u
         Group {
-            switch agent {
-            case .claude: Sign(path: AgentLogo.claude).fill(AgentLogo.orange)
-            case .chatgpt: Sign(path: AgentLogo.chatGPT).fill(Sky(scheme).text)
-            case .grok: Image(nsImage: Self.grokBot).resizable().renderingMode(.template).interpolation(.high).foregroundStyle(Sky(scheme).text)
+            switch AgentLogo.sign(agent) {
+            case .duet, .dots:
+                let sign = AgentLogo.sign(agent), isDark = scheme == .dark, isOnWhite = isDark && sign == .dots
+                Canvas { c, size in AgentLogo.draw(sign, in: c.at(size.width / 2, size.height / 2), size: side * (isOnWhite ? 0.9 : 1), isDark: isDark) }
+                    .background { if isOnWhite { RoundedRectangle(cornerRadius: side * 0.3).fill(.white) } }
+                    .padding(-side * 0.1)       // Duet's line is wider than the text beside it
+            case .grokBot: Image(nsImage: Self.grokBot).resizable().renderingMode(.template).interpolation(.high).foregroundStyle(Sky(scheme).text)
             }
         }
         .frame(width: side, height: side)
         .accessibilityHidden(true)      // the name is beside it
-    }
-
-    private struct Sign: Shape {
-        let path: Path
-        nonisolated func path(in rect: CGRect) -> Path {
-            let box = path.boundingRect, scale = min(rect.width / box.width, rect.height / box.height)
-            return path.applying(.init(translationX: -box.midX, y: -box.midY).concatenating(.init(scaleX: scale, y: scale))
-                .concatenating(.init(translationX: rect.midX, y: rect.midY)))
-        }
     }
 
     /// The sign that Grok Bot's app has in the menu bar, 36 pixels wide. There is no larger one without the square around it.

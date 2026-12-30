@@ -102,7 +102,7 @@ import YawnCore
             ("terminal", flow(.agent, .agents, [.codex: .needsYou("Run codex in Terminal and choose “Trust all and continue”. If it counts more than 9, some aren’t from Yawn.")])),
             ("terminal-slow", flow(.agent, .agents, [.codex: .needsYou("Run codex in Terminal and choose “Trust all and continue”. If it counts more than 9, some aren’t from Yawn.")], isSlow: true)),
             ("browser", flow(.browser(.grok), .agents, [.claude: .notNeeded, .codex: .notNeeded])),
-        ]
+        ] + WakePlatform.allCases.map { ("cloud-\($0.rawValue)", flow(.cloud($0), .alwaysOn, [:])) }
     }
 
     // MARK: - When the window is small

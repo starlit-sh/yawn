@@ -68,7 +68,7 @@ cp "$root/.build/sparkle/LICENSE" "$app/Contents/Resources/Sparkle-license.txt"
 # The Wake Mac shortcut as text. Placeholders stand where Yawn fills in the server and the user's own key.
 python3 -I "$root/iphone/make-shortcuts.py" --template "$app/Contents/Resources/Wake Mac.xml"
 
-cp "$root/design/logo/agents/Antigravity.png" "$app/Contents/Resources/Antigravity.png"
+cp "$root/design/logo/agents/"*.png "$app/Contents/Resources/"
 
 swift "$scripts/render-icon.swift" "$out/Yawn.iconset"
 iconutil -c icns "$out/Yawn.iconset" -o "$app/Contents/Resources/Yawn.icns"

@@ -15,6 +15,16 @@ public enum WakePlatform: String, Codable, CaseIterable, Sendable {
         .grok,
     ]
 
+    /// The agent that Yawn talks about. The site's other chats can use the same connection.
+    public var agent: String {
+        switch self {
+        case .claude: "Duet"
+        case .chatgpt: "Dots"
+        case .grok: "Grok Bot"
+        }
+    }
+
+    /// Where the user connects it.
     public var name: String {
         switch self {
         case .claude: "Claude"
@@ -157,7 +167,7 @@ public enum AgentProblem: Error, Equatable, Sendable, CaseIterable {
     case offline, noServer, serverTooOld, yawnTooOld, otherServer, tooMany, notFinished, notSaved, diskFull
 }
 
-/// The page that adds an agent. A click on the agent's button in Settings opens the way for 10 minutes and for one question.
+/// The page that adds an agent. A click on the agent in Settings or setup opens the way for 10 minutes and for one question.
 /// `now` is `clock.steady`.
 public struct AgentAdding: Equatable, Sendable {
     public enum Page: Equatable, Sendable {
