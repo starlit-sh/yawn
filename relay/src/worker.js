@@ -1,7 +1,7 @@
 // The Cloudflare side: checks the pass, finds that Mac's Durable Object ("the object" in these files) and hands the
 // work to RelayCore.
 import { DurableObject } from "cloudflare:workers";
-import { AGENT_WAIT, LANE, REGIONS, REPLY_WAIT, limitKey, macId, networkKey, parseRequest, sha256hex, smallBody } from "./protocol.js";
+import { AGENT_WAIT, GAP_WAIT, LANE, REGIONS, REPLY_WAIT, limitKey, macId, networkKey, parseRequest, sha256hex, smallBody } from "./protocol.js";
 import { FROM_MAC_PER_MINUTE, RelayCore } from "./core.js";
 import { Agents } from "./agents.js";
 import { busy, goBack } from "./oauth.js";
@@ -19,6 +19,10 @@ It's running. In Yawn's Settings on your Mac, click "Use your own server" and pa
 // Marks the object's WebSockets that stand for waiting iPhones. No lane of a Mac can have this name, because of the
 // slash.
 const PRESS = "/press";
+// The worker says with this header that it can wait for a Mac that isn't connected. Right after a deploy, an older one may
+// still run, which can't. The object says with it that the Mac isn't connected, and what the iPhone hears if it doesn't
+// come back. Once the Mac is back and has the press, the object says SENT.
+const AWAY = "Yawn-Away", SENT = "sent";
 // A path that only this worker calls on the object. It isn't in ROUTES, so nobody can reach it from outside.
 const MISSED = "/missed";
 // The same for everything about agents, and the mark of the WebSockets that stand for waiting agents.
@@ -37,16 +41,24 @@ const testMode = (env) => env.TEST_MODE === "1" && !env.PUBLIC;
 async function press(object, url, text) {
   const received = Date.now(), m = parseRequest(text);
   if (!m) return json(400, { ok: false, error: "bad_request" });
-  const answer = await object.fetch(url, { headers: { Upgrade: "websocket", "Yawn-Press": JSON.stringify({ v: 1, ...m }) } });
+  const answer = await object.fetch(url, { headers: { Upgrade: "websocket", "Yawn-Press": JSON.stringify({ v: 1, ...m }), [AWAY]: "wait" } });
   const line = answer.webSocket;
   // The request was already checked above. So if the object can't read it, a deploy is under way and the two run
   // different versions of the code.
   if (!line) return answer.status === 400 ? json(503, { ok: false, error: "unavailable" }) : answer;
-  let timer;
+  let timer, away = answer.headers.get(AWAY);
   const got = new Promise((done) => {
-    line.addEventListener("message", ({ data }) => done(json(200, JSON.parse(data))));
+    const wait = (ms) => { clearTimeout(timer); timer = setTimeout(() => done(away ? json(503, JSON.parse(away)) : null), ms); };
+    line.addEventListener("message", ({ data }) => {
+      if (data === SENT) {
+        away = null;
+        return wait(received + REPLY_WAIT - Date.now());
+      }
+      const said = JSON.parse(data);
+      done(json(said.ok ? 200 : said.error === "rate_limited" ? 429 : 403, said));
+    });
     line.addEventListener("close", () => done(json(503, { ok: false, error: "unavailable" })));
-    timer = setTimeout(() => done(null), REPLY_WAIT);
+    wait(away ? GAP_WAIT : REPLY_WAIT);
   });
   line.accept();
   const response = await got;
@@ -184,6 +196,11 @@ export class MacObject extends DurableObject {
       waiting: () => ctx.getWebSockets(PRESS).filter((s) => s.readyState === WebSocket.OPEN).map((s) => ({
         ...s.deserializeAttachment(),
         answer(body) { try { s.send(JSON.stringify(body)); s.close(); } catch { /* the iPhone just gave up */ } },
+        sent(message, t) {
+          const { nonce, lane } = s.deserializeAttachment();
+          s.serializeAttachment({ nonce, lane, message, t });
+          try { s.send(SENT); } catch { /* the iPhone just gave up */ }
+        },
       })),
       send(lane, text) {
         const socket = open(lane);
@@ -204,15 +221,17 @@ export class MacObject extends DurableObject {
       const [client, server] = Object.values(new WebSocketPair());
       this.ctx.acceptWebSocket(server, [lane]);
       server.serializeAttachment({ from: Date.now(), count: 0 });
-      this.core.macConnected(lane);
+      // Whatever happens to a press, the Mac must get its connection.
+      await this.core.macConnected(lane).catch(() => {});
       await this.core.note("open", lane);
       return new Response(null, { status: 101, webSocket: client });
     }
     if (url.pathname === "/send") {
       const press = request.headers.get("Yawn-Press");
       if (!press) return json(503, { ok: false, error: "unavailable" });      // the worker has other code than this object, see `press`
-      const { waiting, status, body } = await this.core.send(press);
-      return waiting ? new Response(null, { status: 101, webSocket: waiting }) : json(status, body);
+      const { waiting, away, status, body } = await this.core.send(press, request.headers.has(AWAY));
+      if (!waiting) return json(status, body);
+      return new Response(null, { status: 101, webSocket: waiting, headers: away ? { [AWAY]: JSON.stringify(away) } : {} });
     }
     if (url.pathname === MISSED) {
       const { lane, t } = await request.json();

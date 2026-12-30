@@ -122,7 +122,6 @@ final class LocalRelay: @unchecked Sendable {
           else if (line === "silent over IPv4") silentOverIPv4 = true;
           else if (line === "answer agents") answersAgents = true;
           else if (line.startsWith("agents ")) takesAgents = JSON.parse(line.slice(7));
-          else if (line === "resend") for (const mac of relay.macs.values()) mac.core.macConnected("main");
           else if (line.startsWith("raw ")) for (const p of pairs) give(p, Buffer.from(line.slice(4), "hex"));
           else if (line.startsWith("frames ")) {
             const [, opcode, count, hex] = line.split(" ");
@@ -213,8 +212,6 @@ final class LocalRelay: @unchecked Sendable {
     func holdUp() { command("hold up") }
     func hurryUp() { command("hurry up") }
     func arrive() { command("arrive") }
-    /// What the relay does when the Mac has a new connection: sends the requests again that still wait for an answer.
-    func resend() { command("resend") }
     /// From now on the Mac hears what the relay itself says about agents.
     func answerAgents() { command("answer agents") }
     /// Answers the question whether agents can sign in here.

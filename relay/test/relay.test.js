@@ -11,11 +11,11 @@ async function message(over = {}, now = 1_800_000_000_000) {
   const m = { v: 1, type: "wake", ts: Math.floor(now / 1000), nonce: (++count).toString(16).padStart(32, "0"), lane: "main", ...over };
   return { ...m, proof: over.proof || (await proof(K, requestText(m))) };
 }
-function relay({ connected = true, answer = true, testMode = true, wait = 30 } = {}) {
+function relay({ connected = true, answer = true, testMode = true, wait = 30, gap = 1 } = {}) {
   const store = new Map();
   const r = { store, clock: 1_800_000_000_000, sent: [], alarms: [], puts: 0, is: { connected, answer }, lines: [] };
   r.core = new RelayCore({
-    ...waitingRoom(wait),
+    ...waitingRoom(wait, gap),
     get: async (k) => structuredClone(store.get(k)),
     put: async (k, v) => { r.puts++; store.set(k, structuredClone(v)); },
     clear: async () => store.clear(),
@@ -368,4 +368,70 @@ test("the waiting request is never stored", async (t) => {
   await waiting;
   assert.deepEqual([...r.store.keys()], ["guard"]);
   assert.ok(!JSON.stringify([...r.store]).includes(r.sent[0].proof));
+});
+
+// The Mac's connection has just ended, and a new one isn't there yet.
+const back = (r) => { r.is.connected = true; return r.core.macConnected("main"); };
+// `post` ends with the answer, so this only starts it.
+const start = (r, over) => { const one = { answer: r.post(over) }; return new Promise((done) => setTimeout(done, 5, one)); };
+test("a press in a gap goes out once the Mac is back, and only counts then", async () => {
+  const r = relay({ connected: false, gap: 5000 });
+  const one = await start(r);
+  assert.deepEqual([r.sent.length, r.store.has("guard")], [0, false]);
+  r.clock += 900;
+  await back(r);
+  const { status, body } = await one.answer;
+  assert.deepEqual([status, body.t.forwarded - body.t.received], [200, 900]);
+  assert.deepEqual([r.sent.length, r.store.get("guard").times.length], [1, 1]);
+  await r.core.macConnected("main");
+  assert.equal(r.sent.length, 1);
+});
+test("a press that waited in a gap is sent again like any other if the next connection dies too", async () => {
+  const r = relay({ connected: false, answer: false, wait: 5000, gap: 5000 });
+  const one = await start(r);
+  await back(r);
+  await r.core.macConnected("main");
+  assert.deepEqual([r.sent.length, r.sent[1]], [2, r.sent[0]]);
+  assert.equal(r.store.get("guard").times.length, 1);
+  await r.core.fromMac("main", reply(r.sent[1]));
+  assert.equal((await one.answer).status, 200);
+});
+test("repeats, old presses and too many get no further because of a gap", async () => {
+  const r = relay({ gap: 5000 }), nonce = "d".repeat(32);
+  assert.equal((await r.post({ nonce })).status, 200);
+  r.is.connected = false;
+  const now = r.clock / 1000, twice = "c".repeat(32);
+  const all = [await start(r, { nonce }), await start(r, { ts: now - 58 }), await start(r, { nonce: twice }), await start(r, { nonce: twice })];
+  const others = [];
+  for (let i = 0; i < 6; i++) others.push(await start(r));
+  const elsewhere = await start(r, { lane: "other" });
+  r.clock += 3000;
+  await back(r);
+  const said = async (list) => (await Promise.all(list.map((one) => one.answer))).map(({ status, body }) => body.ok ? status : `${status} ${body.error}`);
+  assert.deepEqual(await said(all), ["403 replayed", "403 stale", 200, "403 replayed"]);
+  assert.deepEqual(await said(others), [200, 200, 200, 200, "429 rate_limited", "429 rate_limited"]);
+  assert.equal(r.sent.length, 6);
+  assert.ok(r.sent.every((m) => m.lane === "main"));
+  await r.core.macConnected("other");
+  assert.equal((await elsewhere.answer).status, 429, "the limit is for all lanes together");
+});
+test("once the iPhone heard that the Mac is away, that press is never sent", async () => {
+  const r = relay({ connected: false, gap: 20 });
+  assert.equal((await r.post()).body.error, "mac_not_connected");
+  await back(r);
+  assert.equal(r.sent.length, 0);
+});
+test("a press that a gap only delayed doesn't count as told", async () => {
+  for (const answer of [true, false]) {
+    const r = relay({ connected: false, answer, wait: 100, gap: 100 });
+    const one = await start(r);
+    await back(r);
+    assert.equal((await one.answer).status, answer ? 200 : 504);
+    r.clock += 60_000;
+    r.is.connected = false;
+    // The worker asks the first one once the wait for the Mac's answer is over.
+    const { again } = answer ? (await r.post()).body : await r.core.missed("main", "mac_timeout", {});
+    assert.equal(again, undefined, "this is the first time that the iPhone hears of trouble");
+    assert.equal((await r.post()).body.again, true);
+  }
 });

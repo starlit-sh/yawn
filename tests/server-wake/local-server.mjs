@@ -82,6 +82,7 @@ export async function startLocal() {
     m.sockets.get(lane)?.destroy();
     m.sockets.set(lane, socket);
     socket.write(`HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${acceptKey(req.headers["sec-websocket-key"])}\r\n\r\n`);
+    m.core.macConnected(lane);
     await m.core.note("open", lane);
     let buffer = Buffer.alloc(0);
     socket.on("data", (chunk) => {

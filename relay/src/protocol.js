@@ -6,6 +6,8 @@ export const REGIONS = ["wnam", "enam", "sam", "weur", "eeur", "apac", "apac-ne"
 export const WINDOW = 60;
 // How long the iPhone waits for the Mac's answer.
 export const REPLY_WAIT = 20_000;
+// How long a press waits for a Mac that isn't connected. Most Macs that lose their connection are back within a second.
+export const GAP_WAIT = 5_000;
 // How long an agent waits for it. Some platforms give up after 60 s.
 export const AGENT_WAIT = 45_000;
 export const HEX64 = /^[0-9a-f]{64}$/;

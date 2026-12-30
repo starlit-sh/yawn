@@ -48,7 +48,7 @@ test("planned gaps stay in range and lanes take turns", () => {
   // The clock offset can end in half a millisecond, and the relay refuses times that aren't whole.
   assert.ok(plan({ start: 0.5, count: 2, minGap: 5, maxGap: 6, lanes: ["a"] }).every((r) => Number.isInteger(r.at)));
 });
-test("a Mac that says goodbye gets an answer and is no longer connected", { timeout: 5000 }, async () => {
+test("a Mac that says goodbye gets an answer and is no longer connected", { timeout: 15_000 }, async () => {
   const server = await startLocal();
   const headers = { Authorization: "Bearer " + "ab".repeat(32) };
   const socket = net.connect(new URL(server.url).port, "127.0.0.1");

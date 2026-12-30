@@ -173,13 +173,30 @@ private final class Setup {
         #expect(s.relay.answers == (stillThinking ? 0 : 1))
         s.relay.cut()
         try await s.events.connected(2)
-        s.relay.resend()
         try await s.logged("the same press again")
         gate.open()
         let (status, reply) = try await press
         #expect(status == 200 && reply?["body"]?.contains(#""battery":81"#) == true)
         try await s.events.expect(wakes: 1)
         #expect(s.asked.withLock { $0.count } == 1)
+    }
+
+    /// The Mac has just lost its connection when the iPhone asks. The relay keeps the press until the Mac is back.
+    @Test func aPressWhileTheMacReconnectsArrivesOnce() async throws {
+        let s = try Setup()
+        try await s.connect()
+        let relay = s.relay, secrets = try s.secrets
+        await s.link.stop()
+        try await until("gone") { relay.macs == 0 }
+        async let press = relay.send("wake", secrets)
+        try await Task.sleep(for: .milliseconds(900))
+        #expect(s.asked.withLock { $0.isEmpty })
+        await s.start()
+        let (status, reply) = try await press
+        #expect(status == 200 && reply?["body"]?.contains(#""battery":81"#) == true)
+        try await s.events.expect(wakes: 1)
+        #expect(try await relay.send("wake", secrets).status == 200)
+        #expect(s.asked.withLock { $0.count } == 2)
     }
 
     @Test func onlyAnExactAndRecentRepeatIsAnswered() async throws {

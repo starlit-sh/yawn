@@ -1,7 +1,9 @@
 // What the relay does for one Mac, with no Cloudflare code in it so it can be tested anywhere.
 // platform: { get(key), put(key, value), clear(), setAlarm(ms), connected(lane), send(lane, text) -> boolean, now(), testMode,
-//   hold({ nonce, lane, message, t }) -> whatever stands for the request that waits for the Mac's answer,
-//   waiting() -> [{ nonce, lane, message, t, answer(body) }], those that still wait,
+//   hold({ nonce, lane, message, t }) -> whatever stands for the request that waits for the Mac's answer. If the Mac isn't
+//     connected, there is `early` instead of `message`, the request as it came, and `away`, the answer if it stays away,
+//   waiting() -> [{ nonce, lane, message or early, t, answer(body), sent(message, t) }], those that still wait. `sent` replaces
+//     `early`, and the wait goes on as for any other request,
 //   lines(lane) -> [{ from, to }], the Mac's connections: since when, and when it last said something,
 //   agents: what agents.js does for this Mac. Without it, the Mac's messages about agents do nothing }
 import { LANE, WINDOW, parseRequest } from "./protocol.js";
@@ -29,9 +31,11 @@ export class RelayCore {
     this.keep = platform.testMode ? DAY : HOUR;
   }
 
-  // Returns an error, or { waiting } once the request was sent to the Mac. The caller decides how long to wait. Nothing
-  // in here may keep the object busy during that time, because Cloudflare charges for it.
-  async send(text) {
+  // Returns an error, or { waiting } once the request was sent to the Mac. If the Mac isn't connected, { waiting, away }: it
+  // may be back in a moment, and `away` is the answer if it isn't. A caller that isn't `patient` gets that answer at once.
+  // The caller decides how long to wait. Nothing in here may keep the object busy during that time, because Cloudflare
+  // charges for it.
+  async send(text, patient = true) {
     const received = this.p.now();
     const fail = (status, error) => ({ status, body: { ok: false, error, t: { received } } });
     const m = parseRequest(text);
@@ -39,24 +43,35 @@ export class RelayCore {
     if (Math.abs(received / 1000 - m.ts) > WINDOW) return fail(403, "stale");
 
     // Checked first: presses while the Mac is offline don't use up the limit.
-    const away = async () => ({ status: 503, body: await this.missed(m.lane, "mac_not_connected", { received }) });
-    if (!this.p.connected(m.lane)) return away();
+    const away = () => this.missed(m.lane, "mac_not_connected", { received });
+    if (!this.p.connected(m.lane)) {
+      const body = await away();
+      if (!patient) return { status: 503, body };
+      return { waiting: this.p.hold({ nonce: m.nonce, lane: m.lane, early: m, away: body, t: { received } }), away: body };
+    }
+    const { refused, message, t } = await this.admit(m, received);
+    if (refused) return fail(refused === "rate_limited" ? 429 : 403, refused);
+    if (!this.p.send(m.lane, message)) return { status: 503, body: await away() };
+    return { waiting: this.p.hold({ nonce: m.nonce, lane: m.lane, message, t }) };
+  }
 
+  // The last checks before a request goes to the Mac, which is connected now. Whatever gets through here counts.
+  async admit(m, received) {
+    const now = this.p.now();
+    if (Math.abs(now / 1000 - m.ts) > WINDOW) return { refused: "stale" };
     const guard = (await this.p.get("guard")) || { nonces: [], times: [] };
-    guard.nonces = guard.nonces.filter(([, at]) => received - at < 3 * WINDOW * 1000);
-    guard.times = guard.times.filter((at) => received - at < HOUR);
-    if (guard.nonces.some(([nonce]) => nonce === m.nonce)) return fail(403, "replayed");
-    const lastMinute = guard.times.filter((at) => received - at < 60_000).length;
-    if (lastMinute >= PER_MINUTE || guard.times.length >= PER_HOUR) return fail(429, "rate_limited");
-    guard.times.push(received);
-    guard.nonces.push([m.nonce, received]);
+    guard.nonces = guard.nonces.filter(([, at]) => now - at < 3 * WINDOW * 1000);
+    guard.times = guard.times.filter((at) => now - at < HOUR);
+    if (guard.nonces.some(([nonce]) => nonce === m.nonce)) return { refused: "replayed" };
+    const lastMinute = guard.times.filter((at) => now - at < 60_000).length;
+    if (lastMinute >= PER_MINUTE || guard.times.length >= PER_HOUR) return { refused: "rate_limited" };
+    guard.times.push(now);
+    guard.nonces.push([m.nonce, now]);
     await this.p.put("guard", guard);
     await this.schedule();
 
     const forwarded = this.p.now();
-    const message = JSON.stringify({ t: "msg", ...m, forwarded });
-    if (!this.p.send(m.lane, message)) return away();
-    return { waiting: this.p.hold({ nonce: m.nonce, lane: m.lane, message, t: { received, forwarded } }) };
+    return { message: JSON.stringify({ t: "msg", ...m, forwarded }), t: { received, forwarded } };
   }
 
   // The answer when the Mac can't be reached. `again` means that the iPhone was already told so. The relay has to
@@ -83,9 +98,17 @@ export class RelayCore {
 
   // The Mac has a new connection. The old one may have died without anyone noticing, so every request that still waits
   // is sent again, unchanged. If the Mac already had it, it only repeats its answer. The answer may come on either
-  // connection.
-  macConnected(lane) {
-    for (const w of this.p.waiting()) if (w.lane === lane) this.p.send(lane, w.message);
+  // connection. A request that came while the Mac was away is sent now, if it gets through the checks.
+  async macConnected(lane) {
+    const all = this.p.waiting().filter((w) => w.lane === lane);
+    for (const w of all) if (w.message) this.p.send(lane, w.message);
+    for (const w of all) if (w.early) {
+      const { refused, message, t } = await this.admit(w.early, w.t.received);
+      if (refused) { w.answer({ ok: false, error: refused, t: w.t }); continue; }
+      // `send` noted that the iPhone was told, but now it isn't. With that note, the automation would keep quiet about the next trouble.
+      if (!w.away.again) await this.p.put("missed", { lane, told: 0, asked: this.p.now(), answered: true });
+      if (this.p.send(lane, message)) w.sent(message, t);
+    }
   }
 
   // Returns "answer" if a press or an agent waited for this, and false when the sender is flooding and should be cut off.

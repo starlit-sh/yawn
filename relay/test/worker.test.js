@@ -26,12 +26,12 @@ const running = [];
 let mf, url, count = 0;
 
 // The worker with one of the two settings. `vars` is what a deploy adds with --var.
-async function start(which, { vars = {}, spy = "", wait = "20_000", soon = "10 * 60_000", minute = "60_000" } = {}) {
+async function start(which, { vars = {}, spy = "", wait = "20_000", gap = "5_000", soon = "10 * 60_000", minute = "60_000" } = {}) {
   const { ratelimits, vars: own } = config(which);
   const module = (path, contents) => ({ type: "ESModule", path: src + path, contents });
   const mf = new Miniflare(convertV4MiniflareOptions({
     name: "relay", host: "127.0.0.1", cf: false, compatibilityDate: "2026-12-01", modulesRoot: src,
-    modules: [...(spy ? [module("spy.js", spy)] : []), ...["worker.js", "core.js", "protocol.js", "agents.js", "oauth.js", "mcp.js"].map((name) => module(name, fs.readFileSync(src + name, "utf8").replace("REPLY_WAIT = 20_000", `REPLY_WAIT = ${wait}`).replace("SOON = 10 * 60_000", `SOON = ${soon}`).replaceAll(" 60_000", ` ${minute}`)))],
+    modules: [...(spy ? [module("spy.js", spy)] : []), ...["worker.js", "core.js", "protocol.js", "agents.js", "oauth.js", "mcp.js"].map((name) => module(name, fs.readFileSync(src + name, "utf8").replace("REPLY_WAIT = 20_000", `REPLY_WAIT = ${wait}`).replace("GAP_WAIT = 5_000", `GAP_WAIT = ${gap}`).replace("SOON = 10 * 60_000", `SOON = ${soon}`).replaceAll(" 60_000", ` ${minute}`)))],
     durableObjects: { MAC: { className: "MacObject", useSQLite: true } },
     ratelimits: Object.fromEntries(ratelimits.map(({ name, ...rest }) => [name, rest])),
     bindings: { ...own, ...vars },
@@ -138,6 +138,47 @@ test("it also works after the object has hibernated, and nothing old is sent aft
   assert.equal((await next).reply.body, "next");
 });
 
+// Cloudflare or the network may end the Mac's connection at any time, and the Mac needs a moment to make a new one.
+const pause = (ms) => new Promise((done) => setTimeout(done, ms));
+for (const back of [300, 900, 3000]) for (const asleep of [false, true]) {
+  test(`a press waits for a Mac that is back ${back / 1000} s later${asleep ? ", also while the object sleeps" : ""}`, async () => {
+    const mac = pair(), old = await mac.connect();
+    old.end();
+    await pause(100);
+    const began = Date.now(), answer = mac.press();
+    await pause(back / 2);
+    if (asleep) await mac.hibernate();
+    await pause(back / 2);
+    const fresh = await mac.connect();
+    await until(() => fresh.got.length);
+    if (asleep) await mac.hibernate();
+    fresh.answer(fresh.got[0], "here");
+    const { ok, reply, t } = await answer;
+    assert.deepEqual([ok, reply?.body], [true, "here"]);
+    assert.ok(t.forwarded - t.received >= back - 100 && Date.now() - began < back + 1000, JSON.stringify(t));
+    assert.equal(fresh.got.length, 1);
+    const later = await mac.connect();
+    await pause(200);
+    assert.deepEqual(later.got, [], "it never arrives twice");
+  });
+}
+test("a Mac that is only back after 10 s is said to be away, and never gets that press", async () => {
+  const mac = pair();
+  (await mac.connect()).end();
+  await pause(100);
+  const began = Date.now(), { ok, error, again } = await mac.press(), took = Date.now() - began;
+  assert.deepEqual([ok, error, again], [false, "mac_not_connected", undefined]);
+  assert.ok(took >= 4900 && took < 6000, `after ${took} ms`);
+  await pause(10_000 - took);
+  const line = await mac.connect();
+  await pause(300);
+  assert.deepEqual(line.got, []);
+  const answer = mac.press();
+  await until(() => line.got.length);
+  line.answer(line.got[0], "here");
+  assert.equal((await answer).ok, true);
+});
+
 // Yawn asks after every sleep and gives up a connection that doesn't answer.
 test("a Mac that asks whether the line still works gets an answer, also while the object sleeps", async () => {
   const mac = pair(), line = await mac.connect();
@@ -201,7 +242,7 @@ test("a press still reaches a Mac that reconnects after the iPhone hung up", asy
 
 test("the server remembers that the iPhone was told, also after it slept, until the Mac answers", async () => {
   const usual = [mf, url];
-  ({ mf, url } = await start("public", { wait: "300" }));
+  ({ mf, url } = await start("public", { wait: "300", gap: "100" }));
   try {
     const mac = pair();
     const press = async () => { const { error, again, t } = await mac.press(); assert.ok(t); return again ? error + " again" : error; };
@@ -237,9 +278,9 @@ test("the server remembers that the iPhone was told, also after it slept, until 
 });
 test("a Mac that was back for a while is news when it's away again, a short visit isn't", async () => {
   const usual = [mf, url];
-  ({ mf, url } = await start("public", { wait: "100", soon: "500" }));
+  ({ mf, url } = await start("public", { wait: "100", gap: "100", soon: "500" }));
   try {
-    const mac = pair(), pause = (ms) => new Promise((done) => setTimeout(done, ms));
+    const mac = pair();
     const press = async () => { const { error, again } = await mac.press(); return again ? error + " again" : error; };
     assert.equal(await press(), "mac_not_connected");
     const short = await mac.connect();
@@ -486,7 +527,7 @@ test("the object learns nothing about the sender", async () => {
   const press = { v: 1, type: "wake", ts: 1, nonce: "a".repeat(32), lane: "main", proof: "b".repeat(64) };
   const sender = { authorization: pass(1), "CF-Connecting-IP": "192.0.2.1", "X-Real-IP": "192.0.2.1", "X-Forwarded-For": "192.0.2.1", "CF-IPCountry": "XX", "User-Agent": "someone" };
   const response = await fetch(new URL("/send", url), { method: "POST", body: JSON.stringify({ ...press, name: "someone" }), headers: sender });
-  assert.deepEqual(await response.json(), [[["upgrade", "websocket"], ["yawn-press", JSON.stringify(press)]], null]);
+  assert.deepEqual(await response.json(), [[["upgrade", "websocket"], ["yawn-away", "wait"], ["yawn-press", JSON.stringify(press)]], null]);
   // The Mac's own connection goes through other code than a request from the iPhone.
   assert.deepEqual(await (await fetch(new URL("/mac", url), { headers: sender })).json(), [[], null]);
 });

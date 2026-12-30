@@ -109,7 +109,6 @@ import Testing
         try await mac.sleep()
         try await mac.isUp(2)
         #expect(relay.macs == 1)
-        relay.resend()
         try await until("the press") { mac.messages >= 1 }
         try await mac.time.settle(grace: true, mac.connection.poke)
         #expect(mac.messages == 1 && mac.ups == 2 && mac.downs == 1)

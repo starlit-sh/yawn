@@ -77,9 +77,11 @@ Every endpoint except `GET /` and those for agents needs `Authorization: Bearer 
 The relay refuses a `ts` more than 60 s off, a repeated `nonce`, and more than 6 messages a minute or 60 an hour. If the Mac isn't connected, a message doesn't count towards these limits, and nothing is saved except what "Told once" below describes.
 It then forwards the message to the Mac and waits up to 20 s for the reply before it answers the iPhone.
 
-A connection can die without the relay noticing. So if the Mac connects while a request is waiting, the relay sends that request again on the new connection, exactly as before, `forwarded` included. This doesn't make the wait longer and doesn't count towards the limits. The first reply with the right nonce is the answer, on either connection. If the Mac isn't connected when a request arrives, nothing waits: the answer is `mac_not_connected` at once.
+A connection can die without the relay noticing. So if the Mac connects while a request is waiting, the relay sends that request again on the new connection, exactly as before, `forwarded` included. This doesn't make the wait longer and doesn't count towards the limits. The first reply with the right nonce is the answer, on either connection.
 
-A waiting request is never put in storage. It is gone once it is answered or the 20 s are over. If the iPhone hangs up, the relay still waits, so that a Mac that is just reconnecting gets the wake.
+If the Mac isn't connected when a request arrives, it may be making a new connection at that moment. So the request waits up to 5 s. If the Mac connects in that time, the relay checks the request again, counts it, and sends it with a new `forwarded`. The Mac's answer still has to come within 20 s after the request arrived. If the Mac doesn't connect, the answer is `mac_not_connected`, and the request is never sent.
+
+A waiting request is never put in storage. It is gone once it is answered or its time is over. If the iPhone hangs up, the relay still waits, so that a Mac that is just reconnecting gets the wake.
 
 Success:
 
