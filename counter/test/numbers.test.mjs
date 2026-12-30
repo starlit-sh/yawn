@@ -104,6 +104,15 @@ test("if it can't get the numbers, it says why and shows the last ones", async (
   }
   assert.deepEqual(fs.readdirSync(os.tmpdir()).filter((name) => name.startsWith("yawn-numbers-")), [], "no copy is left behind");
 });
+test("GitHub's last answer of each day stays", async () => {
+  const home = path.join(temporary, "history"), file = path.join(home, "numbers.json"), today = new Date().toISOString().slice(0, 10), github = (stars) => ({ stars, downloads: { "v1.0.0/Yawn-1.0.0.zip": stars * 10 } });
+  await latest(home, Promise.resolve(days), github(1));
+  fs.writeFileSync(file, fs.readFileSync(file, "utf8").replaceAll(today, "2020-01-01"));
+  for (const answer of [github(2), github(3), null]) await latest(home, Promise.resolve(days), answer);
+  const { history, ...now } = await latest(home, Promise.resolve(days), null);
+  assert.deepEqual([history, now.github], [{ "2020-01-01": github(1), [today]: github(3) }, null]);
+  assert.match(text({ ...now, history }), /^2020-01-01 +10 +1$/m);
+});
 test("the page has the numbers in it and can't ask anybody for anything", () => {
   const numbers = { at: Date.parse("2030-01-31T12:00:00Z"), days: [{ ...days[0], versions: { "</script>": 1 } }], github: null }, html = page(numbers);
   const [, saved] = /\nconst saved = (.*);\n/.exec(html);

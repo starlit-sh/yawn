@@ -93,7 +93,7 @@ export function page({ at, days, github }) {
   return fs.readFileSync(path.join(here, "numbers.html"), "utf8").replace("const saved = null;", () => `const saved = ${numbers};`);
 }
 
-export function text({ at, days, github }) {
+export function text({ at, days, github, history = {} }) {
   const on = (time) => days.find(({ day }) => day === dayOf(time)) ?? { macs: 0, new: 0 }, today = on(at), yesterday = on(at - 864e5), isToday = dayOf(at) === dayOf(Date.now());
   return [
     `Numbers from ${new Date(at).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })}. A day begins at midnight UTC.`,
@@ -102,10 +102,13 @@ export function text({ at, days, github }) {
     github ? `GitHub: ${downloadsOf(github, ".zip")} downloads with updates, ${downloadsOf(github, "install.sh")} of install.sh, ${github.stars} stars` : "GitHub didn't answer.",
     "", "Day         Used   New  Versions",
     ...days.slice(-14).map(({ day, macs, new: fresh, versions }) => `${day}${String(macs).padStart(6)}${String(fresh).padStart(6)}  ${Object.entries(versions).map(([name, count]) => `${name}: ${count}`).join(", ")}`),
+    "", "Day         Downloads  Stars  (GitHub, up to that day, only for days on which this was asked)",
+    ...Object.entries(history).slice(-14).map(([day, then]) => `${day}${String(downloadsOf(then, ".zip")).padStart(11)}${String(then.stars).padStart(7)}`),
   ].join("\n") + "\n";
 }
 
-/** Asks both, and keeps the answer in `folder`. Without the counter's numbers, these are the ones from the last time. */
+/** Asks both, and keeps the answer in `folder`. Without the counter's numbers, these are the ones from the last time.
+ * GitHub only says how it is now, so its last answer of each day stays in `history`. */
 export async function latest(folder, counter, gitHub) {
   const file = path.join(folder, "numbers.json"), before = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : null;
   const [days, github] = await Promise.all([counter.catch((error) => error), gitHub]);
@@ -114,7 +117,8 @@ export async function latest(folder, counter, gitHub) {
     if (!before) throw new Problem(`${days.message} There are no numbers from an earlier time either.`);
     return { ...before, problem: days.message };
   }
-  const now = { at: Date.now(), days, github };
+  const at = Date.now(), history = { ...before?.history, ...(github && { [dayOf(at)]: github }) };
+  const now = { at, days, github, history };
   save(file, JSON.stringify(now));
   return now;
 }
