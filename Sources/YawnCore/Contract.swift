@@ -421,6 +421,8 @@ public enum PhoneTrouble: Sendable {
     var offeredAgents: [WakePlatform] { get }
     /// Why they couldn't wake this Mac if it slept now. Nil without any, otherwise like `phoneTrouble`.
     var agentTrouble: PhoneTrouble? { get }
+    /// The same for the menu, like `steadyPhoneTrouble`.
+    var steadyAgentTrouble: PhoneTrouble? { get }
     /// The page that adds one.
     var agentAdding: AgentAdding.Page { get }
     /// Opens the place where the user connects this agent, and brings what has to be typed there. The way for its question is

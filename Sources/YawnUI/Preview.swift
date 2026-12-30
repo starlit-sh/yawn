@@ -13,6 +13,7 @@ import YawnCore
     var wakeAgents: [WakeAgent] = []
     var offeredAgents: [WakePlatform] = []
     var agentTrouble: PhoneTrouble?
+    var steadyAgentTrouble: PhoneTrouble? { agentTrouble }
     var agentAdding = AgentAdding.Page.closed
     var agentThatStays: WakePlatform?
     /// What the buttons about agents did, one after another.

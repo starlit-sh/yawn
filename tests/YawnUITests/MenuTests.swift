@@ -248,6 +248,20 @@ import YawnCore
         #expect(look(.init(), why) { $0.steps[.keepAwake] = .needsYou("") } == .password)
     }
 
+    /// Somebody may only have agents in the cloud and no iPhone. With both, one sentence is enough.
+    @Test func saysWhatKeepsTheAgentsFromWakingIt() {
+        func look(_ status: YawnStatus = .init(), phone: PhoneTrouble? = nil, agents: PhoneTrouble?) -> MenuWords {
+            let fake = controller(status)
+            (fake.phoneIsPaired, fake.phoneTrouble, fake.agentTrouble) = (phone != nil, phone, agents)
+            return MenuCard(fake, enterPassword: {}, openSetup: {}, openSettings: {}).words
+        }
+        #expect(look(agents: .vpnOrCable) == .init(title: "Your agents can’t wake this Mac", text: "It’s on a VPN or network cable."))
+        #expect(look(phone: .network, agents: .network).title == "Your iPhone can’t wake this Mac")
+        #expect(look(agents: nil).title == "No agents are working")
+        let working = YawnStatus(decision: .hold(.agentsWorking), workingAgents: [.claude])
+        #expect(look(working, agents: .vpnOrCable) == look(working, agents: nil))
+    }
+
     /// At a desk with an external display the lid is closed and the Mac goes on. Others have no lid.
     @Test func onlyMentionsALidThatCanBeClosed() {
         for (lidIsOpen, text) in [(true, "Your Mac goes to sleep when you close the lid."), (false, "Your Mac goes to sleep as usual.")] {

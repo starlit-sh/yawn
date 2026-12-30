@@ -185,17 +185,18 @@ extension YawnControlling {
         if case .failed(let text) = steps[.keepAwake], !text.isEmpty { text } else { nil }
     }
 
-    /// Says that the iPhone can't wake this Mac, because away from the Mac it would be too late to find out. It only
-    /// replaces the words for when nothing is going on.
-    private var wordsWithoutPhone: MenuWords? {
-        guard phoneIsPaired, let why = steadyPhoneTrouble?.short, status.menuWords(settings) == YawnStatus(mac: status.mac).menuWords(settings) else { return nil }
-        return .init(title: "Your iPhone can’t wake this Mac", text: why)
+    /// Says that the iPhone or the agents in the cloud can't wake this Mac, because away from the Mac it would be too late
+    /// to find out. It only replaces the words for when nothing is going on.
+    private var wordsWithoutWaking: MenuWords? {
+        guard status.menuWords(settings) == YawnStatus(mac: status.mac).menuWords(settings) else { return nil }
+        if phoneIsPaired, let why = steadyPhoneTrouble?.short { return .init(title: "Your iPhone can’t wake this Mac", text: why) }
+        return steadyAgentTrouble?.short.map { .init(title: "Your agents can’t wake this Mac", text: $0) }
     }
 
     /// For the menu and for its icon, so they never disagree.
     var menuLook: (face: MenuBarArt.Face, words: MenuWords) {
         if asksAboutSleep { return (status.face, .sleepIsOff(sleepTrouble)) }
-        guard needsPassword else { return (status.face, wordsWhileSleepIsOff ?? wordsWithoutPhone ?? status.menuWords(settings)) }
+        guard needsPassword else { return (status.face, wordsWhileSleepIsOff ?? wordsWithoutWaking ?? status.menuWords(settings)) }
         guard oldHelperWorks else { return (.problem, passwordProblem.map { .init(title: MenuWords.password.title, text: $0.curly) } ?? .password) }
         if let passwordProblem { return (status.face, .init(title: MenuWords.update, text: passwordProblem.curly)) }
         var words = wordsWhileSleepIsOff ?? status.menuWords(settings)

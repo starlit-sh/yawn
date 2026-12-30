@@ -883,12 +883,12 @@ struct NoPhone: PhoneLinking {
     }
 
     /// The server mostly comes back by itself, and macOS already shows when the Mac has no network. So the menu only
-    /// mentions the server after ten more minutes in a row, awake and with a network. Without an iPhone that may wake this
-    /// Mac there is nothing to wait for, and `waitForPhone` runs again when that changes.
+    /// mentions the server after ten more minutes in a row, awake and with a network. Without an iPhone or an agent
+    /// in the cloud that may wake this Mac there is nothing to wait for. `waitForPhone` runs again when the
+    /// iPhone may, and adding an agent needs the server, so then the wait begins again too.
     private func waitForServer(_ clock: any TimeKeeping) async {
-        guard hasPhoneKeys, settings.wakesFromPhone else { return }
         var minutes = 0
-        while true {
+        while hasPhoneKeys && settings.wakesFromPhone || !wakeAgents.isEmpty {
             let asleep = clock.timeAsleep
             do { try await clock.sleep(60) } catch { return }
             guard !Task.isCancelled else { return }
@@ -1161,6 +1161,7 @@ struct NoPhone: PhoneLinking {
     var wakeAgents: [WakeAgent] { agentSwitch?.agents ?? [] }
     var offeredAgents: [WakePlatform] { agentSwitch?.offered ?? [] }
     var agentTrouble: PhoneTrouble? { wakeAgents.isEmpty ? nil : lastingTrouble }
+    var steadyAgentTrouble: PhoneTrouble? { wakeAgents.isEmpty ? nil : steadyTrouble }
     var agentAdding: AgentAdding.Page { agentSwitch?.adding.page ?? .closed }
     var agentThatStays: WakePlatform? { agentSwitch?.cameBack }
     func addAgent(_ platform: WakePlatform) { if removal == .no { agentSwitch?.add(platform) } }

@@ -1187,6 +1187,7 @@ private final class StoppedClock: TimeKeeping, @unchecked Sendable {
         #expect(w.app.steadyPhoneTrouble == .noServer)
         await pass(60, 1, asleep: 3600)
         #expect(w.app.steadyPhoneTrouble == .noServer, "nothing changed")
+        #expect(w.app.agentTrouble == nil && w.app.steadyAgentTrouble == nil, "nobody has connected an agent")
         w.phoneNews.continuation.yield(nil)
         #expect(await w.until { w.app.steadyPhoneTrouble == nil && w.app.phoneTrouble == nil }, "gone at once")
         #expect(await w.until { clock.waiting(60) == 0 })
@@ -2842,7 +2843,17 @@ private final class Cloud: WakeAgentLinking, @unchecked Sendable {
             clock.end(15, asleep: 0)
             return w.app.agentTrouble == .vpnOrCable
         })
-        #expect(w.app.phoneTrouble == nil)
+        #expect(w.app.phoneTrouble == nil && w.app.steadyPhoneTrouble == nil && w.app.steadyAgentTrouble == .vpnOrCable)
+        // Like for the iPhone, the menu only mentions the server after ten minutes.
+        w.phoneNews.continuation.yield(.noServer)
+        #expect(await w.until { w.app.agentTrouble == .noServer })
+        for _ in 0..<3 { #expect(await w.until { clock.waiting(15) == 1 }); clock.end(15, asleep: 0) }
+        for minute in 0..<10 {
+            #expect(await w.until { clock.waiting(60) == 1 })
+            #expect(w.app.steadyAgentTrouble == nil, "after \(minute) minutes")
+            clock.end(60, asleep: 0)
+        }
+        #expect(await w.until { w.app.steadyAgentTrouble == .noServer })
         await w.end()
     }
 
