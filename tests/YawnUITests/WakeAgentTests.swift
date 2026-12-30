@@ -166,6 +166,17 @@ import YawnCore
         }
     }
 
+    /// Whoever closes the window instead of clicking "Not now" finds their settings there the next time. A sign-in goes on, because
+    /// Settings opens again for its question.
+    @Test func theEndOfAnOldSignInIsNotThereTheNextTime() {
+        for (page, ends) in [(.added(.claude), true), (.trying(.claude), true), (.worked(.claude), true), (.failed(.notFinished, .claude), true),
+                             (.closed, false), (.steps(.claude, address: "x"), false), (.asking(Self.request), false), (.finishing(.claude), false)] as [(AgentAdding.Page, Bool)] {
+            let fake = Self.fake(page)
+            YawnWindows.settingsClosed(fake)
+            #expect(fake.agentClicks == (ends ? ["close"] : []), "\(page)")
+        }
+    }
+
     // MARK: Elsewhere
 
     @Test func theMenuSaysWhoWokeIt() {

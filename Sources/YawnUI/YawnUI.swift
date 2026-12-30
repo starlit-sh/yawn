@@ -132,7 +132,11 @@ public struct YawnKeys: Scene {
     static var settingsAreOpen: Bool { settings != nil }
 
     /// After Yawn was removed, Settings shows a last page. Closing the window then quits Yawn, like the button "Done".
-    static func settingsClosed(_ controller: any YawnControlling) { if controller.removal.isOver { controller.quit() } }
+    static func settingsClosed(_ controller: any YawnControlling) {
+        if controller.removal.isOver { controller.quit() }
+        // How connecting an agent ended was read by now. Setup may show the same page.
+        if !controller.agentAdding.isGoingOn, controller.agentAdding != .closed, flow?.page != .alwaysOn { controller.closeAddAgent() }
+    }
 
     /// Where an agent in the cloud is being added. Call this when it has a question.
     public static func showAgent(_ controller: any YawnControlling) {
