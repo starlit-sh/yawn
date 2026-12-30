@@ -42,6 +42,7 @@ public struct Antigravity: AgentConnecting {
     public func turnOn() throws {
         try explaining {
             let original = try read(), known = ours(in: original).isEmpty ? nil : note
+            if original.hasExtraComma { throw HookError.unreadable("") }        // Antigravity may not read it either
             let madeFile = known?.madeFile ?? !exists(file), madeFolder = known?.madeFolder ?? !exists(folder)
             var text = removingOurs(from: original)
             if text.root[Self.name] != nil { throw HookError.unreadable("") }       // somebody else's, with the same name

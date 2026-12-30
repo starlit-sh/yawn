@@ -142,6 +142,18 @@ extension Process {
         #expect(try box.text() == text && box.everything() == before)
     }
 
+    /// With an extra comma Antigravity may read none of it. Yawn can still take its own out.
+    @Test func anExtraComma() throws {
+        let theirs = "{ \"mine\": { \"Stop\": [{ \"command\": \"say done\" }], }, }", box = try Box(theirs); defer { box.remove() }
+        #expect(throws: HookError.unreadable("antigravity")) { try box.agent.turnOn() }
+        #expect(try box.text() == theirs && !box.agent.isThere && !box.has(box.agent.record) && !box.has(box.paths.hook))
+        try box.write("{ \"mine\": {} }")
+        try box.agent.turnOn()
+        try box.write(try box.text().replacing("\"mine\": {}", with: "\"mine\": { \"enabled\": true, }"))
+        try box.agent.turnOff()
+        #expect(try box.text() == "{ \"mine\": { \"enabled\": true, } }")
+    }
+
     @Test func aFileThatBrokeLaterStaysAsItIs() throws {
         let box = try Box("{}"); defer { box.remove() }
         try box.agent.turnOn()
