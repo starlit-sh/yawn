@@ -366,9 +366,11 @@ struct SetupView: View {
     /// The user skipped the agents, or hasn't approved Yawn in Codex yet. Yawn may still notice that an agent works, but
     /// not always.
     private var notConnected: some View {
-        Screen {
-            title("Yawn isn’t connected to \(flow.present.isEmpty ? "an agent" : flow.present.count > 2 ? "your agents" : flow.present.names("or")) yet")
+        let wakers = flow.controller.agentTrouble == nil ? flow.controller.wakeAgents.map(\.platform.agent) : []
+        return Screen {
+            title("Yawn isn’t connected to \(flow.present.isEmpty ? flow.controller.wakeAgents.isEmpty ? "an agent" : "an agent on this Mac" : flow.present.count > 2 ? "your agents" : flow.present.names("or")) yet")
             text(flow.phone == .works ? "Your iPhone can wake your Mac, but it might not stay awake for an agent."
+                 : !wakers.isEmpty ? "\(wakers.listed()) can wake your Mac, but it might not stay awake for an agent."
                  : "Your Mac might sleep when you close the lid, even if an agent is working.")
             buttons {
                 main("Go back") { flow.connectAgents() }

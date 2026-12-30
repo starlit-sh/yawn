@@ -144,6 +144,26 @@ import YawnCore
         #expect(read(fake([.keepAwake: .failed(Shots.wrongPlace)])) == ["Yawn can’t keep your Mac awake yet", Shots.wrongPlace, "Done"], "the password doesn't help")
     }
 
+    /// The page before this one has just said that it can.
+    @Test func doesNotForgetAnAgentInTheCloud() {
+        let none: [SetupStep: StepState] = [.claude: .notNeeded, .codex: .notNeeded, .phone: .waiting]
+        func said(_ steps: [SetupStep: StepState], _ agents: [WakePlatform]) -> [String] {
+            let fake = fake(none.merging(steps) { $1 })
+            fake.wakeAgents = agents.map { WakeAgent(id: $0.rawValue, platform: $0, added: Date()) }
+            return Array(read(fake).prefix(2))
+        }
+        #expect(said([:], [.claude]) == ["Yawn isn’t connected to an agent on this Mac yet", "Duet can wake your Mac, but it might not stay awake for an agent."])
+        #expect(said([.codex: .waiting], [.claude, .grok]) == ["Yawn isn’t connected to Codex yet", "Duet and Grok Bot can wake your Mac, but it might not stay awake for an agent."])
+        #expect(said([:], []) == ["Yawn isn’t connected to an agent yet", Self.mightSleep])
+        let trouble = fake(none)
+        (trouble.wakeAgents, trouble.agentTrouble) = ([WakeAgent(id: "a", platform: .claude, added: Date())], .helper)
+        #expect(read(trouble)[1] == Self.mightSleep)
+        let all = fake(none)
+        all.wakeAgents = WakePlatform.allCases.map { WakeAgent(id: $0.rawValue, platform: $0, added: Date()) }
+        let page = SetupView(flow: SetupFlow(controller: all, page: .finish), settled: true) {}.environment(\.textScale, 1.3)
+        #expect(Accessible.elements(page).filter { !$0.label.isEmpty }.allSatisfy { $0.frame.maxX < 372 && $0.frame.maxY < 440 })
+    }
+
     @Test func namesOnlyTheAgentThatIsThere() {
         func title(_ steps: [SetupStep: StepState]) -> String { read(fake(steps))[0] }
         func picture(_ steps: [SetupStep: StepState]) -> SetupPicture { SetupView(flow: SetupFlow(controller: fake(steps), page: .finish), settled: true) {}.picture }
