@@ -258,6 +258,7 @@ public final class PhoneLink: PhoneLinking {
     /// Returns whether they are gone.
     public func unpairIfUnused() async throws -> Bool {
         try await inOrder { [self] in
+            readAgents(for: try current())      // not done yet if Yawn was only just opened
             if agentsNeedKeys { return false }
             // `handle` uses the same lock. So a wake request either came first, and the secrets stay, or it is ignored.
             let (isUsed, check) = state.withLock { state in

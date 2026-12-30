@@ -318,6 +318,16 @@ import YawnCore
         #expect(now && !link.isPaired && !hasFile)
     }
 
+    /// The same if Yawn was only just opened and hasn't read its list of agents yet.
+    @Test func keysThatAnAgentNeedsStayAfterARestart() async throws {
+        try await pair()
+        _ = try await add()
+        await link.stop()
+        let new = try PhoneLink(relay: relay.plain, pairingFolder: folder, supportFolder: folder, store: store, next: next)
+        let gone = try await new.unpairIfUnused()
+        #expect(!gone && new.isPaired && store.saved != nil && hasFile)
+    }
+
     @Test func theIPhoneIsIgnoredWhileItMayNotWake() async throws {
         try await pair()
         let key = try await add(), secrets = try #require(store.saved)
