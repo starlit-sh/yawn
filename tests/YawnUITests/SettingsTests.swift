@@ -326,6 +326,11 @@ import YawnCore
         #expect(trouble.text.hasPrefix(trouble == .noKey ? "Your iPhone might not wake " : "Your iPhone can’t wake "))
     }
 
+    /// With both, macOS uses the cable. Wi-Fi is on then, so "connect to Wi-Fi" alone wouldn't help.
+    @Test func saysToUnplugTheCable() {
+        for text in [PhoneTrouble.vpnOrCable.text, PhoneTrouble.vpnOrCable.agentText] { #expect(text.contains("unplug the cable") && text.contains("Turn off the VPN")) }
+    }
+
     /// The window with the row changes while somebody looks at it.
     @Test func theThemeCountsAtOnce() async throws {
         let fake = FakeController(), view = SettingsView(controller: fake)

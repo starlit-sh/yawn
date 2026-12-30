@@ -332,7 +332,7 @@ class WakeTests(unittest.TestCase):
 
     def test_a_vpn_or_cable_is_named_whatever_the_server_says(self):
         """Both keep a sleeping Mac out of reach, and the server can't tell which trouble it is."""
-        self.assertIn("on Wi-Fi without a VPN", self.press(Relay(error="mac_not_connected")).shown[0][2])
+        self.assertIn("on Wi-Fi without a VPN or network cable", self.press(Relay(error="mac_not_connected")).shown[0][2])
         self.assertIn("a VPN or a network cable", self.press(Relay(error="mac_timeout")).shown[0][2])
 
     def test_whoever_answers_ios_too_late_is_told_to_press_again(self):

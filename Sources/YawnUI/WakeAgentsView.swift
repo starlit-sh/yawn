@@ -87,7 +87,7 @@ extension PhoneTrouble {
         switch self {
         case .noServer, .noKey: "Your agents can’t wake this Mac now, because Yawn isn’t connected to its server."
         case .network: "Your agents can’t wake this Mac on this network."
-        case .vpnOrCable: "Your agents can’t wake your Mac over a VPN or network cable. Connect your Mac to Wi-Fi without a VPN."
+        case .vpnOrCable: "Your agents can’t wake your Mac over a VPN or network cable. Turn off the VPN or unplug the cable, and use Wi-Fi."
         case .helper: "Your agents can’t wake this Mac, because Yawn’s helper isn’t running."
         case .macOS: "Your agents can’t wake this Mac now, because macOS doesn’t keep Yawn’s connection during sleep."
         }
