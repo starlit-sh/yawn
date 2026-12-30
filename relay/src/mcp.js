@@ -19,7 +19,7 @@ export const TOOL = {
   title: "Wake Mac",
   description: "Wakes the user's Mac and keeps it awake for 15 minutes. When a task needs the Mac and it is offline or doesn't answer, use this first, then wait and try again. The Mac can take a few minutes to come online. If it is still offline after 10 minutes, or the work needs longer, use this again. This uses its battery, so use it only when a task needs the Mac. It can't do anything else on the Mac.",
   inputSchema: { type: "object", properties: {}, additionalProperties: false },
-  annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+  annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
 };
 
 // Everything an agent can hear about the Mac.
