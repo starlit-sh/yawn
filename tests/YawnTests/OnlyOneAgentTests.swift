@@ -86,7 +86,10 @@ enum Alone: String, CaseIterable, CustomTestStringConvertible {
             Dictionary(uniqueKeysWithValues: hooks!.foundNewer().map { ($0, .app) } + (chats.map { [($0, .app)] } ?? []))
         }, sensors: QuietMac(), blocker: WorkingHelper(), login: PretendLogin(), clock: clock, folder: hooks.paths.yawn, sleepIsOff: { false }, open: { _ in },
                                 forgetPreferences: {}, trashYawn: {}, quit: {}, surroundings: QuietMac()))
+        // Yawn writes down where it is once it is open. On a slow Mac that could otherwise come after Yawn was removed again.
+        try? FileManager.default.removeItem(at: hooks.paths.app)
         await app.start()
+        _ = await until { FileManager.default.fileExists(atPath: self.hooks.paths.app.path) }
     }
     func setUp() -> SetupFlow {
         let flow = SetupFlow(controller: app, pace: .init(lookAway: .zero, look: .zero, done: .milliseconds(20), search: .milliseconds(10), listen: .seconds(5)))

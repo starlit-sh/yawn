@@ -451,6 +451,8 @@ extension Process {
         try await Task.sleep(for: .seconds(3))
         #expect(await comesToRest { sees(rests, since) }, "a helper that only waits to be asked")
         #expect(sees(waits, since) && !sees(waits, since, hard: true), "waits for something, and that is why the chat does")
+        // On a busy Mac it may first get too little of the processor to count.
+        for _ in 0..<60 where !sees(works, since, hard: true) { try await Task.sleep(for: .seconds(1)) }
         #expect(sees(works, since) && sees(works, since, hard: true))
         #expect(!sees(works, Clock.read().now.awake), "was there before")
     }
