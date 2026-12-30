@@ -106,9 +106,9 @@ async function token(request, url, server) {
   return f.grant_type === "refresh_token" ? renew(f, server) : swap(f, server);
 }
 
-// "limit", or what the object says.
+// "limit", or what the object says. Counted for each code or key, for the reason in mcp.js.
 async function question({ crowded, ask, address }, id, q) {
-  if (await crowded("AGENTS_PER_ADDRESS", address) || await crowded("AGENTS_PER_MAC", `token:${id}`)) return { agent: "limit" };
+  if (await crowded("AGENTS_PER_ADDRESS", address) || await crowded("AGENTS_PER_MAC", `token:${q.h}`)) return { agent: "limit" };
   return ask(id, q);
 }
 

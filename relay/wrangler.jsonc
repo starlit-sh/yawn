@@ -16,6 +16,7 @@
   // is for a whole IPv6 /48.
   // The last three are for agents (Claude, ChatGPT, Grok Bot) that wake the Mac, so that these never use up what the
   // iPhone needs. Everybody's agents come from a few addresses of their makers, so that limit is high.
+  // AGENTS_PER_MAC counts for each agent's key, so that one agent can't keep the others out. Its name is older than that.
   // Each namespace_id only has to differ from those of the other workers in the same Cloudflare account.
   "ratelimits": [
     { "name": "PER_ADDRESS", "namespace_id": "929601", "simple": { "limit": 60, "period": 60 } },

@@ -192,7 +192,7 @@ If the Mac connects again while a wake waits, the relay sends that wake again on
 
 ### Limits
 
-In a minute, 20 wakes and 20 requests for a key for one Mac, 300 such requests from one internet address, and 60 sign-in pages. They are separate from the iPhone's limits in both directions. The limit per address is high because everybody's agents come from a few addresses of their makers.
+In a minute, 20 wakes with one key, 20 requests to swap one code or renew one key, 300 of all these from one internet address, and 60 sign-in pages. They are separate from the iPhone's limits in both directions. The limit per address is high because everybody's agents come from a few addresses of their makers.
 
 ## What the server stores and sees
 
@@ -216,7 +216,7 @@ With agents, also:
 - As a dishonest or hacked relay: keep each agent's key that passes through, and wake the Mac with it. The Mac's limits still count, and "Remove" in Yawn ends it at once. A key that was never used since then stays unknown to it. It can also tell an agent something false.
 - With an agent's key: the same. Nothing tells a copied wake from a real one, because the platforms can't sign.
 - With only the pass: pose as the Mac and tell the relay that it has no agents. The platforms then drop their keys, and the agents have to be added again. The pass doesn't give anybody a key.
-- With only the Mac's private name, which is in the one-time code and so in the browser's history, and in the key of an agent that was removed: use up the agents' 20 requests a minute, and see whether the Mac is connected now. The iPhone doesn't notice, and none of this reaches the Mac.
+- With only the Mac's private name, which is in the one-time code and so in the browser's history, and in the key of an agent that was removed: see whether the Mac is connected now. None of this reaches the Mac.
 - With a website that gets you to click "Allow" while you are adding an agent: the code still only goes to the platform's own address, in your browser. Whether somebody else's account there could get the key depends on the platform checking `state`. We can't see whether it does. So only click "Allow" if you just connected that agent.
 - By getting an agent to read a trap: make it wake the Mac, within the limits.
 

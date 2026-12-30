@@ -165,7 +165,7 @@ test("the code becomes the key", async () => {
   assert.deepEqual([status, body], [200, s.token]);
   // The object gets hashes and nothing else, above all not the code or the proof.
   assert.deepEqual(r.asked, [{ id: v.id, ask: "code", h: s.codeHash, client: s.clientHash, back: s.returnHash, challenge: s.challenge }]);
-  assert.deepEqual(r.counted, ["AGENTS_PER_ADDRESS 192.0.2.1", `AGENTS_PER_MAC token:${v.id}`]);
+  assert.deepEqual(r.counted, ["AGENTS_PER_ADDRESS 192.0.2.1", `AGENTS_PER_MAC token:${s.codeHash}`]);
 });
 test("a platform may leave out the return address when it swaps the code, as OAuth 2.1 does", async () => {
   const r = server({ says: { agent: "swapped", salt: s.salt } }), { status, body } = await r.form(change(s.tokenBody, { redirect_uri: undefined }));
@@ -240,7 +240,7 @@ test("a wake, and every answer to it", async () => {
   const r = server(), { status, body } = await r.mcp(v.wake.call);
   assert.deepEqual([status, body], [200, v.wake.answer]);
   assert.deepEqual(r.woken, [{ id: v.id, key: s.key }]);
-  assert.deepEqual(r.counted, ["AGENTS_PER_ADDRESS 192.0.2.1", `AGENTS_PER_MAC call:${v.id}`]);
+  assert.deepEqual(r.counted, ["AGENTS_PER_ADDRESS 192.0.2.1", `AGENTS_PER_MAC call:${s.keyHash}`]);
   const no = "The Mac couldn't be woken.", many = "Too many wakes. Try again later.";
   for (const [options, text] of [[{ wakes: "no" }, no], [{ wakes: "offline" }, no], [{ wakes: null }, no], [{ wakes: "AWAKE" }, no], [{ wakes: "limit" }, many], [{ wakes: "late" }, "The Mac hasn't answered yet. Wait a minute, then try again."], [{ full: ["AGENTS_PER_MAC"] }, many], [{ full: ["AGENTS_PER_ADDRESS"] }, many]]) {
     const { status, body } = await server(options).mcp(v.wake.call);

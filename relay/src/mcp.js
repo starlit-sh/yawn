@@ -3,7 +3,7 @@
 // ("initialize"). Platforms use both.
 import { KEY } from "./agents.js";
 import { json, SIGN_IN } from "./oauth.js";
-import { smallBody } from "./protocol.js";
+import { sha256hex, smallBody } from "./protocol.js";
 
 const MAX_BODY = 32_768;
 const MODERN = "2026-07-28";
@@ -79,8 +79,9 @@ async function tool(request, url, { crowded, wake, address }) {
   const isJson = request.headers.get("Content-Type")?.split(";")[0].trim().toLowerCase() === "application/json";
   let message;
   try { message = JSON.parse(isJson ? text : ""); } catch { return json(400, failed(400, undefined, -32700, "Parse error").body); }
+  // Counted for each key, not for the Mac. Otherwise one agent, or a stranger with a made-up key, could keep the others out.
   const done = await answer(message, request.headers, async () =>
-    await crowded("AGENTS_PER_ADDRESS", address) || await crowded("AGENTS_PER_MAC", `call:${id}`) ? "limit" : wake(id, key));
+    await crowded("AGENTS_PER_ADDRESS", address) || await crowded("AGENTS_PER_MAC", `call:${await sha256hex(`yawn-agent\n${key}`)}`) ? "limit" : wake(id, key));
   return done ? json(done.status, done.body) : signIn("invalid_token");
 }
 

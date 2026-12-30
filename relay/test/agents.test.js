@@ -502,12 +502,22 @@ test("agents and the iPhone don't touch each other's limits or notes", async () 
   assert.deepEqual((await away.look()).stored, before);
   assert.equal((await away.press()).again, true);
 });
-test("a stranger who knows only the name can't wake, and only uses up the agents' minute", async () => {
-  const p = await pair(await start()), line = await p.up("awake");
-  for (let i = 0; i < 45; i++) await p.wake(`yawn1.${p.id}.${String(i).padStart(64, "0")}`);
-  assert.deepEqual(line.got, []);
-  assert.equal(await p.wake(), MANY);
+test("a stranger who knows only the name can't wake, and keeps nobody else out", async () => {
+  const p = await pair(await start(), v.pass), line = await p.connect("awake"), secret = (i) => String(i).padStart(64, "0");
+  await p.sends(line, { ...s.list, keys: [...s.list.keys, { h: p.h, rest: 0 }] });
+  for (let i = 0; i < 45; i++) await p.wake(`yawn1.${p.id}.${secret(i)}`);
+  for (let i = 0; i < 45; i++) await p.token(`grant_type=refresh_token&refresh_token=yawn1r.${p.id}.${secret(i)}`);
+  assert.deepEqual(line.got, [s.saved]);
+  assert.equal(await p.wake(), AWAKE);
+  assert.equal((await p.token(s.tokenBody)).status, 200, "somebody can still sign in");
   assert.equal((await p.press()).ok, true);
+});
+test("an agent that asks all the time leaves the other agents their wakes", async () => {
+  const p = await pair(await start()), line = await p.up("awake"), other = `yawn1.${p.id}.${H}`;
+  await p.sends(line, list([p.h, await sha256hex("yawn-agent\n" + other)]));
+  for (let i = 0; i < 45; i++) await p.wake();
+  assert.equal(await p.wake(), MANY);
+  assert.equal(await p.wake(other), AWAKE);
 });
 test("a key for one Mac does nothing at another", async () => {
   const a = await pair(), b = await pair(), line = await b.up("awake");
