@@ -2572,6 +2572,8 @@ private final class Cloud: WakeAgentLinking, @unchecked Sendable {
         } onCancel: { finish(CancellationError()) }
         change { $0.append(WakeAgent(id: "new", platform: request.platform, added: Date())) }
     }
+    /// The new agent wakes the Mac.
+    func wake() { change { $0[$0.count - 1].wakes = [Date()] } }
     func finish(_ error: (any Error)? = nil) {
         let wait = state.withLockUnchecked { state in defer { state.wait = nil }; return state.wait }
         if let error { wait?.resume(throwing: error) } else { wait?.resume() }
@@ -2680,6 +2682,15 @@ private final class Cloud: WakeAgentLinking, @unchecked Sendable {
         #expect(cloud.opened == [true] && outside.senders.last == 5, "in the browser that the click came from")
         cloud.finish()
         #expect(await w.until { w.app.agentAdding == .added(.claude) && w.app.wakeAgents.map(\.platform) == [.claude] })
+        // Then the first message: copied and its place opened with one click, and Yawn sees the wake by itself.
+        #expect(outside.copied.isEmpty)
+        w.app.tryAgent()
+        #expect(w.app.agentAdding == .trying(.claude) && outside.copied == [WakePlatform.trial])
+        #expect(await w.until { outside.pages.last == WakePlatform.claude.chat })
+        cloud.wake()
+        #expect(await w.until { w.app.agentAdding == .worked(.claude) })
+        w.app.tryAgent()
+        #expect(outside.copied.count == 1, "it is over")
         w.app.closeAddAgent()
         #expect(phone.isPaired && cloud.forgotten == 0)
         await w.end()

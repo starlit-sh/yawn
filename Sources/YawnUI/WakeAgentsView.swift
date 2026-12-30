@@ -46,7 +46,20 @@ enum WakeAgentWords {
         }
     }
 
-    static func numbered(_ agent: WakePlatform) -> [String] { steps(agent).enumerated().map { "\($0 + 1). \($1)" } }
+    static func numbered(_ agent: WakePlatform) -> [String] { numbered(steps(agent)) }
+    static func numbered(_ steps: [String]) -> [String] { steps.enumerated().map { "\($0 + 1). \($1)" } }
+
+    /// Where the first message goes. A Dot lives in ChatGPT.
+    static func goOn(_ agent: WakePlatform) -> String { "Go on in \(agent == .chatgpt ? agent.name : agent.agent)" }
+
+    /// The first message.
+    static func trial(_ agent: WakePlatform) -> [String] {
+        switch agent {
+        case .claude: ["Paste the message to Duet and send it.", "If it asks, always allow Wake Mac."]
+        case .chatgpt: ["Paste the message to your Dot and send it.", "If it asks, open Plugins in ChatGPT’s settings, then Wake Mac, and allow low-risk tools."]
+        case .grok: ["Send the message that’s in the box. If there is none, paste it to your Bot.", "If it asks, choose Always allow."]
+        }
+    }
 
     /// What the question says about the connection. It belongs to the whole account there, not only to the agent.
     static func can(_ agent: WakePlatform) -> String {
@@ -56,12 +69,10 @@ enum WakeAgentWords {
 
     static func canWake(_ agent: WakePlatform) -> String { "\(agent.agent) can wake this Mac" }
     /// Otherwise the first question may come at night.
-    static func allow(_ agent: WakePlatform) -> String {
-        switch agent {
-        case .claude, .grok: "When \(agent.agent) asks about Wake Mac, always allow it. Then it also works while you’re away."
-        case .chatgpt: "In ChatGPT’s settings, open Plugins, then Wake Mac, and allow low-risk tools. Then it also works while you’re away."
-        }
-    }
+    static let tryIt = "Try it once now, so that nothing has to be allowed while you’re away. Yawn copies the message for you."
+    static func woke(_ agent: WakePlatform) -> String { "\(agent.agent) woke this Mac" }
+    /// Yawn can't see what the user chose there.
+    static func worked(_ agent: WakePlatform) -> String { "It works. If \(agent.agent) asked you, choose to always allow Wake Mac." }
 }
 
 extension AgentProblem {
@@ -188,9 +199,22 @@ struct AddAgentPage: View {
                 .onDisappear { mayAllow = false }
             case .finishing: waiting("Connecting…")
             case .added(let agent):
-                // The server tells the agent when to use it, so there is nothing to copy.
                 title(WakeAgentWords.canWake(agent))
-                paragraphs([WakeAgentWords.allow(agent)])
+                paragraphs([WakeAgentWords.tryIt])
+                buttons {
+                    Button("Try it", action: controller.tryAgent).buttonStyle(FatButton()).keyboardShortcut(.defaultAction)
+                    Button("Not now", action: controller.closeAddAgent).buttonStyle(QuietButton()).keyboardShortcut(.cancelAction)
+                }
+            case .trying(let agent):
+                title(WakeAgentWords.goOn(agent))
+                paragraphs(WakeAgentWords.numbered(WakeAgentWords.trial(agent)))
+                buttons {
+                    Button("Open it again", action: controller.tryAgent).buttonStyle(FatButton())
+                    Button("Done", action: controller.closeAddAgent).buttonStyle(QuietButton()).keyboardShortcut(.cancelAction)
+                }
+            case .worked(let agent):
+                title(WakeAgentWords.woke(agent))
+                paragraphs([WakeAgentWords.worked(agent)])
                 buttons { Button("Done", action: controller.closeAddAgent).buttonStyle(FatButton()).keyboardShortcut(.defaultAction) }
             case .failed(let problem, let agent):
                 title("This didn’t work")

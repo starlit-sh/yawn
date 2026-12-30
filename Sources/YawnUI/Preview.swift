@@ -20,6 +20,7 @@ import YawnCore
     private(set) var agentClicks: [String] = []
     func addAgent(_ platform: WakePlatform) { agentClicks.append("add \(platform.rawValue)") }
     func openAgentPage() { agentClicks.append("open") }
+    func tryAgent() { agentClicks.append("try") }
     func answerAgent(allow: Bool) { agentClicks.append(allow ? "allow" : "refuse") }
     func closeAddAgent() { agentClicks.append("close") }
     func removeAgent(_ id: WakeAgent.ID) { agentClicks.append("remove \(id)") }

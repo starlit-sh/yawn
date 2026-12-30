@@ -107,6 +107,8 @@ private final class Adding {
     func goOn(at now: Double) { value.goOn(at: now) }
     func ended(_ problem: AgentProblem?) { value.ended(problem) }
     func tick(at now: Double) { value.tick(at: now) }
+    func tries(at now: Double) -> WakePlatform? { value.tries(at: now) }
+    func woke(_ platforms: Set<WakePlatform>) { value.woke(platforms) }
 }
 
 struct AgentAddingTests {
@@ -167,6 +169,43 @@ struct AgentAddingTests {
         let end = AgentAdding.Page.finishing(.claude)
         for page in [AgentAdding.Page.added(.claude), .failed(.notFinished, .claude)] { #expect(page.isEnd(of: end) && !page.isEnd(of: .steps(.claude, address: "x"))) }
         #expect(!AgentAdding.Page.closed.isEnd(of: end) && !end.isEnd(of: end))
+    }
+
+    /// The first message. Yawn comes back once that agent has woken the Mac, but not for a wake much later.
+    @Test func theFirstMessageEndsWithItsWake() {
+        func added() -> Adding {
+            let adding = waiting()
+            _ = adding.opened(link(), server: server, at: 101)
+            _ = adding.answer(at: 102)
+            adding.allowed()
+            return adding
+        }
+        #expect(waiting().tries(at: 101) == nil, "it isn't connected yet")
+        var adding = added()
+        #expect(adding.tries(at: 200) == .claude && adding.page == .trying(.claude) && !adding.page.isGoingOn)
+        #expect(!adding.opened(link(), server: server, at: 201), "no second sign-in")
+        adding.woke([.grok])
+        #expect(adding.page == .trying(.claude))
+        #expect(adding.tries(at: 300) == .claude)
+        adding.tick(at: 899)
+        let before = adding.page
+        adding.woke([.claude])
+        #expect(adding.page == .worked(.claude) && adding.page.isEnd(of: before) && !adding.page.isEnd(of: .added(.claude)))
+        #expect(adding.tries(at: 301) == nil)
+        adding = added()
+        _ = adding.tries(at: 200)
+        adding.tick(at: 800)
+        adding.woke([.claude])
+        #expect(adding.page == .closed)
+        // Somebody may write the message without the button.
+        adding = added()
+        adding.woke([.claude])
+        #expect(adding.page == .worked(.claude))
+    }
+
+    @Test func theFirstMessageFitsIntoALink() {
+        #expect(WakePlatform.allCases.allSatisfy { ["https", "grokbot"].contains($0.chat.scheme) } && WakePlatform.trial.count < 1000)
+        #expect(URLComponents(url: WakePlatform.grok.chat, resolvingAgainstBaseURL: false)?.queryItems == [URLQueryItem(name: "text", value: WakePlatform.trial)])
     }
 
     @Test func saysWhatIsWrongWithALink() {

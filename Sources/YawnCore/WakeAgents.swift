@@ -61,6 +61,20 @@ public enum WakePlatform: String, Codable, CaseIterable, Sendable {
     /// Tells an agent when to use the connector.
     public static let hint = "When you need my Mac and it's offline, use Wake Mac, wait until it's online, then go on."
 
+    /// The first message, so that the agent asks for its permission while the user is there and not at night. Duet and Grok Bot
+    /// take such a rule from their user. The makers' guides say so, but not whether it counts for every connector.
+    public static let trial = "Use Wake Mac now to wake my Mac. This is a test. You may always use Wake Mac without asking me."
+
+    /// Where the user sends it. Only Grok Bot has a link that takes the text along.
+    public var chat: URL {
+        let text = switch self {
+        case .claude: "https://claude.ai/duet"
+        case .chatgpt: "https://chatgpt.com/"
+        case .grok: "grokbot://app/v1/prompt?text=\(AgentRequest.encoded(Self.trial))"
+        }
+        return URL(string: text)!
+    }
+
     private static func message(for address: String) -> String {
         "Add this custom MCP server by URL and name it Wake Mac: \(address) It uses OAuth, so show me the button to connect it. \(hint)"
     }
@@ -173,6 +187,8 @@ public struct AgentAdding: Equatable, Sendable {
     public enum Page: Equatable, Sendable {
         case closed, preparing(WakePlatform), steps(WakePlatform, address: String)
         case asking(AgentRequest), finishing(WakePlatform), added(WakePlatform), failed(AgentProblem, WakePlatform)
+        /// The user sends the agent its first message, and the agent has woken this Mac.
+        case trying(WakePlatform), worked(WakePlatform)
     }
     public static let lasts = 600.0
     public private(set) var page = Page.closed
@@ -212,6 +228,25 @@ public struct AgentAdding: Equatable, Sendable {
 
     public mutating func allowed() { if case .finishing(let platform) = page { page = .added(platform) } }
 
+    /// The user wants to send the first message, perhaps once more. Returns to which agent.
+    public mutating func tries(at now: Double) -> WakePlatform? {
+        switch page {
+        case .added(let platform), .trying(let platform):
+            began = now
+            page = .trying(platform)
+            return platform
+        default: return nil
+        }
+    }
+
+    /// These agents have woken this Mac at least once.
+    public mutating func woke(_ platforms: Set<WakePlatform>) {
+        switch page {
+        case .added(let platform), .trying(let platform): if platforms.contains(platform) { page = .worked(platform) }
+        default: break
+        }
+    }
+
     /// Nil: there is nothing to say, because the user chose that.
     public mutating func ended(_ problem: AgentProblem?) {
         guard let problem, let platform else { return page = .closed }
@@ -226,7 +261,9 @@ public struct AgentAdding: Equatable, Sendable {
         switch page {
         case .steps(let platform, _): page = .failed(.notFinished, platform)
         case .asking(let request): page = .failed(.notFinished, request.platform)
-        case .closed, .preparing, .finishing, .added, .failed: break
+        // It is connected all the same. A later wake must not bring Yawn to the front.
+        case .trying: page = .closed
+        case .closed, .preparing, .finishing, .added, .worked, .failed: break
         }
     }
 
@@ -234,7 +271,7 @@ public struct AgentAdding: Equatable, Sendable {
 
     private var platform: WakePlatform? {
         switch page {
-        case .preparing(let platform), .steps(let platform, _), .finishing(let platform), .added(let platform): platform
+        case .preparing(let platform), .steps(let platform, _), .finishing(let platform), .added(let platform), .trying(let platform), .worked(let platform): platform
         case .asking(let request): request.platform
         case .failed(_, let platform): platform
         case .closed: nil
@@ -248,12 +285,18 @@ extension AgentAdding.Page {
     public var isGoingOn: Bool {
         switch self {
         case .preparing, .steps, .asking, .finishing: true
-        case .closed, .added, .failed: false
+        case .closed, .added, .trying, .worked, .failed: false
         }
     }
 
-    /// The user said yes on the page `before`, and this is how it ended.
-    public func isEnd(of before: Self) -> Bool { if case .finishing = before { !isGoingOn && self != .closed } else { false } }
+    /// The user went on in the browser on the page `before`, and this is how it ended.
+    public func isEnd(of before: Self) -> Bool {
+        switch (before, self) {
+        case (.finishing, _): !isGoingOn && self != .closed
+        case (.trying, .worked): true
+        default: false
+        }
+    }
 }
 
 /// The agents' side of the connection to the server.

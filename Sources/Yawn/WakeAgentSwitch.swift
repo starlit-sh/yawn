@@ -45,6 +45,7 @@ import YawnCore
             for await agents in news {
                 guard let self else { return }
                 if self.agents != agents { self.agents = agents }
+                adding.woke(Set(agents.filter { !$0.wakes.isEmpty }.map(\.platform)))
                 changed(isFirst ? agents : nil)
                 isFirst = false
             }
@@ -86,8 +87,12 @@ import YawnCore
     /// Opens the place where the user connects the agent, with everything that can be brought along.
     private func goThere(_ platform: WakePlatform, _ address: String) {
         if let text = platform.pasted(for: address) { copy(text) }
+        open(platform.place(for: address), of: platform)
+    }
+
+    private func open(_ place: URL, of platform: WakePlatform) {
         Task { [openPage] in
-            if await !openPage(platform.place(for: address), nil), let page = platform.download { _ = await openPage(page, nil) }
+            if await !openPage(place, nil), let page = platform.download { _ = await openPage(page, nil) }
         }
     }
 
@@ -97,6 +102,14 @@ import YawnCore
         adding.goOn(at: clock.steady)
         waitForTheEnd()
         goThere(platform, address)
+    }
+
+    /// Opens the agent's chat. Its first message is copied, because only the user can send it.
+    func tryIt() {
+        guard let platform = adding.tries(at: clock.steady) else { return }
+        waitForTheEnd()
+        copy(WakePlatform.trial)
+        open(platform.chat, of: platform)
     }
 
     private func tick() {

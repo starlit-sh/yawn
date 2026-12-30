@@ -37,6 +37,7 @@ import YawnCore
         let pages: [(String, AgentAdding.Page)] = [
             ("preparing", .preparing(.claude)), ("Claude", .steps(.claude, address: "x")), ("ChatGPT", .steps(.chatgpt, address: "x")), ("Grok Bot", .steps(.grok, address: "x")),
             ("the question", .asking(request)), ("finishing", .finishing(.claude)), ("added", .added(.claude)), ("added Grok Bot", .added(.grok)),
+            ("trying Claude", .trying(.claude)), ("trying ChatGPT", .trying(.chatgpt)), ("trying Grok Bot", .trying(.grok)), ("worked", .worked(.claude)),
             ("not finished", .failed(.notFinished, .claude)), ("too many", .failed(.tooMany, .claude))]
         return [
             ("no agent yet", view(fake())),
@@ -140,10 +141,17 @@ import YawnCore
         #expect(Self.read(Self.fake(.steps(.claude, address: "x"))).contains("Go on in Claude") && WakeAgentWords.can(.chatgpt).hasSuffix("Your ChatGPT chats can use it too."))
     }
 
-    @Test(arguments: WakePlatform.allCases) func nothingIsLeftToCopyAtTheEnd(agent: WakePlatform) {
-        let fake = Self.fake(.added(agent)), said = Self.read(fake)
-        #expect(said.contains("\(agent.agent) can wake this Mac") && said.contains(WakeAgentWords.allow(agent)) && !said.contains("Copy"))
-        #expect(Accessible.press("Done", in: SettingsView(controller: fake)) && fake.agentClicks == ["close"])
+    /// One click sends the user to the agent with the first message, and nobody has to write or copy it.
+    @Test(arguments: WakePlatform.allCases) func oneClickTriesIt(agent: WakePlatform) {
+        let added = Self.fake(.added(agent)), said = Self.read(added)
+        #expect(said.contains("\(agent.agent) can wake this Mac") && said.contains(WakeAgentWords.tryIt) && !said.contains("Copy"))
+        #expect(Accessible.press("Try it", in: SettingsView(controller: added)) && Accessible.press("Not now", in: SettingsView(controller: added)) && added.agentClicks == ["try", "close"])
+        let trying = Self.fake(.trying(agent)), then = Self.read(trying)
+        #expect(then.contains(WakeAgentWords.goOn(agent)) && WakeAgentWords.numbered(WakeAgentWords.trial(agent)).allSatisfy(then.contains), "\(then)")
+        #expect(then.contains { $0.contains("allow") }, "or it asks when nobody is there")
+        #expect(Accessible.press("Open it again", in: SettingsView(controller: trying)) && Accessible.press("Done", in: SettingsView(controller: trying)) && trying.agentClicks == ["try", "close"])
+        let worked = Self.fake(.worked(agent))
+        #expect(Self.read(worked).contains("\(agent.agent) woke this Mac") && Self.read(worked).contains(WakeAgentWords.worked(agent)) && Accessible.press("Done", in: SettingsView(controller: worked)) && worked.agentClicks == ["close"])
     }
 
     @Test func eachProblemHasItsOwnWords() {

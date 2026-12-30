@@ -24,7 +24,7 @@ import YawnCore
 
     /// Every state that somebody can see in setup's window.
     static func moments(scale: Double) -> [Shots.Moment] {
-        [("alwayson", view(scale: scale)), ("alwaysonaddedchatgpt", view(.added(.chatgpt), [.chatgpt], scale: scale)), ("alwaysonadded", view(.added(.claude), [.claude], scale: scale)), ("alwaysonthree", view(.closed, WakePlatform.allCases, scale: scale)),
+        [("alwayson", view(scale: scale)), ("alwaysonaddedchatgpt", view(.added(.chatgpt), [.chatgpt], scale: scale)), ("alwaysonadded", view(.added(.claude), [.claude], scale: scale)), ("alwaysonworked", view(.worked(.claude), [.claude], scale: scale)), ("alwaysonthree", view(.closed, WakePlatform.allCases, scale: scale)),
          ("alwaysonone", view(offered: [.grok], scale: scale)), ("alwaysontwo", view(offered: [.claude, .grok], scale: scale)), ("alwaysonasks", view(.asking(request), scale: scale)),
          ("alwaysonfailed", view(.failed(.serverTooOld, .chatgpt), scale: scale))].map { .init(picture: $0.0, view: $0.1) }
     }
@@ -106,6 +106,10 @@ import YawnCore
         fake.agentAdding = .added(.claude)
         try await wait("Yawn comes back by itself") { cameBack == 1 }
         #expect(flow.page == .alwaysOn && flow.stars.contains(.alwaysOn) && flow.isConnected(.claude), "there may be another one to connect")
+        fake.agentAdding = .trying(.claude)
+        try await wait("the small window beside the chat") { flow.sentTo == .chat(.claude) }
+        fake.agentAdding = .worked(.claude)
+        try await wait("and back once it has woken the Mac") { cameBack == 2 && flow.sentTo == nil }
         flow.connect(.claude)
         #expect(fake.agentClicks == clicks, "it is connected already")
         flow.connect(.grok)
@@ -158,6 +162,21 @@ import YawnCore
         #expect(said.contains("Go on in \(agent.name)") && WakeAgentWords.numbered(agent).allSatisfy(said.contains), "\(said)")
         #expect(Accessible.press("Open it again", in: SmallSetup(flow: flow, settled: true)) && Accessible.press("Back", in: SmallSetup(flow: flow, settled: true)))
         #expect(fake.agentClicks == ["open", "close"])
+    }
+
+    @Test(arguments: WakePlatform.allCases) func theSmallWindowStaysBesideTheFirstMessage(agent: WakePlatform) {
+        let fake = Self.fake(.trying(agent), [agent]), flow = SetupFlow(controller: fake, page: .alwaysOn)
+        flow.showForPicture(sentTo: .chat(agent))
+        let said = read(SmallSetup(flow: flow, settled: true))
+        #expect(said.contains(WakeAgentWords.goOn(agent)) && WakeAgentWords.numbered(WakeAgentWords.trial(agent)).allSatisfy(said.contains), "\(said)")
+        #expect(Accessible.press("Open it again", in: SmallSetup(flow: flow, settled: true)) && Accessible.press("Back", in: SmallSetup(flow: flow, settled: true)))
+        #expect(fake.agentClicks == ["try", "close"])
+    }
+
+    @Test func afterConnectingTheMainButtonTriesIt() {
+        let fake = Self.fake(.added(.claude), [.claude]), flow = SetupFlow(controller: fake, page: .alwaysOn), view = SetupView(flow: flow, settled: true) {}
+        #expect(read(view).contains(WakeAgentWords.tryIt) && read(view).contains("Next") && Accessible.press("Try it", in: view) && fake.agentClicks == ["try"])
+        #expect(read(Self.view(.worked(.claude), [.claude])).contains("Duet woke this Mac") && !read(Self.view(.worked(.claude), [.claude])).contains("Try it"))
     }
 
     @Test func theQuestionAndEveryProblemTakeThePlaceOfTheWords() {
@@ -250,12 +269,18 @@ import YawnCore
         for (name, view) in WakeAgentViewTests.states where name == "some agents" {
             for scheme in [ColorScheme.light, .dark] { try Shots.write(Shots.render(view, scheme), "settings" + (scheme == .dark ? "-dark" : ""), to: folder) }
         }
+        for (name, var view) in WakeAgentViewTests.states where ["agent, added", "agent, worked"].contains(name) || name.hasPrefix("agent, trying") {
+            view.room = .init(width: 1014, height: 460)
+            for scheme in [ColorScheme.light, .dark] { try Shots.write(Shots.render(view, scheme), "settings-\(name.dropFirst(7).replacing(" ", with: "-"))" + (scheme == .dark ? "-dark" : ""), to: folder) }
+        }
         for (scheme, scale, end) in [(ColorScheme.light, 1.0, ""), (.dark, 1, "-dark"), (.light, 1.3, "-large")] {
             for moment in Self.moments(scale: scale) { try Shots.write(Shots.render(moment.view, scheme), moment.picture + end, to: folder) }
             for agent in WakePlatform.allCases {
                 let flow = SetupFlow(controller: Self.fake(.steps(agent, address: Self.address)), page: .alwaysOn)
                 flow.showForPicture(sentTo: .cloud(agent))
                 try Shots.write(Shots.render(SmallSetup(flow: flow, settled: true).environment(\.textScale, scale), scheme), "small-\(agent.rawValue)" + end, to: folder)
+                flow.showForPicture(sentTo: .chat(agent))
+                try Shots.write(Shots.render(SmallSetup(flow: flow, settled: true).environment(\.textScale, scale), scheme), "small-try-\(agent.rawValue)" + end, to: folder)
             }
         }
     }

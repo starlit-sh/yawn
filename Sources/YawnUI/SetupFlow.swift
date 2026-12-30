@@ -95,6 +95,8 @@ import YawnCore
         case remoteControl(AgentKind)
         /// Where this agent in the cloud gets connected.
         case cloud(WakePlatform)
+        /// Its chat, for the first message.
+        case chat(WakePlatform)
         /// In macOS's window for AirDrop, which belongs to Yawn itself.
         case airDrop
     }
@@ -729,7 +731,11 @@ import YawnCore
         adding = controller.agentAdding
         if !controller.wakeAgents.isEmpty { stars.insert(.alwaysOn) }
         guard adding != before else { return }
-        if case .steps(let agent, _) = adding { sentTo = .cloud(agent) } else { sentTo = nil }
+        sentTo = switch adding {
+        case .steps(let agent, _): .cloud(agent)
+        case .trying(let agent): .chat(agent)
+        default: nil
+        }
         if adding.isEnd(of: before) { cameBack() }
     }
 

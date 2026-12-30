@@ -430,6 +430,8 @@ public enum PhoneTrouble: Sendable {
     func addAgent(_ platform: WakePlatform)
     /// Opens that place once more.
     func openAgentPage()
+    /// Opens the chat of the agent that was just added and copies a first message for it, also once more.
+    func tryAgent()
     func answerAgent(allow: Bool)
     func closeAddAgent()
     func removeAgent(_ id: WakeAgent.ID)

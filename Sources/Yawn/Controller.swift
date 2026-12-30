@@ -1166,6 +1166,7 @@ struct NoPhone: PhoneLinking {
     var agentThatStays: WakePlatform? { agentSwitch?.cameBack }
     func addAgent(_ platform: WakePlatform) { if removal == .no { agentSwitch?.add(platform) } }
     func openAgentPage() { agentSwitch?.goThereAgain() }
+    func tryAgent() { agentSwitch?.tryIt() }
     func answerAgent(allow: Bool) { agentSwitch?.answer(allow: allow) }
     func closeAddAgent() { agentSwitch?.close() }
     func removeAgent(_ id: WakeAgent.ID) { agentSwitch?.remove(id) { [coordinator] in coordinator.forgetAgentWake(id) } }

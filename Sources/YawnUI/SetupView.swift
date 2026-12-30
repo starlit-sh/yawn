@@ -292,20 +292,26 @@ struct SetupView: View {
 
     private var adding: AgentAdding.Page { flow.controller.agentAdding }
     /// The one that has just been connected.
-    private var added: WakePlatform? { if case .added(let agent) = adding { agent } else { nil } }
+    private var added: WakePlatform? {
+        switch adding {
+        case .added(let agent), .trying(let agent), .worked(let agent): agent
+        default: nil
+        }
+    }
+    private var hasWorked: Bool { if case .worked = adding { true } else { false } }
     /// The one whose card was clicked.
     private var connecting: WakePlatform? {
         switch adding {
         case .preparing(let agent), .steps(let agent, _), .finishing(let agent): agent
         case .asking(let request): request.platform
-        case .closed, .added, .failed: nil
+        case .closed, .added, .trying, .worked, .failed: nil
         }
     }
     /// The same page as in Settings takes the place of the words. Until then the click on the card shows there.
     private var asksOrFails: Bool {
         switch adding {
         case .asking, .finishing, .failed: true
-        case .closed, .preparing, .steps, .added: false
+        case .closed, .preparing, .steps, .added, .trying, .worked: false
         }
     }
 
@@ -316,12 +322,17 @@ struct SetupView: View {
         } else {
             let isSkipped = !flow.controller.offeredAgents.contains(where: flow.isConnected)
             Screen {
-                title(added.map(WakeAgentWords.canWake) ?? "Your agents can wake this Mac")
-                if let added { text(WakeAgentWords.allow(added)) } else {
+                title(added.map(hasWorked ? WakeAgentWords.woke : WakeAgentWords.canWake) ?? "Your agents can wake this Mac")
+                if let added { text(hasWorked ? WakeAgentWords.worked(added) : WakeAgentWords.tryIt) } else {
                     text("When one needs your Mac, it can wake it, even at night.")
                     text("Click the ones you use.")
                 }
-                buttons { main(isSkipped ? "Not now" : "Next") { flow.skip() }.disabled(connecting != nil) }
+                buttons {
+                    if added != nil, !hasWorked {
+                        main("Try it", flow.controller.tryAgent)
+                        Button("Next") { flow.skip() }.buttonStyle(QuietButton())
+                    } else { main(isSkipped ? "Not now" : "Next") { flow.skip() }.disabled(connecting != nil) }
+                }
             }
         }
     }
