@@ -59,7 +59,7 @@ async function register(request) {
 }
 
 const escape = (text) => text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-const page = (status, body, headers) => new Response(`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+const page = (status, body, headers, opens) => new Response(`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">${opens ? `<meta http-equiv="refresh" content="0;url=${escape(opens)}">` : ""}
 <title>Wake Mac</title><style>
 :root { color-scheme: light dark }
 body { font: 16px/1.5 system-ui, sans-serif; max-width: 32rem; margin: 3rem auto; padding: 0 1.25rem }
@@ -72,8 +72,8 @@ a { display: inline-block; font-weight: 600; padding: .55rem 1.6rem; border-radi
 const didntWork = (status, text, headers) => page(status, `<h1>This didn't work</h1><p>${text}</p>`, headers);
 export const goBack = (status, headers) => didntWork(status, "Go back and connect again.", headers);
 
-// The page that opens Yawn. Its link is the only thing in it that comes from the request. The browser goes there only
-// when the user clicks.
+// The page that opens Yawn. Its link is the only thing in it that comes from the request. The browser asks before it opens
+// Yawn, and Yawn asks before anything happens. Any other page could open this link too, so a click here would protect nobody.
 async function authorize(request, url, { crowded, address }) {
   if (request.url.length > MOST.address) return goBack(414);
   if (await crowded("SIGN_INS_PER_ADDRESS", address)) return goBack(429, { "Retry-After": "60" });
@@ -88,8 +88,9 @@ async function authorize(request, url, { crowded, address }) {
   if (error) return new Response(null, { status: 303, headers: { ...HEADERS, "Referrer-Policy": "no-referrer", Location: `${f.redirect_uri}?${query({ error, ...(state && { state }), iss: url.origin })}` } });
   const link = `sh.starlit.yawn://agent?${query({ v: "1", server: url.origin, return: f.redirect_uri, client: f.client_id, challenge: f.code_challenge, state })}`;
   return page(200, `<h1>Go on in Yawn</h1><p>Yawn on this Mac asks whether ${PLATFORMS[platform].name} may wake it.</p>
+<p>If it didn't open:</p>
 <p><a href="${escape(link)}">Open Yawn</a></p>
-<p class="quiet">Only go on if you just clicked "Connect" in Yawn's Settings on this Mac. If somebody sent you this page, close it.</p>`);
+<p class="quiet">Only go on if you just started this in Yawn on this Mac. If somebody sent you this page, close it.</p>`, {}, link);
 }
 
 const keys = (id, secret) => json(200, { access_token: `yawn1.${id}.${secret}`, token_type: "Bearer", expires_in: LASTS, refresh_token: `yawn1r.${id}.${secret}`, scope: SCOPE });

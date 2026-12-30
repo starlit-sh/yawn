@@ -92,14 +92,15 @@ test("introductions without a known address are refused", async () => {
 });
 
 const linkOf = (text) => /<a href="([^"]*)">Open Yawn<\/a>/.exec(text)?.[1].replace(/&#(\d+);/g, (_, n) => String.fromCharCode(n));
-test("the sign-in page has one plain link, which opens Yawn with exactly this address", async () => {
+test("the sign-in page opens Yawn with exactly this address, by itself and with its one plain link", async () => {
   const r = server(), { status, headers, text } = await r.ask(s.authorize);
   assert.equal(status, 200);
   assert.equal(linkOf(text), s.link);
+  assert.equal(/<meta http-equiv="refresh" content="0;url=([^"]*)">/.exec(text)?.[1].replace(/&#(\d+);/g, (_, n) => String.fromCharCode(n)), s.link);
   assert.match(text, /<title>Wake Mac<\/title>.*<h1>Go on in Yawn<\/h1><p>Yawn on this Mac asks whether Claude may wake it\.<\/p>/s);
-  assert.match(text, /Only go on if you just clicked "Connect" in Yawn's Settings on this Mac\. If somebody sent you this page, close it\./);
+  assert.match(text, /Only go on if you just started this in Yawn on this Mac\. If somebody sent you this page, close it\./);
   assert.equal(text.match(/<a /g).length, 1);
-  assert.doesNotMatch(text, /<script|<form|<input|<img|<iframe|http-equiv| on\w+=/i);
+  assert.doesNotMatch(text, /<script|<form|<input|<img|<iframe| on\w+=/i);
   assert.deepEqual(["Content-Type", "Referrer-Policy", "X-Frame-Options", "X-Robots-Tag", "Content-Security-Policy", "Location", "Refresh"].map((h) => headers.get(h)),
     ["text/html; charset=utf-8", "no-referrer", "DENY", "noindex", "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'", null, null]);
   assert.deepEqual([r.counted, r.asked], [["SIGN_INS_PER_ADDRESS 192.0.2.1"], []]);
@@ -111,7 +112,7 @@ test("the name on the page belongs to the return address, whatever the request c
     assert.equal(status, 200);
     assert.ok(text.includes(`asks whether ${names[platform]} may wake it.`));
     assert.ok(text.includes("If somebody sent you this page, close it."));
-    assert.doesNotMatch(text.replace(/<a [^>]*>/, ""), /Bank|evil/);
+    assert.doesNotMatch(text.replace(/<(a |meta http-equiv=)[^>]*>/g, ""), /Bank|evil/);
   }
 });
 test("nothing from the request can become part of the page", async () => {
@@ -128,7 +129,7 @@ test("a sign-in for an unknown address never leads anywhere", async () => {
     const { status, headers, text } = await server().ask(path);
     assert.deepEqual([status, headers.get("Location")], [400, null], path);
     assert.match(text, /<h1>This didn't work<\/h1><p>Yawn doesn't know the app that sent you here\.<\/p>/);
-    assert.doesNotMatch(text, /<a |example\.com|localhost/);
+    assert.doesNotMatch(text, /<a |http-equiv|example\.com|localhost/);
   }
 });
 test("any other fault goes back to the platform, with the reason", async () => {
