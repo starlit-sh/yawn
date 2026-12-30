@@ -316,6 +316,15 @@ private struct Box {
         #expect(box.waited > 95, "held up, and the turn is over")
     }
 
+    /// Grok Build runs the tests in the background and asks whether it may do something else meanwhile.
+    @Test func aQuestionWhileACommandOfThisTurnGoesOn() throws {
+        let box = try Box.connected(); defer { box.remove() }
+        try box.fire("UserPromptSubmit"); try box.pass(100)
+        try box.fire("PostToolUse", Self.tool); try box.fire("Notification", Self.notice("permission_prompt"))
+        let asked = try #require(AgentEvent.read(from: box.paths.events).first?.event)
+        #expect(asked.event == "Asks" && asked.awake - (asked.began ?? asked.awake) > 95, "a program from the time before the question counts")
+    }
+
     @Test func workThatOutlivesTheReply() throws {
         let box = try Box.connected(); defer { box.remove() }
         for (list, state) in [("[]", AgentSession.State.waitingForUser), ("null", .waitingForUser), ("7", .waitingForUser), (Self.server, .working),

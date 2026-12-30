@@ -425,8 +425,8 @@ if isGrokBuild, subagent == nil {
         saved["turn"] = rests ? nil : asked; saved["began"] = began ?? awake; saved["goesOn"] = last?["goesOn"]
     case "Asks":
         guard was == nil || was == "Works" || was == "Asks" else { exit(0) }
-        // Another question may follow while the command that the first one was about runs.
-        saved["turn"] = asked; saved["began"] = was == "Asks" ? began : awake; saved["goesOn"] = last?["goesOn"]
+        // Another question may follow while the command that the first one was about runs, or one that this turn left running.
+        saved["turn"] = asked; saved["began"] = began ?? awake; saved["goesOn"] = last?["goesOn"]
     case "Idle":
         // It comes a minute after the end of a turn, also if nothing else told that end.
         guard was == "Works", awake - at >= 30 else { exit(0) }
