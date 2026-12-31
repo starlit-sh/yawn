@@ -2,11 +2,10 @@
 # Builds Yawn and packs it for GitHub Releases.
 #   scripts/make-release.sh [--test]
 # Makes .build/package/Yawn-<version>.zip, a .sha256 file beside it, and install.sh for that exact zip.
-# All three belong in a GitHub release tagged v<version>.
+# make-draft.sh runs this for a release, and puts all three there.
 # With --test the app may lack the key for updates and the addresses in Config. Never publish such a zip.
-# The same source and the same Xcode at the same path give the same zip, no matter which folder the source is in. The
-# programs contain traces of Xcode's path, so to get the same zip as GitHub, Xcode has to be at the DEVELOPER_DIR from
-# release.yml.
+# On the same Mac, the same source and the same Xcode at the same path give the same zip, no matter which folder the source
+# is in. Another Mac may make another one.
 set -euo pipefail
 
 root=$(cd "$(dirname "$0")/.." && pwd -P)

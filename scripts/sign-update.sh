@@ -1,9 +1,9 @@
 #!/bin/bash
 # Signs a drafted release, so that every Yawn out there can install it. Run this yourself, on the Mac that has the key:
 #   scripts/sign-update.sh
-# It takes the version from app.conf, checks that GitHub built the draft's zip and install.sh from the same code as that tag
-# on this Mac, signs the zip, and adds the signed feed to the draft. macOS asks for your keychain. Nobody sees anything
-# before you press Publish on GitHub.
+# It takes the version from app.conf, checks that the draft has the files that make-draft.sh built here from that tag, signs
+# the zip, and adds the signed feed to the draft. macOS asks for your keychain. Nobody sees anything before you press
+# Publish on GitHub.
 set -euo pipefail
 
 root=$(cd "$(dirname "$0")/.." && pwd -P)
@@ -27,15 +27,17 @@ echo "1. Getting the draft of $tag"
 [ "$(gh release view "$tag" --repo "$repo" --json isDraft --jq .isDraft)" = true ] || stop "there is no draft of $tag, or it is already published."
 gh release download "$tag" --repo "$repo" --pattern "$zip" --pattern "$zip.sha256" --pattern install.sh --dir "$work"
 
-echo "2. Checking that GitHub built both from $tag as it is on this Mac"
-# Someone who got into the GitHub account could move the tag to other code, or do the build on a machine of their own.
+echo "2. Checking that these are the files built on this Mac from $tag"
+# Someone who got into the GitHub account could move the tag to other code, or put other files into the draft.
 commit=$(git -C "$root" rev-parse --verify --quiet "$tag^{commit}") || stop "there is no tag $tag on this Mac."
-for file in "$zip" install.sh; do
-    gh attestation verify "$work/$file" --repo "$repo" --source-ref "refs/tags/$tag" --source-digest "$commit" \
-        --deny-self-hosted-runners --signer-workflow "$repo/.github/workflows/release.yml"
+[ "$(gh api "repos/$repo/git/ref/tags/$tag" --jq .object.sha)" = "$(git -C "$root" rev-parse "refs/tags/$tag")" ] || stop "$tag on GitHub isn't the one on this Mac."
+built=$root/.build/draft/$commit
+[ -d "$built" ] || stop "$tag as it is on this Mac wasn't built in this folder. Run scripts/make-draft.sh first."
+for file in "$zip" "$zip.sha256" install.sh; do
+    cmp "$built/$file" "$work/$file" || stop "$file in the draft isn't the one built on this Mac."
 done
 "$root/scripts/check-app.sh" "$work/$zip" > "$work/report" || { grep FAIL "$work/report"; stop "the app isn't right."; }
-# GitHub's Macs don't have this SDK, so this is the only place where a function macOS 15 lacks would be noticed.
+# Only a Mac with this SDK notices a function that macOS 15 lacks. GitHub's Macs, which run the checks, don't have it.
 ! grep -q "no macOS 15 SDK here" "$work/report" || stop "this Mac has no macOS 15 SDK, so nobody checked that Yawn still opens on macOS 15."
 # People run install.sh in Terminal, so it must be the script from the tag, with this version and this zip's checksum
 # filled in like in make-release.sh.

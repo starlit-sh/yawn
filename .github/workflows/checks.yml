@@ -7,7 +7,6 @@ name: Checks
 on:
   pull_request: # from other people's copies
   workflow_dispatch: # by hand
-  workflow_call: # release.yml runs the same checks first
 
 permissions:
   contents: read
@@ -28,7 +27,7 @@ jobs:
     runs-on: xcode-27 # Apple silicon with macOS 27
     timeout-minutes: 45
     env:
-      DEVELOPER_DIR: /Applications/Xcode_27.1.app/Contents/Developer # the same version as in release.yml
+      DEVELOPER_DIR: /Applications/Xcode_27.1.app/Contents/Developer
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
