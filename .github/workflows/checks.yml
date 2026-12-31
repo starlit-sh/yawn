@@ -21,9 +21,8 @@ jobs:
     name: App, scripts and test tools
     # By hand always, otherwise only if public. A pull request from this repository can be checked by hand.
     if: >-
-      github.event_name == 'workflow_dispatch' ||
-      (github.event.repository.visibility == 'public' &&
-      (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository))
+      github.event_name == 'workflow_dispatch' || (github.event.repository.visibility == 'public' &&
+      github.event.pull_request.head.repo.full_name != github.repository)
     runs-on: xcode-27 # Apple silicon with macOS 27
     timeout-minutes: 45
     env:
@@ -66,9 +65,8 @@ jobs:
     name: Server, counter, website and iPhone shortcut
     # The same rule as above.
     if: >-
-      github.event_name == 'workflow_dispatch' ||
-      (github.event.repository.visibility == 'public' &&
-      (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository))
+      github.event_name == 'workflow_dispatch' || (github.event.repository.visibility == 'public' &&
+      github.event.pull_request.head.repo.full_name != github.repository)
     runs-on: ubuntu-26.04
     timeout-minutes: 10
     steps:
