@@ -124,8 +124,6 @@ public struct AgentRequest: Equatable, Sendable {
     public enum Fault: Error, Equatable { case ignored, tooNew, otherServer }
 
     public let platform: WakePlatform, server: String, returnAddress: String, client: String, challenge: String, state: String
-    /// "claude.ai", for the question.
-    public var host: String { URL(string: returnAddress)?.host() ?? "" }
 
     /// Without a slash at the end, as it is in the link.
     public static func text(of server: URL) -> String { server.absoluteString.trimmingCharacters(in: ["/"]) }

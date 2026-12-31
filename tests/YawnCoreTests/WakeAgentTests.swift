@@ -36,7 +36,7 @@ struct AgentLinkCheckTests {
     @Test func theLinkOfTheVectorsIsRead() throws {
         let text = try #require(signIn["link"] as? String), request = try AgentRequest.read(#require(URL(string: text)), server: server, picked: .claude).get()
         #expect(request.state == signIn["state"] as? String && request.client == signIn["client"] as? String && request.challenge == signIn["challenge"] as? String)
-        #expect(request.returnAddress == signIn["return"] as? String && request.host == "claude.ai" && request.platform == .claude)
+        #expect(request.returnAddress == signIn["return"] as? String && request.platform == .claude)
         #expect(request.allowed(code: signIn["code"] as! String).absoluteString == signIn["location"] as? String)
         #expect(request.refused.absoluteString == signIn["refused"] as? String)
         // The user's own server may be saved with a slash at the end.

@@ -125,7 +125,7 @@ import YawnCore
 
     @Test func theQuestionSaysWhoAndWhat() {
         let fake = Self.fake(.asking(Self.request)), said = Self.read(fake)
-        #expect(said.contains("Let Duet wake this Mac?") && said.contains("Only allow this if you just connected it at claude.ai."), "\(said)")
+        #expect(said.contains("Let Duet wake this Mac?") && said.contains("Only allow this if you just connected it in Claude."), "\(said)")
         #expect(!said.contains { $0.contains("times a day") || $0.contains("chats") }, "\(said)")
         func isOn(_ mayAllow: Bool) -> Bool? { Accessible.elements(SettingsView(controller: fake, mayAllowAgent: mayAllow)).first { $0.label == "Allow" }?.isOn }
         #expect(isOn(false) == false && isOn(true) == true, "not in the first second")

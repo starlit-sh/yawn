@@ -2680,7 +2680,7 @@ private final class Cloud: WakeAgentLinking, @unchecked Sendable {
         #expect(!w.app.opened(link(.chatgpt), from: 5) && !w.app.opened(URL(string: "sh.starlit.yawn://sleep")!, from: 5))
         #expect(w.app.opened(link(), from: 5))
         guard case .asking(let request) = w.app.agentAdding else { Issue.record("\(w.app.agentAdding)"); return }
-        #expect(request.platform == .claude && request.host == "claude.ai")
+        #expect(request.platform == .claude)
         w.app.answerAgent(allow: true)
         #expect(w.app.agentAdding == .asking(request), "a click in the first second was meant for the web page")
         try? await Task.sleep(for: .milliseconds(1050))
