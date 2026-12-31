@@ -1,7 +1,7 @@
 import Foundation
 import YawnCore
 
-/// OpenCode. Written from its guide and its public source, and never tried with OpenCode itself.
+/// OpenCode. Written from its guide and its public source.
 /// It runs every file in its folder for plugins, without asking anybody and without a line in its settings. So Yawn's own
 /// file is all there is. Its Terminal command, app and web page share one program in the background, which has the plugin.
 public struct OpenCode: AgentConnecting {

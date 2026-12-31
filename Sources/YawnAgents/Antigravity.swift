@@ -1,9 +1,8 @@
 import Foundation
 import YawnCore
 
-/// Google's Antigravity. Written from Google's guide (antigravity.google/docs/hooks, December 2026) and never tried with
-/// Antigravity itself. Its app, editor and Terminal command all read the same file. That is a list of named entries, and Yawn's
-/// is "yawn".
+/// Google's Antigravity. Written from Google's guide (antigravity.google/docs/hooks, December 2026). Its app, editor and
+/// Terminal command all read the same file. That is a list of named entries, and Yawn's is "yawn".
 public struct Antigravity: AgentConnecting {
     /// Before and after each request to the model, and when it stops. It has no event for a question or an approval. One before
     /// each tool would come close, but Antigravity takes its answer for a decision about the tool.

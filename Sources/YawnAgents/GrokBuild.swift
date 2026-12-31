@@ -1,8 +1,8 @@
 import Foundation
 import YawnCore
 
-/// Grok Build in Terminal. Written from its guide (docs.grok.com/build/features/hooks) and its public source, December 2026, and
-/// never tried with Grok Build itself. `GrokApp` is about its app.
+/// Grok Build in Terminal. Written from its guide (docs.grok.com/build/features/hooks) and its public source, December 2026.
+/// `GrokApp` is about its app.
 /// It runs the hooks in every JSON file in its folder for hooks, without asking anybody. So Yawn's own file is all there is.
 public struct GrokBuild: GrokPart {
     /// The first four begin a turn or say that it goes on. No event says that a question was answered, so the next one of these

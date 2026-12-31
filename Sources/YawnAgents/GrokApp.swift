@@ -1,9 +1,9 @@
 import Foundation
 import YawnCore
 
-/// Grok Build's app, which was called Cursor. Written from its guide (docs.grok.com/build/agents-window/hooks, December 2026) and
-/// never tried with the app itself. Its hooks are in one file that belongs to the user, so Yawn only ever changes its own entries
-/// there. The app reads the file again by itself, and doesn't ask about it.
+/// Grok Build's app, which was called Cursor. Written from its guide (docs.grok.com/build/agents-window/hooks, December 2026).
+/// Its hooks are in one file that belongs to the user, so Yawn only ever changes its own entries there. The app reads the file
+/// again by itself, and doesn't ask about it.
 struct GrokApp: GrokPart {
     /// It has no event for a question. The guide's own example of a hook that only takes notes prints nothing, also before a tool.
     static let events = ["beforeSubmitPrompt", "preToolUse", "postToolUse", "postToolUseFailure", "stop", "sessionEnd"]
