@@ -221,6 +221,12 @@ public struct AgentAdding: Equatable, Sendable {
 
     /// True if the question is on the page now. False: ignore the link, or `page` says why not.
     public mutating func opened(_ link: URL, server: URL, at now: Double) -> Bool {
+        // The user clicked "Connect" at the agent once more. The page that waits for the answer now is the new one.
+        if case .asking(let request) = page, request.ticket != nil, isOpen(at: now),
+           let new = try? AgentRequest.read(link, server: server, picked: request.platform).get(), new.ticket == request.ticket, new != request {
+            page = .asking(new)
+            return true
+        }
         guard case .steps(let platform, let address) = page, isOpen(at: now) else { return false }
         switch AgentRequest.read(link, server: server, picked: platform) {
         case .success(let request):

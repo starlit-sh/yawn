@@ -2855,6 +2855,26 @@ private final class Cloud: WakeAgentLinking, @unchecked Sendable {
         await w.end()
     }
 
+    /// The question is behind the browser, so somebody clicks "Connect" there once more. That is a new sign-in.
+    @Test func connectingTwiceAsksAboutTheNewOne() async throws {
+        let (w, _, _, cloud, _) = await world()
+        let own = String(repeating: "0a", count: 16), old = String(repeating: "0b", count: 16)
+        func link(_ state: String, _ ticket: String) -> URL { URL(string: self.link(state: state).absoluteString + "&ticket=\(ticket)")! }
+        cloud.address += "/" + own
+        await steps(w)
+        #expect(w.app.opened(link("1", own), from: 5))
+        try await Task.sleep(for: .milliseconds(1050))
+        #expect(!w.app.opened(link("x", old), from: 6) && w.app.opened(link("2", own), from: 5))
+        w.app.answerAgent(allow: true)
+        #expect(cloud.added.isEmpty, "a web page has just brought it to the front, so this click may have been meant for that page")
+        try await Task.sleep(for: .milliseconds(1050))
+        w.app.answerAgent(allow: true)
+        #expect(await w.until { cloud.isAdding } && cloud.added.map(\.state) == ["2"])
+        #expect(!w.app.opened(link("3", own), from: 5), "there is no question any more")
+        cloud.finish()
+        await w.end()
+    }
+
     @Test func aProblemLeavesNoKeys() async {
         let (w, phone, _, cloud, _) = await world()
         cloud.problem = .serverTooOld
