@@ -41,7 +41,7 @@ import YawnCore
         flow.announce = { said.append($0) }
         flow.cameBack = { cameBack += 1 }
         #expect(flow.phonePart == .add && fake.ran == [.phone] && !flow.hasNext)
-        #expect(words(flow).contains("Click Add Shortcut"))
+        #expect(words(flow).contains("Click Add Shortcut") && words(flow).contains(PhoneWords.reason), "it says what for")
         fake.shortcutWasAdded()
         try await wait { flow.phonePart == .press }
         #expect(cameBack == 1, "the user is in Shortcuts")
@@ -251,6 +251,23 @@ import YawnCore
         #expect(next ? flow.phonePart == .press : flow.page == .finish)
         try await wait { fake.sendingsEnded == 1 }
         #expect(next ? flow.phonePart == .press : flow.page == .finish)
+        flow.close()
+    }
+
+    /// The tap can arrive while the code is still there.
+    @Test func whatWakeMacIsForGoesOnceItWorks() async throws {
+        var pace = slow
+        pace.done = .seconds(3600)      // or a busy Mac misses it
+        let (flow, fake) = try await start(pace) { $0.sendings = [.notPossible] }
+        fake.shortcutWasAdded()
+        try await wait { flow.phonePart == .press }
+        flow.sendShortcut()
+        try await wait { flow.phonePart == .code && fake.ran.count == 2 }
+        #expect(words(flow).contains(PhoneWords.reason))
+        fake.lastPhoneAutomation = Date()       // as above, or the page about the switch comes instead
+        fake.steps[.phone] = .done
+        try await wait { flow.movesOn }
+        #expect(flow.phonePart == .code && words(flow).contains(PhoneWords.works) && !words(flow).contains(PhoneWords.reason), "\(words(flow))")
         flow.close()
     }
 

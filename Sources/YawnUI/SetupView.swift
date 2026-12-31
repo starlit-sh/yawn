@@ -252,6 +252,7 @@ struct SetupView: View {
             Screen {
                 title(flow.movesOn && !isAboutSwitch ? PhoneWords.works : PhoneWords.long(flow.phonePart, flow.phoneApp),
                       width: flow.phonePart == .send ? PhoneWords.wide : 296)       // the laptop is close
+                if !flow.movesOn, [.add, .code].contains(flow.phonePart) { text(PhoneWords.reason) }
                 if flow.phonePart == .automate { text(PhoneWords.automation(flow.onPhone)) }
                 if flow.movesOn, !isAboutSwitch, flow.tapsEachTime { text(PhoneWords.eachTime(flow.phoneApp)) }
                 if let help = flow.help {
@@ -583,6 +584,8 @@ private struct Screen<Content: View>: View {
 
 enum PhoneWords {
     static let works = "Your iPhone can wake your Mac"
+    /// Shortcuts opens by itself, also for somebody without an iPhone.
+    static let reason = "It lets your iPhone wake your Mac."
     static func eachTime(_ app: String) -> String { "Tap Wake Mac each time before you open \(app)." }
     static func automation(_ agents: [AgentKind]) -> String {
         "Opening \(agents.map { RemoteStart.app($0) }.listed("or")) will then wake your Mac too."
@@ -618,7 +621,8 @@ enum PhoneWords {
     static func all(_ part: SetupFlow.PhonePart, _ app: String, _ agents: [AgentKind] = AgentKind.main) -> String {
         switch part {
         case .automate: "\(long(part, app)). The switch is next to Wake Mac on your iPhone. \(automation(agents))"
-        case .again, .add, .code, .press, .send, .find: long(part, app)
+        case .add, .code: "\(long(part, app)). \(reason)"
+        case .again, .press, .send, .find: long(part, app)
         }
     }
 }

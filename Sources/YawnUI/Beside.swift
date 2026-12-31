@@ -308,7 +308,7 @@ struct SmallSetup: View {
 
     private var words: (title: String, text: String?) {
         switch flow.sentTo {
-        case .shortcuts, nil: (PhoneWords.long(.add, flow.phoneApp), nil)
+        case .shortcuts, nil: (PhoneWords.long(.add, flow.phoneApp), PhoneWords.reason)
         case .airDrop: (PhoneWords.long(.send, flow.phoneApp), flow.help)
         case .agent: ("Approve Yawn", flow.request)
         case .browser(let agent): ("Install \(agent.name)", "Setup continues as soon as it’s installed.")
