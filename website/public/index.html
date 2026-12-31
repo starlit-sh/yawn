@@ -2,285 +2,879 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Yawn wakes up your closed MacBook</title>
 <meta name="description" content="Yawn is a Mac app that wakes up your closed MacBook when you open Claude or ChatGPT on your iPhone, or when your agents need it, so you can keep vibe coding. Free and open source.">
+<link rel="canonical" href="https://getyawn.dev/">
+<meta property="og:title" content="Yawn wakes up your closed MacBook">
+<meta property="og:description" content="Yawn is a Mac app that wakes up your closed MacBook when you open Claude or ChatGPT on your iPhone, or when your agents need it, so you can keep vibe coding. Free and open source.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://getyawn.dev/">
+<meta property="og:image" content="https://getyawn.dev/preview.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#fff" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#000" media="(prefers-color-scheme: dark)">
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512' stroke='%23000' stroke-linecap='round' stroke-linejoin='round'><path stroke='none' d='M512 256L512 335.9C512 386.6 512 412 503.4 439.3C492.5 469.1 469.1 492.5 439.3 503.4C412 512 386.6 512 335.9 512L176.1 512C125.4 512 100 512 72.7 503.4C42.9 492.5 19.5 469.1 8.6 439.3C0 412 0 386.6 0 335.9L0 176.1C0 125.4 0 100 8.6 72.7C19.5 42.9 42.9 19.5 72.7 8.6C100 0 125.4 0 176.1 0L335.9 0C386.6 0 412 0 439.3 8.6C469.1 19.5 492.5 42.9 503.4 72.7C512 100 512 125.4 512 176.1Z'/><path stroke='none' fill='%23fff' d='M267.1 116.8C274.9 116.7 291.3 116.3 297.4 120.6C301.5 123.6 308.8 136 312 140.9C322.8 157.6 316.6 162.2 314.3 180.3C310.6 208.9 333.7 230.1 362.4 224.2C379.6 220.6 384.5 214.7 401 223.8C415.6 231.9 427.5 239.2 445.1 232.7C458.2 227.8 468.3 212.4 472.9 245.6C478.3 283 459.5 304.9 468.7 332.7C473.2 346.5 484.7 359.2 473.8 374.2C463.4 388.5 447.1 382.7 431.6 383.5C401.5 385.1 366.6 403.6 337.6 414C280.8 434.3 239.8 434.3 181.1 425.8C150.8 421.3 128.2 417 98.2 426.5C86.8 430.1 75.7 431.8 66.6 421.7C50.6 403.7 72.8 389 59.2 356.2C51.4 337.3 43.5 327.9 39.6 305.8C32.3 265 53.9 243.5 42.4 212.9C37.7 200.3 27.8 188 38.2 173.9C48.7 159.6 64.9 165.4 80.4 164.5C110.6 162.9 145.8 144.3 174.9 133.9C205.4 123 234.7 117.2 267.1 116.8Z'/><path stroke-width='36.6' fill='none' d='M128 310.9Q164.6 384 201.1 310.9M274.3 310.9Q310.9 384 347.4 310.9'/><path stroke-width='74' paint-order='stroke' fill='%23ffdf6b' d='M397 61.5C401.4 55.9 409.5 54.9 415.2 59.3C416.8 60.6 418 62.1 418.9 64L428 84.8C432 93.9 439.5 101 448.9 104.4L470.2 112C476.8 114.5 480.2 122 477.8 128.6C477 130.5 475.9 132.3 474.4 133.6L457.5 148.8C450.1 155.3 445.7 164.6 445.4 174.5L444.7 197.3C444.3 204.4 438.3 209.9 431.1 209.6C429.1 209.5 427.3 208.9 425.6 208L405.9 196.5C397.3 191.5 387 190.3 377.5 193.1L355.6 199.3C348.8 201.2 341.7 197.2 339.8 190.3C339.3 188.4 339.2 186.4 339.6 184.5L344.5 162.3C346.6 152.5 344.5 142.4 338.8 134.1L326.1 115.3C322.3 109.3 323.9 101.3 329.9 97.4C331.6 96.4 333.4 95.7 335.4 95.4L358 93C367.8 92.1 377 87.1 383.2 79.4Z'/></svg>">
+<link rel="icon" href="icon.svg">
 <link rel="apple-touch-icon" href="icon.png">
 <style>
-:root { --page: #fff; --ink: #000; --quiet: #6b6b70; --soft: #f3f3f5; --desk: #dcdce1; --bar: #f3f3f5; --ring: rgb(0 0 0 / .14); --pink: #ff5d8f }
+:root {
+  --font: "Avenir Next", Avenir, "Segoe UI", Roboto, "Noto Sans", system-ui, sans-serif;
+  --page: #fff;
+  --ink: #000;
+  --soft: #5f6068;
+  --cast: #d6d8de;
+  --box: #000;
+  --off: #cfd1d7;
+  --quiet: #eceef2;
+  --pink: #ff5d8f;
+  --star: #ff5d8f;
+}
 @media (prefers-color-scheme: dark) {
-  :root { --page: #000; --ink: #fff; --quiet: #98989f; --soft: #1c1c1e; --desk: #2c2c30; --bar: #161618; --ring: rgb(255 255 255 / .22) }
+  :root { --page: #000; --ink: #fff; --soft: #a3a4ac; --cast: #1d1d21; --box: #1f1f23; --off: #3a3a40; --quiet: #1f1f23 }
 }
 * { box-sizing: border-box; margin: 0 }
+.shapes { position: absolute }
 html { background: var(--page); -webkit-text-size-adjust: 100% }
-body {
-  max-width: 768px;
-  margin: 0 auto;
-  padding: 0 24px;
-  color: var(--ink);
-  font: 18px/29px -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
-  -webkit-font-smoothing: antialiased;
+body { color: var(--ink); font: 500 19px/1.45 var(--font); -webkit-font-smoothing: antialiased; overflow-x: clip }
+a { color: inherit }
+button { font: inherit; color: inherit; border: 0; background: none; padding: 0; cursor: pointer }
+:focus-visible { outline: 3px solid var(--ink); outline-offset: 4px }
+.install :focus-visible { outline-color: #fff; outline-offset: 2px }
+.dots :focus-visible { outline-offset: 0 }
+h1, h2, h3 { font-weight: 800; letter-spacing: -.03em; line-height: 1 }
+.wide { max-width: 1760px; margin: 0 auto; padding: 0 5vw }
+
+/* First screen */
+.first { position: relative; height: 100svh; min-height: 640px; max-height: 1180px }
+.first .wide { position: relative; height: 100%; display: flex; flex-direction: column }
+.name {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  padding-top: 34px;
+  font-size: 24px;
+  font-weight: 800;
+  letter-spacing: -.02em;
 }
-a { color: inherit; text-decoration: underline var(--pink) 2px; text-underline-offset: 5px }
-:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; border-radius: 4px }
-img, svg, picture { display: block }
-h1 { margin-top: 40px; font-size: 50px; line-height: 56px; font-weight: 700; letter-spacing: -.022em }
-h2 { font-size: 24px; line-height: 30px; font-weight: 700; letter-spacing: -.012em }
-h2 + p { margin-top: 8px }
-p { text-wrap: pretty }
-
-header { display: flex; align-items: center; gap: 28px; height: 76px; font-size: 16px }
-header strong { flex: 1; display: flex; align-items: center; gap: 10px; font-weight: 650; font-size: 18px }
-header strong svg { width: 28px; height: 28px }
-header a { text-decoration: none }
-header a:hover, button:hover { text-decoration: underline var(--pink) 2px }
-
-/* Yawn sleeps on the Mac, and opens his eyes while somebody is at the install line. */
-.yawn { width: 100%; margin-top: 28px; overflow: visible }
-.outline { fill: none; stroke: #000; stroke-width: 34 }
-.lying { clip-path: url(#lid) }
-.star { fill: var(--pink) }
-.mac { fill: var(--ink) }
-.sleeper { transform-box: fill-box; transform-origin: 50% 100%; animation: breathe 3.8s cubic-bezier(.45, 0, .4, 1) infinite alternate }
-@keyframes breathe { to { transform: scale(1.003, 1.014) } }
-.open { opacity: 0 }
-.open > g { transform: scaleY(.12); transition: transform .5s linear(0, .3 10%, .82 24%, 1.1 38%, 1.12 45%, 1.03 60%, .985 74%, 1) }
-:root:has(.install:hover, .install :focus-visible) {
-  .open { opacity: 1 }
-  .open > g { transform: none }
-  .shut { opacity: 0 }
+.name svg { width: 42px; height: 42px }
+.words { width: 37vw; max-width: 700px; margin: auto 0; padding-bottom: 5vh }
+h1 { font-size: clamp(48px, 5.7vw, 108px); letter-spacing: -.045em; line-height: .94; margin-left: -.03em }
+.words p { margin: 26px 0 32px; max-width: 26.5em; font-size: clamp(17px, 1.4vw, 24px); line-height: 1.42 }
+.install {
+  display: flex;
+  align-items: center;
+  min-height: 58px;
+  padding: 7px 7px 7px 18px;
+  border-radius: 16px;
+  background: var(--box);
+  color: #fff;
+  width: max-content;
+  max-width: 100%;
 }
-@media (prefers-color-scheme: dark) { .outline { display: none } .lying { clip-path: url(#gap) } }
-@media (prefers-reduced-motion: reduce) { .sleeper { animation: none } .open > g { transition: none } }
-
-/* Names in a sentence. The commas, "and" and "or" are made here, so a name can go or come without touching the others. */
-.names span { white-space: nowrap }
-.names span:not(:last-child)::after { content: "," }
-.names span:nth-last-child(2)::after { content: " and" }
-.names.or span:nth-last-child(2)::after { content: " or" }
-.names img { display: inline; width: 21px; height: 21px; margin-right: 5px; vertical-align: -4px; border-radius: 5px; box-shadow: 0 0 0 .5px var(--ring) }
-img[src$=".svg"] { background: #fff }
-
-.what { margin-top: 16px }
-.get { display: flex; gap: 10px; margin-top: 28px }
-.install { flex: 1; display: flex; align-items: center; height: 52px; padding: 0 8px 0 18px; border-radius: 10px; background: var(--soft) }
-code { flex: 1; font: 15px/22px ui-monospace, "SF Mono", Menlo, Consolas, monospace }
-code span { white-space: nowrap }
-button { width: 72px; height: 40px; border: 0; background: none; color: inherit; font: inherit; font-size: 16px; font-weight: 600; text-underline-offset: 5px; cursor: pointer }
-.button { height: 52px; padding: 0 24px; border-radius: 10px; background: var(--ink); color: var(--page); font-size: 16px; line-height: 52px; font-weight: 600; text-align: center; text-decoration: none }
-.get .github { display: none }
-
-section { margin-top: 104px }
-.first { margin-top: 72px }
-.window, .desk { margin-top: 28px }
-section picture img { width: 100%; height: auto }
-.window { position: relative }
-.window img { border-radius: min(12px, 2.4vw); box-shadow: 0 0 0 1px var(--ring) }
-.lights { position: absolute; left: 1.2%; top: 1.8%; width: 7.9% }
-
-/* The right end of a MacBook's menu bar, 640 of its own points across. The bar is 33 high there. */
-.desk { container-type: inline-size; position: relative; aspect-ratio: 640 / 273; overflow: hidden; border-radius: 12px; background: var(--desk) }
-.desk > * { --pt: calc(100cqw / 640) }
-.bar {
-  display: flex; align-items: center; justify-content: flex-end; gap: calc(23 * var(--pt));
-  height: calc(33 * var(--pt)); padding-right: calc(16 * var(--pt));
-  background: var(--bar);
-  font-size: calc(13 * var(--pt)); font-weight: 500; line-height: 1; white-space: nowrap;
+.install code {
+  min-width: 0;
+  font: 500 clamp(12px, .96vw, 18px)/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", "DejaVu Sans Mono", monospace;
+  letter-spacing: -.01em;
 }
-.bar svg { width: calc(var(--w) * var(--pt)); height: auto; fill: currentcolor; overflow: visible }
-.bar i { position: absolute; left: calc(381.5 * var(--pt)); width: calc(21 * var(--pt)); height: calc(18 * var(--pt)); background: currentcolor; -webkit-mask: url(pictures/menu-bar-icon.png) 0 0 / 100% 100%; mask: url(pictures/menu-bar-icon.png) 0 0 / 100% 100% }
-.bar span { margin-left: calc(-4 * var(--pt)) }
-.desk picture { position: absolute; left: calc(-8 * var(--pt)); top: calc(33 * var(--pt)); width: calc(540 * var(--pt)) }
-
-.works { display: grid; grid-template-columns: repeat(5, auto); justify-content: space-between; gap: 20px; margin-top: 24px; padding: 0; list-style: none; font-size: 16px; line-height: 28px }
-.works li { display: flex; align-items: center; gap: 9px; white-space: nowrap }
-.works img { width: 28px; height: 28px; border-radius: 6.5px; box-shadow: 0 0 0 .5px var(--ring) }
-
-footer { margin: 104px 0 64px; color: var(--quiet); font-size: 14px; line-height: 23px }
-
-@media (max-width: 700px) {
-  h1 { font-size: 44px; line-height: 50px }
-  .get .download { display: none }  /* It is at the top. */
-  .works { grid-template-columns: repeat(3, auto) }
+/* Where it's narrow the line needs two. It stays one line for whoever copies it by hand. */
+.install span { display: inline-block; white-space: nowrap }
+.copy {
+  margin-left: 14px;
+  height: 44px;
+  flex: none;
+  min-width: clamp(76px, 5.6vw, 88px);
+  padding: 0 8px;
+  border-radius: 10px;
+  background: var(--pink);
+  color: #000;
+  font-size: 16px;
+  font-weight: 700;
 }
-@media (max-width: 640px) {
-  body { font-size: 17px; line-height: 27px }
-  header { height: 64px; gap: 20px }
-  h1 { margin-top: 28px; font-size: 36px; line-height: 41px; text-wrap: balance }
-  h2 { font-size: 22px; line-height: 28px }
-  .get { margin-top: 24px }
-  section { margin-top: 72px }
-  .first { margin-top: 56px }
-  .window, .desk { margin-top: 22px }
-  .lights { display: none }
-  /* From one side of the screen to the other, 430 points across. The menu is drawn narrower, and the bar ends before the clock. */
-  .desk { margin-inline: -24px; aspect-ratio: 430 / 261; border-radius: 0 }
-  .desk > * { --pt: calc(100cqw / 430) }
-  .bar { justify-content: flex-start; padding: 0 0 0 calc(365.5 * var(--pt)) }
-  .bar i { left: calc(321.5 * var(--pt)) }
-  .bar .battery, .bar span { display: none }
-  .desk picture { left: 0; width: 100% }
-  .works { grid-template-columns: 1fr 1fr; gap: 16px 0 }
-  footer { margin: 72px 0 48px }
+.copy:active { transform: scale(.96) }
+.links { display: flex; gap: 26px; margin-top: 22px; font-weight: 700; font-size: clamp(17px, 1.32vw, 23px) }
+.send { display: none; align-items: center; gap: 9px; font-weight: 700 }
+.sends .send { display: flex }
+.send svg { width: 14px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round }
+.links a { text-decoration-thickness: 2px; text-underline-offset: 5px }
+.scene {
+  position: absolute;
+  right: 0;
+  top: 49%;
+  width: min(57vw, 97svh);
+  aspect-ratio: 820/900;
+  transform: translateY(-50%);
+  overflow: visible;
+  user-select: none;
+  -webkit-user-select: none;
 }
-@media (max-width: 580px) {  /* The line needs two. */
-  .install { position: relative; height: 80px; padding-left: 16px }
-  code { font-size: 14px; line-height: 24px }
-  code span { display: block }
-  button { position: absolute; top: 8px; right: 4px }
+#lid { transform: translate(488px, 400px) rotate(-12deg) scale(.95) }
+#phone { transform: translate(152px, 640px) rotate(9deg) scale(.95) }
+.app { cursor: pointer }
+.sticker { cursor: grab }
+.sticker:active { cursor: grabbing }
+.cast { fill: var(--cast) }
+.metal { fill: #c9ccd3 }
+.dark { fill: #0e0f16; opacity: .62; pointer-events: none }
+.edge { fill: #fff; stroke: #fff }
+.shade { fill: #000; stroke: #000; opacity: .2 }
+rect.edge, rect.shade { stroke: none }
+.under { transform: translate(3px, 5px) }
+.ring { fill: none; stroke: var(--pink); stroke-width: 8; stroke-linecap: round; stroke-dasharray: 28 72; opacity: 0 }
+.tick, .finger, .open { opacity: 0 }
+/* They lie on top of the apps, also when nobody sees them */
+.finger, .open, .lock { pointer-events: none }
+.wake, .label, .says, .mine, .time { font: 700 15px var(--font) }
+.label text { text-anchor: middle; font-size: 13px; fill: #fff }
+.mine rect { fill: #0000000f }
+.says, .mine text { font-size: 16px; font-weight: 600 }
+.field rect { fill: #00000012 }
+.field path { fill: none; stroke: #fff; stroke-width: 2.500; stroke-linecap: round; stroke-linejoin: round }
+.lock { opacity: 0 }
+.lock text { font: 600 60px var(--font); letter-spacing: -.03em; text-anchor: middle; fill: #fff }
+.lock circle { fill: #00000030 }
+.lock .lens { fill: #c23a68 }
+.dim { opacity: 0 }
+.small { font: 600 14px var(--font); fill: #6b6b70 }
+.time text { text-anchor: middle; font-size: 13px }
+.ok { transform: scale(0) }
+.paper { fill: #faf9f5 }
+/* What is happening in the picture */
+.said { position: absolute; right: 5vw; bottom: 36px; width: min(28.6vw, 46svh); display: flex; align-items: flex-end; gap: 16px }
+.said ol { list-style: none; padding: 0; flex: 1; display: grid }
+.said li { grid-area: 1/1; opacity: 0 }
+.said li:first-child { opacity: 1 }
+.said li { align-self: end }
+.said h2 { font-size: clamp(16px, min(1.42vw, 2.28svh), 25px); line-height: 1.12; text-wrap: balance }
+.said p {
+  margin-top: 4px;
+  font-size: clamp(13px, min(1.04vw, 1.67svh), 18px);
+  line-height: 1.3;
+  text-wrap: balance;
+  color: var(--soft);
 }
-/* On a phone there is nothing to install or download. */
+.play { flex: none; width: 85px; display: flex; flex-direction: column; align-items: flex-end; gap: 4px }
+.dots { display: flex; margin: 0 -4px -10px 0 }
+.dots button { padding: 10px 4px; display: block }
+.dots button::before {
+  content: "";
+  display: block;
+  width: calc(8px + 20px * var(--on, 0));
+  height: 8px;
+  border-radius: 4px;
+  background: var(--off);
+}
+.dots button:first-child { --on: 1 }
+.dots [aria-current]::before { background: var(--pink) }
+.pause { width: 38px; height: 38px; border-radius: 50%; background: var(--box); color: #fff; display: grid; place-items: center }
+/* More room for a finger than one sees */
+.pause, .dots button { position: relative }
+.pause::after, .dots button::after { content: ""; position: absolute; inset: -6px -3px 0 }
+.dots button::after { inset: 0 -4px -16px; z-index: 1 }
+.dots button:first-child::after, .dots [aria-current] + button::after { inset: 0 4px -16px -12px; z-index: 0 }
+.dots button:last-child::after, .dots button:has(+ [aria-current])::after { inset: 0 -12px -16px 4px; z-index: 0 }
+.dots [aria-current] { position: static }
+.dots [aria-current]::after { content: none !important }
+.pause svg { width: 13px }
+.pause .go, .still .pause .hold { display: none }
+.still .pause .go { display: inline }
+.face, .star, .eye, .press, .tick, .body, .under { transform-box: view-box }
+/* The sheet with the stickers */
+.sheet {
+  margin: 70px 0 90px;
+  background: var(--pink);
+  color: #000;
+  border-radius: 26px;
+  padding: 34px 40px 36px;
+  transform: rotate(-1.2deg);
+}
+.sheet h2 { font-size: 34px }
+.sheet ul { list-style: none; padding: 0; margin-top: 26px; display: flex; justify-content: space-between; gap: 8px }
+.sheet li { text-align: center; font-size: 15px; font-weight: 700; letter-spacing: -.01em; white-space: nowrap }
+.sheet svg { display: block; width: 84px; height: 84px; margin: 0 auto 8px; overflow: visible }
+footer.wide { padding-bottom: 60px; font-size: 16px; line-height: 1.6; color: var(--soft) }
+footer p { max-width: 48em }
+@media (max-width: 1240px) {
+  .install code { font-size: 14px }
+  .sheet ul { display: grid; grid-template-columns: repeat(5, 1fr); gap: 26px 10px }
+}
+@media (max-width: 1080px) {
+  body { font-size: 17px }
+  .wide { padding: 0 20px }
+  .first { height: auto; min-height: 0; max-height: none; display: flex; flex-direction: column }
+  .first .wide { display: contents }
+  .name { position: absolute; z-index: 1; left: 20px; top: 14px; padding: 0; font-size: 21px; gap: 10px }
+  .name svg { width: 34px; height: 34px }
+  /* The words first, then the MacBook as large as the first screen has room for beside --words, the height of all the rest */
+  .first { --words: calc(1.88 * clamp(30px, 9.3vw, 64px) + var(--more, 0px) + 340px) }
+  .scene {
+    position: static;
+    transform: none;
+    width: clamp(66%, (100svh - var(--words)) * 390 / 330, 100%);
+    margin-left: auto;
+    aspect-ratio: 390/330;
+  }
+  #lid { transform: translate(462px, 332px) rotate(-12deg) scale(.82) }
+  #phone { transform: translate(116px, 460px) rotate(9deg) scale(.82) }
+  .said {
+    position: relative;
+    right: auto;
+    bottom: auto;
+    width: auto;
+    margin: 8px 20px 0;
+    min-height: 62px;
+    align-items: flex-start;
+  }
+  .said li { align-self: start }
+  .said h2 { font-size: 17px }
+  .said p { font-size: 15px; margin-top: 3px }
+  .play { margin-top: -18px }
+  .words { width: auto; margin: 0; padding: 64px 20px 0 }
+  h1 { font-size: clamp(30px, 9.3vw, 64px); text-wrap: balance }
+  .words p { margin: 12px 0 16px; font-size: 17px; line-height: 1.36 }
+  .install { width: 100%; justify-content: space-between }
+  .install code { font-size: min(15px, 2.9vw) }
+  .links { margin-top: 18px; font-size: 18px }
+  .sheet { margin: 56px 0 48px; padding: 28px 24px 30px }
+  footer.wide { font-size: 15px; padding-bottom: 44px }
+  footer p + p { margin-top: 8px }
+}
+@media (max-width: 600px) {
+  /* 72 between the parts of the page, much less inside them */
+  .first { --words: calc(1.88 * clamp(30px, 9.3vw, 64px) + var(--more, 0px) + 382px) }
+  .words p { margin: 14px 0 20px }
+  .sheet { margin: 72px -8px; padding: 28px 24px 32px }
+  .sheet h2 { font-size: 26px }
+  .sheet ul {
+    grid-template-columns: max-content max-content;
+    justify-content: space-between;
+    gap: 22px 6px;
+    margin-top: 24px;
+    padding-right: clamp(0px, 9vw - 32px, 24px);
+  }
+  .sheet li { display: flex; align-items: center; gap: 10px; font-size: 15px }
+  .sheet svg { width: 52px; height: 52px; margin: 0; flex: none }
+}
+@media (max-width: 380px) {
+  .sheet { padding-left: 20px; padding-right: 20px }
+  .sheet li { font-size: 14px; gap: 9px }
+  .sheet svg { width: 48px; height: 48px }
+}
+/* There is nothing to install or download on a phone or an iPad. A narrow window on a Mac keeps both. */
 @media (max-width: 400px), (hover: none) and (pointer: coarse) {
-  header a, .install, .get .download { display: none }
-  .get .github { display: block; min-width: min(100%, 220px) }
+  .install, .links .download { display: none }
+  .first { --words: calc(1.88 * clamp(30px, 9.3vw, 64px) + var(--more, 0px) + 310px) }
+  .links { margin-top: 0 }
+  .links a {
+    height: 42px;
+    padding: 0 20px;
+    display: grid;
+    place-items: center;
+    border-radius: 13px;
+    background: var(--box);
+    color: #fff;
+    font-size: 16px;
+    text-decoration: none;
+  }
+  /* beside "Send to my Mac" GitHub steps back */
+  .sends { gap: 10px }
+  .send {
+    height: 42px;
+    padding: 0 20px 0 17px;
+    border-radius: 13px;
+    background: var(--ink);
+    color: var(--page);
+    font-size: 16px;
+    white-space: nowrap;
+  }
+  .links.sends a { background: var(--quiet); color: var(--ink) }
 }
-@media (max-width: 640px) { .get .github { flex: 1 } }
-@media (max-width: 350px) { h1 { font-size: 32px; line-height: 37px } }
+/* A small iPhone: the texts need more lines, or there is little height */
+@media (max-width: 380px) { .said h2 { font-size: clamp(15px, 4.25vw, 17px) } }
+@media (max-width: 372px) { .first { --more: 23px } }
+@media (max-width: 344px) { .first { --more: 40px } .said p { font-size: 13px } }
+@media (max-width: 600px) and (max-height: 600px) {
+  .first { --words: calc(1.88 * clamp(30px, 9.3vw, 64px) + var(--more, 0px) + 278px) }
+  .words { padding-top: 58px }
+  .words p { margin: 10px 0 14px; font-size: 16px; line-height: 1.3 }
+}
+/* A small MacBook, where the browser leaves little height: a smaller picture, so the sentence below it is on the first screen too */
+@media (min-width: 1081px) and (max-height: 740px) {
+  .scene { top: 46%; width: min(57vw, max(90svh, 576px)) }
+  .said { bottom: 18px }
+}
+/* A phone held sideways, an iPad held sideways or a window that is wide but low: the words beside the picture */
+@media (min-width: 540px) and (max-width: 1080px) and (max-height: 500px) and (hover: none) and (pointer: coarse),
+  (min-width: 840px) and (max-width: 1080px) and (min-aspect-ratio: 9/10) {
+  .wide { padding: 0 max(20px, env(safe-area-inset-right)) 0 max(20px, env(safe-area-inset-left)) }
+  .first { display: grid; grid-template-columns: minmax(0, 46fr) minmax(0, 54fr); grid-template-rows: auto 1fr }
+  .name { left: max(20px, env(safe-area-inset-left)) }
+  .words { grid-area: 1/1/3/2; padding: 64px 0 16px max(20px, env(safe-area-inset-left)) }
+  .scene { grid-area: 1/2; width: 100%; aspect-ratio: 390/306 }
+  .said { grid-area: 2/2; margin: calc(6px + 4vw) max(20px, env(safe-area-inset-right)) 0 24px }
+  h1 { font-size: clamp(30px, 5.4vw, 52px) }
+  .words p { font-size: 16px }
+  .install code { font-size: clamp(12px, 1.45vw, 15px) }
+  .sheet { margin: 48px 0 }
+}
+@media (min-width: 840px) and (max-width: 1080px) and (min-aspect-ratio: 9/10) and (min-height: 501px) {
+  .words { padding-top: 92px }
+}
 </style>
-<noscript><style>button { display: none }</style></noscript>  <!-- It couldn't copy anything. -->
+<!-- Without the script nothing plays, so all four sentences stand there and no button that does nothing. -->
+<noscript><style>
+.copy, .play { display: none }
+.said li { grid-area: auto; opacity: 1 }
+.said ol { gap: 20px }
+.install { padding-right: 18px }
+@media (min-width: 1081px) {
+  .first { height: auto; min-height: 0; max-height: none; --screen: clamp(640px, 100svh, 1180px) }
+  .first .wide { height: var(--screen) }
+  .scene { top: calc(var(--screen) * .49) }
+  .said { position: static; width: auto; max-width: 1760px; margin: 0 auto; padding: 0 5vw }
+  .said ol { grid-template-columns: repeat(4, 1fr); gap: 32px }
+  .said li { align-self: start }
+}
+</style></noscript>
 </head>
 <body>
-<header>
-  <strong><svg aria-hidden='true' xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512' stroke='#000' stroke-linecap='round' stroke-linejoin='round'><path stroke='none' d='M512 256L512 335.9C512 386.6 512 412 503.4 439.3C492.5 469.1 469.1 492.5 439.3 503.4C412 512 386.6 512 335.9 512L176.1 512C125.4 512 100 512 72.7 503.4C42.9 492.5 19.5 469.1 8.6 439.3C0 412 0 386.6 0 335.9L0 176.1C0 125.4 0 100 8.6 72.7C19.5 42.9 42.9 19.5 72.7 8.6C100 0 125.4 0 176.1 0L335.9 0C386.6 0 412 0 439.3 8.6C469.1 19.5 492.5 42.9 503.4 72.7C512 100 512 125.4 512 176.1Z'/><path stroke='none' fill='#fff' d='M267.1 116.8C274.9 116.7 291.3 116.3 297.4 120.6C301.5 123.6 308.8 136 312 140.9C322.8 157.6 316.6 162.2 314.3 180.3C310.6 208.9 333.7 230.1 362.4 224.2C379.6 220.6 384.5 214.7 401 223.8C415.6 231.9 427.5 239.2 445.1 232.7C458.2 227.8 468.3 212.4 472.9 245.6C478.3 283 459.5 304.9 468.7 332.7C473.2 346.5 484.7 359.2 473.8 374.2C463.4 388.5 447.1 382.7 431.6 383.5C401.5 385.1 366.6 403.6 337.6 414C280.8 434.3 239.8 434.3 181.1 425.8C150.8 421.3 128.2 417 98.2 426.5C86.8 430.1 75.7 431.8 66.6 421.7C50.6 403.7 72.8 389 59.2 356.2C51.4 337.3 43.5 327.9 39.6 305.8C32.3 265 53.9 243.5 42.4 212.9C37.7 200.3 27.8 188 38.2 173.9C48.7 159.6 64.9 165.4 80.4 164.5C110.6 162.9 145.8 144.3 174.9 133.9C205.4 123 234.7 117.2 267.1 116.8Z'/><path stroke-width='36.6' fill='none' d='M128 310.9Q164.6 384 201.1 310.9M274.3 310.9Q310.9 384 347.4 310.9'/><path stroke-width='74' paint-order='stroke' fill='#ffdf6b' d='M397 61.5C401.4 55.9 409.5 54.9 415.2 59.3C416.8 60.6 418 62.1 418.9 64L428 84.8C432 93.9 439.5 101 448.9 104.4L470.2 112C476.8 114.5 480.2 122 477.8 128.6C477 130.5 475.9 132.3 474.4 133.6L457.5 148.8C450.1 155.3 445.7 164.6 445.4 174.5L444.7 197.3C444.3 204.4 438.3 209.9 431.1 209.6C429.1 209.5 427.3 208.9 425.6 208L405.9 196.5C397.3 191.5 387 190.3 377.5 193.1L355.6 199.3C348.8 201.2 341.7 197.2 339.8 190.3C339.3 188.4 339.2 186.4 339.6 184.5L344.5 162.3C346.6 152.5 344.5 142.4 338.8 134.1L326.1 115.3C322.3 109.3 323.9 101.3 329.9 97.4C331.6 96.4 333.4 95.7 335.4 95.4L358 93C367.8 92.1 377 87.1 383.2 79.4Z'/></svg>Yawn</strong>
-  <a href="https://github.com/starlit-sh/yawn">GitHub</a>
-  <a href="https://github.com/starlit-sh/yawn/releases/latest">Download</a>
-</header>
-
-<!-- The logos on this page belong to their owners and are not covered by the MIT License. -->
+<svg class="shapes" width="0" height="0" aria-hidden="true"><defs>
+  <path id="pillow" d="M47.5 291.3C45.9 318 53.4 332.1 64.2 355.3C73 374.2 72.9 380.6 69.5 400.8 C66.5 418.5 75.5 432.8 94.6 431.3C99.4 430.9 105.9 428.5 110.8 427.3C143.5 419.1 174.6 427.9 207.3 431.3 C267.7 437.7 305.3 428.5 360.8 405.9C381 397.7 402.9 388.2 425 388.1C440.3 388 458.7 391.7 465.1 372.6 C469.1 360.7 460.2 348.7 456.9 337.5C451.3 318.7 459.6 300.3 461.6 281.4C462.5 273 463.4 239.9 452.4 238.6 C444.7 237.7 434.7 245 426.9 246.1C403.4 249.4 392.9 228.6 373 232.1C356.2 235.1 344.3 242 327.5 231.8 C312.9 222.9 308 207.5 310.9 191.2C314 173.1 316.5 169.6 305.8 153C295.7 137.2 292.9 134.3 273.6 134 C219.3 133.3 186.8 146.5 137.7 166C118 173.8 100.9 180 79.3 179.3C65.6 178.8 51.2 177.9 45 193.4 C39.6 206.9 49.8 218.7 53 231.7C57.9 250.9 48.7 271.3 47.5 291.3Z"/>
+  <path id="dots-shape" d="M8.90625 1.42188c1.09375 0 2.07813 0.4375 2.875 1.15625 0.3125-0.0625 0.64063-0.09375 0.96875-0.09375 1.21875 0 2.51563 0.45312 3.42188 1.34375 0.89062 0.90625 1.34375 2.07812 1.34375 3.25 0 0.3125-0.03125 0.625-0.09375 0.9375 0.73437 0.82812 1.15625 1.90625 1.15625 3.04687 0 1.98438-1.26563 3.73438-3.15625 4.35938-0.60938 1.89062-2.375 3.15625-4.35938 3.15625-1.14062 0-2.21875-0.42188-3.04687-1.15625-0.3125 0.0625-0.625 0.09375-0.9375 0.09375-2.53125 0-4.59375-2.0625-4.59375-4.59375 0-0.3125 0.03125-0.625 0.09375-0.9375-0.73438-0.82813-1.15625-1.90625-1.15625-3.04688 0-1.98437 1.26562-3.75 3.15625-4.35937 0.46875-1.42188 1.60937-2.59375 3.17187-3 0.39063-0.10938 0.78125-0.15625 1.15625-0.15625z"/>
+  <path id="duet-shape" d="M866 511c1 16 1 32 0 47-2 16-5 31-9 46-5 15-11 30-18 43-7 14-16 27-25 39-9 13-20 24-30 35-11 11-22 21-33 30-12 10-23 19-35 27-12 9-25 17-37 24-13 8-26 15-39 21-14 6-27 12-41 16-14 5-29 8-44 11-14 2-29 3-44 3-15 0-30-1-45-4-14-2-29-6-43-10-14-5-28-11-41-17-13-6-26-13-38-21-13-8-25-16-36-25-12-9-23-18-34-28-10-10-20-21-30-32-9-11-18-23-26-36-7-12-14-26-20-39-6-14-11-28-15-42-3-14-6-29-8-43-2-15-3-30-3-45 0-14 0-29 2-44 1-15 3-30 5-44 3-15 6-30 10-45 5-14 10-29 16-43 6-14 13-28 22-41 8-13 18-26 29-37 11-11 23-22 36-31 13-9 27-16 41-23 14-6 29-11 44-14 15-4 30-6 45-8 15-1 30-1 45-1 15 0 29 1 44 2 14 2 28 3 42 6 14 2 28 5 42 9 14 4 27 8 41 13 13 5 26 11 39 17 12 7 25 14 37 23 11 8 23 17 33 27 11 10 21 20 30 31 10 11 19 23 27 35 8 12 16 25 23 38 7 13 14 27 19 41 6 14 11 29 15 44 3 15 6 30 7 45"/>
+  <path id="star" d="M-6.4 -72.9C-0.7 -80.1 10.5 -78.8 14.4 -70.6L23.1 -50.7C26.9 -42.1 34.1 -35.4 43 -32.1L63.2 -24.8 C71.8 -21.6 74 -10.4 67.3 -4.2L51.2 10.1C44.2 16.4 40 25.3 39.6 34.7L38.9 56.4 C38.5 65.5 28.7 70.9 20.8 66.6L2.1 55.7C-6.1 50.9 -15.9 49.7 -25 52.4L-45.8 58.3 C-54.6 60.7 -62.9 53.1 -61.1 44.1L-56.4 23.1C-54.4 13.8 -56.4 4.1 -61.8 -3.8L-73.9 -21.7 C-78.8 -29.3 -74.1 -39.5 -65.1 -40.6L-43.7 -43C-34.2 -43.8 -25.5 -48.5 -19.6 -55.9Z"/>
+  <g id="tick"><circle r="19" fill="#000" stroke="#fff" stroke-width="5"/><path d="M-7.5 .5L-2.5 5.5L7.5 -5.5" fill="none" stroke="#fff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/></g>
+  <g id="tile"><rect class="shade" x="-41" y="-41" width="82" height="82" rx="23.2"/><rect class="edge" x="-41" y="-41" width="82" height="82" rx="23.2"/></g>
+  <symbol id="yawn-icon" viewBox="0 0 512 512">
+    <rect width="512" height="512" rx="116"/>
+    <use fill="#fff" href="#pillow"/>
+    <path d="M128 310.9Q164.6 384 201.1 310.9M274.3 310.9Q310.9 384 347.4 310.9" fill="none" stroke="#000" stroke-width="36.6" stroke-linecap="round"/>
+    <path fill="#ff5d8f" stroke="#000" stroke-width="74" stroke-linejoin="round" paint-order="stroke" d="M397 61.5C401.4 55.9 409.5 54.9 415.2 59.3C416.8 60.6 418 62.1 418.9 64L428 84.8C432 93.9 439.5 101 448.9 104.4L470.2 112C476.8 114.5 480.2 122 477.8 128.6C477 130.5 475.9 132.3 474.4 133.6L457.5 148.8C450.1 155.3 445.7 164.6 445.4 174.5L444.7 197.3C444.3 204.4 438.3 209.9 431.1 209.6C429.1 209.5 427.3 208.9 425.6 208L405.9 196.5C397.3 191.5 387 190.3 377.5 193.1L355.6 199.3C348.8 201.2 341.7 197.2 339.8 190.3C339.3 188.4 339.2 186.4 339.6 184.5L344.5 162.3C346.6 152.5 344.5 142.4 338.8 134.1L326.1 115.3C322.3 109.3 323.9 101.3 329.9 97.4C331.6 96.4 333.4 95.7 335.4 95.4L358 93C367.8 92.1 377 87.1 383.2 79.4Z"/>
+  </symbol>
+  <symbol id="claude" viewBox="0 0 100 100"><image href="pictures/logo-claude.webp" width="100" height="100" clip-path="inset(0 round 23px)"/></symbol>
+  <symbol id="codex" viewBox="0 0 100 100"><image href="pictures/logo-codex.webp" width="100" height="100" clip-path="inset(0 round 23px)"/></symbol>
+  <symbol id="grokbuild" viewBox="0 0 100 100"><image href="pictures/logo-grokbuild.webp" width="100" height="100" clip-path="inset(0 round 23px)"/></symbol>
+  <symbol id="antigravity" viewBox="0 0 100 100"><image href="pictures/logo-antigravity.webp" width="100" height="100" clip-path="inset(0 round 23px)"/></symbol>
+  <symbol id="chatgpt" viewBox="0 0 100 100"><image href="pictures/logo-chatgpt.webp" width="100" height="100" clip-path="inset(0 round 23px)"/></symbol>
+  <symbol id="grokbot" viewBox="0 0 100 100"><image href="pictures/logo-grokbot.webp" width="100" height="100" clip-path="inset(0 round 23px)"/></symbol>
+  <symbol id="opencode" viewBox="0 0 100 100"><image href="pictures/logo-opencode.webp" width="100" height="100" clip-path="inset(0 round 23px)"/></symbol>
+  <symbol id="orca" viewBox="0 0 100 100"><image href="pictures/logo-orca.webp" width="100" height="100" clip-path="inset(0 round 23px)"/></symbol>
+  <symbol id="t3code" viewBox="0 0 100 100"><image href="pictures/logo-t3code.webp" width="100" height="100" clip-path="inset(0 round 23px)"/></symbol>
+  <symbol id="dots" viewBox="0 0 20 20" overflow="visible">
+    <use fill="#0d0d0d" href="#dots-shape"/>
+    <path d="M7.17188 7.89063c0.60937 0 1.1875 0.21875 1.625 0.60937 0.14062 0.125 0.21875 0.3125 0.21875 0.5 0 0.35938-0.29688 0.65625-0.67188 0.65625-0.15625 0-0.3125-0.04687-0.4375-0.15625-0.1875-0.17187-0.4375-0.28125-0.73437-0.28125-0.0625 0-0.125 0.01563-0.20313 0.03125-0.35937 0.0625-0.65625 0.28125-0.79687 0.54688-0.125 0.23437-0.34375 0.35937-0.59375 0.35937-0.35938 0-0.65625-0.3125-0.65625-0.67187 0-0.10938 0.03125-0.21875 0.07812-0.3125 0.4375-0.79688 1.28125-1.28125 2.17188-1.28125z" fill="#fff"/>
+    <path d="M12.57813 6.6875c0.60937 0 1.1875 0.21875 1.625 0.60938 0.14062 0.125 0.21875 0.3125 0.21875 0.5 0 0.15625-0.0625 0.3125-0.17188 0.4375-0.125 0.14062-0.3125 0.21875-0.5 0.21875-0.15625 0-0.3125-0.04688-0.4375-0.15625-0.1875-0.17188-0.4375-0.28125-0.73437-0.28125-0.0625 0-0.125 0.01562-0.20313 0.03125-0.35937 0.0625-0.65625 0.28125-0.79687 0.54687-0.125 0.21875-0.35938 0.34375-0.59375 0.34375-0.35938 0-0.65625-0.29687-0.65625-0.65625 0-0.10937 0.03125-0.21875 0.07812-0.32812 0.4375-0.78125 1.28125-1.26563 2.17188-1.26563z" fill="#fff"/>
+  </symbol>
+  <symbol id="duet" viewBox="56 76 912 912" overflow="visible">
+    <use fill="#D97757" href="#duet-shape"/>
+    <path fill="#141413" fill-rule="evenodd" d="M682 691c-5-1-13-1-17-1-5-1-11-2-14-3-3-1-6-1-6-1-1 0-3-1-6-2-2-1-9-3-14-5-14-4-42-18-54-26-6-5-6-5-16 0-42 21-101 20-147 0-4-2-7-4-8-4-1 0-24-11-30-15-3-2-6-4-7-4-1 0-6-5-15-13-10-9-9-9-13-6-2 1-4 3-5 3-2 1-4 3-6 5-9 8-47 30-51 30 0 0-3 1-6 2-6 3-22 8-30 9-3 1-10 3-16 4-5 1-11 3-14 3-11 2-54 0-58-2-1 0-4-1-7-2-2 0-5-1-6-1-1-1-3-1-5-2-2 0-6-3-10-5-3-3-6-5-7-5-1 0-11-12-11-14 0 0-2-3-3-7-5-9-3-22 4-30 2-2 13-2 20-1 11 3 20 6 21 7 1 1 6 5 8 5 0 0 2 1 4 1 4 2 9 3 37 7 13 2 25 2 34-1 3-1 10-3 17-5 10-2 35-13 40-17 4-4 14-10 18-12 2-1 5-3 7-5 4-3 4-4-6-22-3-4-5-9-6-12 0-2-2-7-3-11-2-6-3-8-2-31 0-13 1-26 1-29 3-23 5-27 20-50 14-21 24-31 42-40 22-11 67 4 76 25 1 3 2 6 3 7 1 2 1 5 2 9 0 4 1 9 1 11 2 10 0 27-4 39-2 4-4 11-6 16-5 17-16 37-30 55-4 5-9 11-9 13-2 3-4 6-14 16-3 3-3 3 1 7 3 2 6 5 8 6 2 2 4 3 5 4 1 2 12 9 15 11 3 1 6 2 7 3 6 4 16 9 20 10 3 1 6 2 7 3 3 1 18 6 24 7 17 5 60 3 67-3 3-2 3-3-2-10-10-14-20-33-23-42-10-32-8-79 5-110 2-3 3-6 3-7 0 0 4-9 9-19 13-26 22-36 47-52 20-13 37-15 67-9 13 3 32 18 48 37 15 18 18 53 9 94-2 10-7 18-19 37-7 10-13 19-14 22-2 2-5 7-8 11-3 4-6 8-7 10-7 9-16 20-21 26-8 8-7 14 5 17 8 3 19 5 21 4 1 0 5 1 10 1 12 2 17 3 43 3 13 0 24 1 25 1 1 0 8-1 15-2 30-4 44-9 62-23 7-5 17-13 22-16 5-4 10-8 11-9 1-1 6-4 10-7 23-17 31-26 39-37 7-11 21-25 25-25 12-3 25 1 29 8 1 2 3 4 4 5 5 4 3 22-4 31-9 14-57 61-67 67-2 1-4 3-4 3-1 1-2 2-11 8-2 1-6 3-8 5-2 1-6 4-8 6-3 1-9 5-13 8-5 3-11 8-15 9-4 2-9 5-11 6-10 5-16 8-20 8-2 1-5 2-6 2-17 7-63 11-95 8m-97-101c9-3 24-15 34-29 2-3 5-7 6-8 1-2 6-8 11-15 4-7 11-17 14-21 6-9 9-19 8-27 0-1 0-18 0-23 0-16-4-31-12-41-10-13-36-21-50-15-8 3-28 16-31 20-6 8-15 27-20 44-6 18-6 18-7 38 0 18 0 20 2 28 5 15 12 29 21 41 1 1 3 3 4 5 5 6 10 6 20 3m-225-52c8-8 19-26 24-36 2-4 5-10 7-14 4-7 7-16 8-25 5-29 5-34 1-39-1-3-15-6-21-6-11 1-17 7-28 26-9 15-11 20-12 41-1 32-1 39 5 50 5 12 7 12 16 3"/>
+  </symbol>
+</defs></svg>
 <main>
-  <svg class="yawn" viewBox="0 37 690 281.5" role="img" aria-label="Yawn, a pillow with a star, asleep on a closed MacBook">
-    <defs><clipPath id="pillow"><path d="M267.1 116.8C274.9 116.7 291.3 116.3 297.4 120.6C301.5 123.6 308.8 136 312 140.9C322.8 157.6 316.6 162.2 314.3 180.3C310.6 208.9 333.7 230.1 362.4 224.2C379.6 220.6 384.5 214.7 401 223.8C415.6 231.9 427.5 239.2 445.1 232.7C458.2 227.8 468.3 212.4 472.9 245.6C478.3 283 459.5 304.9 468.7 332.7C473.2 346.5 484.7 359.2 473.8 374.2C463.4 388.5 447.1 382.7 431.6 383.5C401.5 385.1 366.6 403.6 337.6 414C280.8 434.3 239.8 434.3 181.1 425.8C150.8 421.3 128.2 417 98.2 426.5C86.8 430.1 75.7 431.8 66.6 421.7C50.6 403.7 72.8 389 59.2 356.2C51.4 337.3 43.5 327.9 39.6 305.8C32.3 265 53.9 243.5 42.4 212.9C37.7 200.3 27.8 188 38.2 173.9C48.7 159.6 64.9 165.4 80.4 164.5C110.6 162.9 145.8 144.3 174.9 133.9C205.4 123 234.7 117.2 267.1 116.8Z"/></clipPath><clipPath id="lid"><path d="M0 -60H690V276H0Z"/></clipPath><clipPath id="gap"><path d="M0 -60H690V264H0Z"/></clipPath></defs>
-    <g class="lying"><g transform="translate(181.2 24.2) scale(0.64) rotate(6 256 430)"><g class="sleeper">
-      <path fill="#fff" d="M267.1 116.8C274.9 116.7 291.3 116.3 297.4 120.6C301.5 123.6 308.8 136 312 140.9C322.8 157.6 316.6 162.2 314.3 180.3C310.6 208.9 333.7 230.1 362.4 224.2C379.6 220.6 384.5 214.7 401 223.8C415.6 231.9 427.5 239.2 445.1 232.7C458.2 227.8 468.3 212.4 472.9 245.6C478.3 283 459.5 304.9 468.7 332.7C473.2 346.5 484.7 359.2 473.8 374.2C463.4 388.5 447.1 382.7 431.6 383.5C401.5 385.1 366.6 403.6 337.6 414C280.8 434.3 239.8 434.3 181.1 425.8C150.8 421.3 128.2 417 98.2 426.5C86.8 430.1 75.7 431.8 66.6 421.7C50.6 403.7 72.8 389 59.2 356.2C51.4 337.3 43.5 327.9 39.6 305.8C32.3 265 53.9 243.5 42.4 212.9C37.7 200.3 27.8 188 38.2 173.9C48.7 159.6 64.9 165.4 80.4 164.5C110.6 162.9 145.8 144.3 174.9 133.9C205.4 123 234.7 117.2 267.1 116.8Z"/>
-      <path class="outline" clip-path="url(#pillow)" d="M66.6 421.7C50.6 403.7 72.8 389 59.2 356.2C51.4 337.3 43.5 327.9 39.6 305.8C32.3 265 53.9 243.5 42.4 212.9C37.7 200.3 27.8 188 38.2 173.9C48.7 159.6 64.9 165.4 80.4 164.5C110.6 162.9 145.8 144.3 174.9 133.9C205.4 123 234.7 117.2 267.1 116.8C274.9 116.7 291.3 116.3 297.4 120.6C301.5 123.6 308.8 136 312 140.9C322.8 157.6 316.6 162.2 314.3 180.3C310.6 208.9 333.7 230.1 362.4 224.2C379.6 220.6 384.5 214.7 401 223.8C415.6 231.9 427.5 239.2 445.1 232.7C458.2 227.8 468.3 212.4 472.9 245.6C478.3 283 459.5 304.9 468.7 332.7C473.2 346.5 484.7 359.2 473.8 374.2"/>
-      <path class="shut" d="M119.3 326.6C137.5 354.4 174.6 362.1 202.3 344C213.4 336.7 221.8 326 226.1 313.5C229.5 303.2 224.1 292.1 213.8 288.6C203.5 285.2 192.4 290.6 188.9 300.9C185.2 311.6 173.5 317.3 162.8 313.5C158.5 312 154.7 309.2 152.3 305.3C146.4 296.3 134.2 293.7 125.1 299.5C116 305.4 113.4 317.5 119.3 326.6ZM260.7 309.3C278.9 337 316.1 344.8 343.8 326.6C354.8 319.4 363.2 308.7 367.6 296.2C371.1 285.9 365.5 274.8 355.3 271.3C345 267.7 333.9 273.3 330.4 283.6C326.7 294.3 314.9 300 304.2 296.2C299.9 294.7 296.2 291.8 293.7 288C287.8 278.9 275.7 276.2 266.6 282.2C257.5 288.1 254.8 300.2 260.7 309.3Z"/>
-      <g class="open"><g style="transform-origin: 243px 312px">
-        <g transform="translate(174 322) rotate(-7)" stroke="#000" stroke-width="34" stroke-linejoin="round"><path d="M-16 0C-16 37 16 37 16 0C16 -37 -16 -37 -16 0Z"/><circle fill="#fff" stroke="none" cx="8" cy="-16" r="11"/></g>
-        <g transform="translate(313 302) rotate(-7)" stroke="#000" stroke-width="34" stroke-linejoin="round"><path d="M-16 0C-16 37 16 37 16 0C16 -37 -16 -37 -16 0Z"/><circle fill="#fff" stroke="none" cx="8" cy="-16" r="11"/></g>
-      </g></g>
-      <path class="star" d="M397 61.5C401.4 55.9 409.5 54.9 415.2 59.3C416.8 60.6 418 62.1 418.9 64L428 84.8C432 93.9 439.5 101 448.9 104.4L470.2 112C476.8 114.5 480.2 122 477.8 128.6C477 130.5 475.9 132.3 474.4 133.6L457.5 148.8C450.1 155.3 445.7 164.6 445.4 174.5L444.7 197.3C444.3 204.4 438.3 209.9 431.1 209.6C429.1 209.5 427.3 208.9 425.6 208L405.9 196.5C397.3 191.5 387 190.3 377.5 193.1L355.6 199.3C348.8 201.2 341.7 197.2 339.8 190.3C339.3 188.4 339.2 186.4 339.6 184.5L344.5 162.3C346.6 152.5 344.5 142.4 338.8 134.1L326.1 115.3C322.3 109.3 323.9 101.3 329.9 97.4C331.6 96.4 333.4 95.7 335.4 95.4L358 93C367.8 92.1 377 87.1 383.2 79.4Z"/>
-    </g></g></g>
-    <g class="mac">
-      <path d="M12 270H678A12 12 0 0 1 690 282V285H0V282A12 12 0 0 1 12 270Z"/>
-      <path d="M0 288.5H291Q293 295.5 301 295.5H389Q397 295.5 399 288.5H690V293.5A22 22 0 0 1 668 315.5H22A22 22 0 0 1 0 293.5Z"/>
-      <path d="M46 314.5H114L108 318.5H52ZM576 314.5H644L638 318.5H582Z"/>
+<section class="first">
+  <div class="wide">
+    <div class="name"><svg viewBox="0 0 512 512" aria-hidden="true"><use href="#yawn-icon"/></svg>Yawn</div>
+    <div class="words">
+      <h1>Vibe code anywhere, anytime</h1>
+      <p>Yawn is a Mac app that wakes up your closed MacBook when you open Claude or ChatGPT on your iPhone, or when your agents need it, so you can keep vibe coding.</p>
+      <div class="install">
+        <code>curl -fsSL <span>https://getyawn.dev/install | bash</span></code>
+        <button class="copy" type="button" aria-live="polite">Copy</button>
+      </div>
+      <div class="links">
+        <button class="send" type="button">
+          <svg viewBox="0 0 16 20" aria-hidden="true"><path d="M4.5 7.5H1.5V18.5H14.5V7.5H11.5M8 13V1.5M4.5 5L8 1.5L11.5 5"/></svg>Send to my Mac
+        </button>
+        <a class="download" href="https://github.com/starlit-sh/yawn/releases/latest">Download</a>
+        <a class="github" href="https://github.com/starlit-sh/yawn">GitHub</a>
+      </div>
+    </div>
+  </div>
+  <svg class="scene" viewBox="0 0 820 900" preserveAspectRatio="xMidYMin slice" role="img" aria-label="A closed MacBook covered in stickers, with an iPhone beside it. Yawn’s sticker has its eyes open while the Mac is awake and closed while it sleeps.">
+    <!-- The closed MacBook, seen from above. The lid is 900 x 637, and 0, 0 is its middle. -->
+    <g id="lid">
+      <rect x="-451.5" y="-320" width="903" height="671.4" rx="41.5" fill="#7d8089"/>
+      <rect x="-450" y="-318.5" width="900" height="668.4" rx="40" fill="#b2b6bf"/>
+      <rect x="-450" y="-318.5" width="900" height="652.4" rx="40" fill="#24262d"/>
+      <rect x="-450" y="-318.5" width="900" height="649" rx="40" fill="#b2b6bf"/>
+      <path d="M-80 332.9H80L70 340.9H-70Z" fill="#24262d"/>
+      <rect x="-450" y="-318.5" width="900" height="637" rx="40" class="metal"/>
+      <!-- The stickers. Every agent here is also in "Works with" below. -->
+      <g class="all">
+        <g class="sticker" data-name="antigravity" data-x="58" data-y="-232" transform="translate(58 -232)">
+          <g class="under"><g transform="rotate(-6)"><rect class="shade" x="-54" y="-54" width="108" height="108" rx="29.2"/></g></g>
+          <g class="body"><g transform="rotate(-6)">
+            <rect class="edge" x="-54" y="-54" width="108" height="108" rx="29.2"/>
+            <use href="#antigravity" x="-46" y="-46" width="92" height="92"/>
+          </g></g>
+        </g>
+        <g class="sticker" data-name="codex" data-x="-128" data-y="-206" transform="translate(-128 -206)">
+          <g class="under"><g transform="rotate(9)"><rect class="shade" x="-69" y="-69" width="138" height="138" rx="36.1"/></g></g>
+          <g class="body"><g transform="rotate(9)">
+            <rect class="edge" x="-69" y="-69" width="138" height="138" rx="36.1"/>
+            <use href="#codex" x="-61" y="-61" width="122" height="122"/>
+            <rect class="ring" x="-65" y="-65" width="130" height="130" rx="32.1" pathLength="100"/>
+            <g transform="translate(59 -59)"><g class="tick"><use href="#tick"/></g></g>
+          </g></g>
+        </g>
+        <g class="sticker" data-name="claude" data-x="-318" data-y="-176" transform="translate(-318 -176)">
+          <g class="under"><g transform="rotate(-8)"><rect class="shade" x="-81" y="-81" width="162" height="162" rx="41.6"/></g></g>
+          <g class="body"><g transform="rotate(-8)">
+            <rect class="edge" x="-81" y="-81" width="162" height="162" rx="41.6"/>
+            <use href="#claude" x="-73" y="-73" width="146" height="146"/>
+            <rect class="ring" x="-77" y="-77" width="154" height="154" rx="37.6" pathLength="100"/>
+            <g transform="translate(71 -71)"><g class="tick"><use href="#tick"/></g></g>
+          </g></g>
+        </g>
+        <g class="sticker" data-name="duet" data-x="206" data-y="-200" transform="translate(206 -200)">
+          <g class="under"><g transform="rotate(8)"><use class="shade" transform="scale(0.136) translate(-512 -532)" stroke-width="132.387" stroke-linejoin="round" href="#duet-shape"/></g></g>
+          <g class="body"><g transform="rotate(8)">
+            <use class="edge" transform="scale(0.136) translate(-512 -532)" stroke-width="132.387" stroke-linejoin="round" href="#duet-shape"/>
+            <use href="#duet" x="-62" y="-62" width="124" height="124"/>
+          </g></g>
+        </g>
+        <g class="sticker" data-name="orca" data-x="346" data-y="-214" transform="translate(346 -214)">
+          <g class="under"><g transform="rotate(14)"><rect class="shade" x="-46" y="-46" width="92" height="92" rx="25.5"/></g></g>
+          <g class="body"><g transform="rotate(14)">
+            <rect class="edge" x="-46" y="-46" width="92" height="92" rx="25.5"/>
+            <use href="#orca" x="-38" y="-38" width="76" height="76"/>
+          </g></g>
+        </g>
+        <g class="sticker" data-name="grokbuild" data-x="-146" data-y="222" transform="translate(-146 222)">
+          <g class="under"><g transform="rotate(9)"><rect class="shade" x="-54" y="-54" width="108" height="108" rx="29.2"/></g></g>
+          <g class="body"><g transform="rotate(9)">
+            <rect class="edge" x="-54" y="-54" width="108" height="108" rx="29.2"/>
+            <use href="#grokbuild" x="-46" y="-46" width="92" height="92"/>
+          </g></g>
+        </g>
+        <g class="sticker" data-name="dots" data-x="236" data-y="200" transform="translate(236 200)">
+          <g class="under"><g transform="rotate(-9)"><use class="shade" transform="scale(6.2) translate(-10 -10)" stroke-width="2.903" stroke-linejoin="round" href="#dots-shape"/></g></g>
+          <g class="body"><g transform="rotate(-9)">
+            <use class="edge" transform="scale(6.2) translate(-10 -10)" stroke-width="2.903" stroke-linejoin="round" href="#dots-shape"/>
+            <use href="#dots" x="-62" y="-62" width="124" height="124"/>
+          </g></g>
+        </g>
+        <g class="sticker" data-name="grokbot" data-x="263" data-y="6" transform="translate(263 6)">
+          <g class="under"><g transform="rotate(-6)"><rect class="shade" x="-73" y="-73" width="146" height="146" rx="37.9"/></g></g>
+          <g class="body"><g transform="rotate(-6)">
+            <rect class="edge" x="-73" y="-73" width="146" height="146" rx="37.9"/>
+            <use href="#grokbot" x="-65" y="-65" width="130" height="130"/>
+            <rect class="ring" x="-69" y="-69" width="138" height="138" rx="33.9" pathLength="100"/>
+            <g transform="translate(63 -63)"><g class="tick"><use href="#tick"/></g></g>
+          </g></g>
+        </g>
+        <g class="sticker" data-name="t3code" data-x="96" data-y="228" transform="translate(96 228)">
+          <g class="under"><g transform="rotate(10)"><rect class="shade" x="-48" y="-48" width="96" height="96" rx="26.4"/></g></g>
+          <g class="body"><g transform="rotate(10)">
+            <rect class="edge" x="-48" y="-48" width="96" height="96" rx="26.4"/>
+            <use href="#t3code" x="-40" y="-40" width="80" height="80"/>
+          </g></g>
+        </g>
+        <g class="sticker" data-name="opencode" data-x="-22" data-y="236" transform="translate(-22 236)">
+          <g class="under"><g transform="rotate(-9)"><rect class="shade" x="-50" y="-50" width="100" height="100" rx="27.3"/></g></g>
+          <g class="body"><g transform="rotate(-9)">
+            <rect class="edge" x="-50" y="-50" width="100" height="100" rx="27.3"/>
+            <use href="#opencode" x="-42" y="-42" width="84" height="84"/>
+          </g></g>
+        </g>
+        <!-- Yawn itself, its eyes are drawn by the script -->
+        <g class="sticker yawn" data-name="yawn" data-x="-32" data-y="6" transform="translate(-32 6)">
+          <g class="under">
+            <g transform="scale(0.66) translate(-262 -275)">
+              <use class="shade" stroke-width="84" stroke-linejoin="round" href="#pillow"/>
+              <g transform="translate(395 156)"><g class="star"><use class="shade" stroke-width="84" stroke-linejoin="round" href="#star"/></g></g>
+            </g>
+          </g>
+          <g class="body">
+            <g class="face">
+              <g transform="scale(0.66) translate(-262 -275)">
+                <use class="edge" stroke-width="84" stroke-linejoin="round" href="#pillow"/>
+                <g transform="translate(395 156)"><g class="star"><use class="edge" stroke-width="84" stroke-linejoin="round" href="#star"/></g></g>
+                <use fill="#fff" stroke="#000" stroke-width="34" stroke-linejoin="round" paint-order="stroke" href="#pillow"/>
+                <g transform="translate(395 156)">
+                  <g class="star">
+                    <use fill="var(--star)" stroke="#000" stroke-width="34" stroke-linejoin="round" paint-order="stroke" href="#star"/>
+                  </g>
+                </g>
+                <g transform="translate(176 320) rotate(-7)">
+                  <g class="eye">
+                    <path stroke="#000" stroke-width="36" stroke-linejoin="round" d="M-38 0C-27.36 30 27.36 30 38 0C27.36 30 -27.36 30 -38 0Z"/>
+                    <circle cx="8" cy="-16" r="11" fill="#fff" opacity="0"/>
+                  </g>
+                </g>
+                <g transform="translate(310 303) rotate(-7)">
+                  <g class="eye">
+                    <path stroke="#000" stroke-width="36" stroke-linejoin="round" d="M-38 0C-27.36 30 27.36 30 38 0C27.36 30 -27.36 30 -38 0Z"/>
+                    <circle cx="8" cy="-16" r="11" fill="#fff" opacity="0"/>
+                  </g>
+                </g>
+              </g>
+            </g>
+          </g>
+        </g>
+      </g>
+      <rect class="dark" x="-451.5" y="-320" width="903" height="671.4" rx="41.5"/>
+    </g>
+    <!-- The iPhone in the same scale: its home screen, the app that opens, the lock screen -->
+    <g id="phone">
+      <rect class="cast" x="-95" y="-203" width="207" height="432" rx="37"/>
+      <rect x="-103.5" y="-216" width="207" height="432" rx="37" fill="#8d8f96"/>
+      <rect x="-101.2" y="-213.7" width="202.4" height="427.4" rx="35" fill="#000"/>
+      <clipPath id="glass"><rect x="-96" y="-209" width="192" height="418" rx="29.7"/></clipPath>
+      <g clip-path="url(#glass)">
+        <rect x="-96" y="-209" width="192" height="418" fill="#ff5d8f"/>
+        <use transform="translate(34 92) rotate(8) scale(1.75)" fill="#ff7fa7" href="#star"/>
+        <g class="home">
+          <g class="app" data-app="0" transform="translate(-40 -112)">
+            <g class="press"><use href="#claude" x="-29" y="-29" width="58" height="58"/></g>
+          </g>
+          <g class="app" data-app="1" transform="translate(40 -112)">
+            <g class="press"><use href="#chatgpt" x="-29" y="-29" width="58" height="58"/></g>
+          </g>
+          <g class="label"><text x="-40" y="-67">Claude</text><text x="40" y="-67">ChatGPT</text></g>
+          <g class="app" data-app="2" transform="translate(0 -8)">
+            <g class="press">
+              <rect x="-70" y="-36" width="140" height="72" rx="20" fill="#fff"/>
+              <text class="wake" x="-55" y="21">Wake Mac</text>
+              <use href="#yawn-icon" x="-56" y="-25" width="26" height="26"/>
+            </g>
+          </g>
+        </g>
+        <g class="open">
+          <rect class="paper" x="-96" y="-209" width="192" height="418" rx="29.7"/>
+          <g class="chat">
+            <g class="mine">
+              <rect x="-66" y="-146" width="150" height="58" rx="20"/>
+              <text x="-50" y="-122">fix the login</text>
+              <text x="-50" y="-102">button</text>
+            </g>
+            <g class="reply">
+              <g class="mark0">
+                <g transform="translate(-70 -55) scale(.25) translate(-47 -47)">
+                  <path fill="#d97757" d="M18.7657 62.4437L37.1822 52.1167L37.4857 51.2122L37.1822 50.7085H36.2715L33.1852 50.5208L22.6615 50.2391L13.5545 49.8636L4.70044 49.3942L2.47428 48.9248L0.399902 46.1553L0.602281 44.794L2.47428 43.5266L5.15579 43.7613L11.0754 44.1837L19.98 44.794L26.4055 45.1695L35.9679 46.1553H37.4857L37.6881 45.545L37.1822 45.1695L36.7774 44.794L27.5692 38.5508L17.6021 31.9791L12.3908 28.1769L9.60812 26.2524L8.19147 24.4686L7.58433 20.5256L10.1141 17.7091L13.5545 17.9438L14.4146 18.1785L17.9056 20.8542L25.343 26.6279L35.0572 33.7629L36.4739 34.9364L37.0443 34.5514L37.1316 34.2792L36.4739 33.1996L31.212 23.6706L25.596 13.9539L23.0663 9.91695L22.4086 7.52296C22.1538 6.51831 22.0038 5.68714 22.0038 4.65957L24.8877 0.716544L26.5067 0.200195L30.4025 0.716544L32.0215 2.12477L34.4501 7.66379L38.3458 16.3478L44.4172 28.1769L46.188 31.6975L47.1493 34.9364L47.5035 35.9222H48.1106V35.3589L48.6166 28.6933L49.5273 20.5256L50.438 10.0108L50.7415 7.05356L52.2088 3.48605L55.1433 1.56148L57.42 2.64112L59.292 5.31674L59.039 7.05356L57.926 14.2824L55.7504 25.5952L54.3337 33.1996H55.1433L56.1046 32.2138L59.9497 27.1442L66.3752 19.0704L69.2085 15.8784L72.5478 12.3579L74.6728 10.668H78.7203L81.6548 15.0804L80.3394 19.6337L76.1906 24.8911L72.7502 29.3504L67.8172 35.9595L64.7562 41.2734L65.0307 41.7118L65.7681 41.6489L76.8989 39.255L82.9197 38.1753L90.1041 36.9549L93.3422 38.457L93.6963 40.006L92.4315 43.151L84.7411 45.0287L75.7353 46.8594L62.3244 50.0164L62.1759 50.1358L62.3512 50.3958L68.399 50.9432L70.9794 51.084H77.3037L89.0922 51.9759L92.1785 53.9944L93.9999 56.4822L93.6963 58.4068L88.9404 60.8008L82.5655 59.2987L67.6401 55.7312L62.5301 54.4638H61.8217V54.8862L66.0717 59.064L73.9139 66.1051L83.6786 75.2116L84.1845 77.4648L82.9197 79.2485L81.6042 79.0608L73.0032 72.5829L69.6639 69.6726L62.1759 63.3356H61.67V63.9928L63.3902 66.5276L72.5478 80.2812L73.0032 84.5059L72.3454 85.8672L69.9675 86.7121L67.3871 86.2427L61.9735 78.6852L56.4587 70.2359L52.0064 62.6315L51.4687 62.971L48.8189 91.2654L47.6047 92.7206L44.7714 93.8002L42.3934 92.0164L41.1286 89.1061L42.3934 83.3324L43.9113 75.8219L45.1255 69.8604L46.2386 62.4437L46.9184 59.9661L46.8583 59.8003L46.3153 59.8916L40.7238 67.5603L32.2239 79.0608L25.4948 86.2427L23.8758 86.8999L21.0931 85.4447L21.3461 82.863L22.9145 80.5629L32.2239 68.7338L37.8399 61.3641L41.4594 57.1337L41.4242 56.5218L41.2244 56.5048L16.489 72.6299L12.0873 73.1932L10.1647 71.4094L10.4176 68.4991L11.3283 67.5603L18.7657 62.4437Z"/>
+                </g>
+              </g>
+              <g class="mark1"><use href="#chatgpt" x="-84" y="-69" width="28" height="28"/></g>
+              <text class="says" x="-50" y="-49">On it.</text>
+            </g>
+            <g class="step">
+              <g transform="translate(-70 -18)">
+                <circle class="wheel" r="8" fill="none" stroke="#ff5d8f" stroke-width="3" stroke-linecap="round" stroke-dasharray="17 40"/>
+                <g class="ok">
+                  <circle r="9.5"/>
+                  <path d="M-4 .3L-1.3 3L4.2 -2.8" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+                </g>
+              </g>
+              <text class="small" x="-52" y="-13">LoginButton.tsx</text>
+            </g>
+            <g class="fixed"><text class="says" x="-80" y="27">Done. The button</text><text class="says" x="-80" y="48">works again.</text></g>
+          </g>
+          <g class="field">
+            <rect x="-82" y="150" width="164" height="40" rx="20"/>
+            <circle cx="62" cy="170" r="13"/>
+            <path d="M62 176V164.5M57.5 169L62 164.5L66.5 169"/>
+          </g>
+        </g>
+        <g class="time"><text x="-62" y="-188.5">9:41</text></g>
+        <g class="lock">
+          <g class="slide">
+            <rect x="-96" y="-209" width="192" height="418" fill="#ff5d8f"/>
+            <use transform="translate(34 92) rotate(8) scale(1.75)" fill="#ff7fa7" href="#star"/>
+            <text x="0" y="-112">9:41</text>
+            <circle cx="-62" cy="168" r="18"/>
+            <circle cx="62" cy="168" r="18"/>
+            <path d="M-65 159H-59V162L-61 165.5V177H-63V165.5L-65 162Z" fill="#fff"/>
+            <path d="M53.5 163.5H57.5L59.5 160.5H64.5L66.5 163.5H70.5V175H53.5Z" fill="#fff"/>
+            <circle cx="62" cy="169" r="3.2" class="lens"/>
+          </g>
+          <rect class="dim" x="-96" y="-209" width="192" height="418"/>
+        </g>
+        <rect x="-30" y="-202.3" width="60" height="17.7" rx="8.85" fill="#000"/>
+      </g>
+      <g class="finger"><circle r="21" fill="#000" fill-opacity=".28" stroke="#fff" stroke-width="3"/></g>
     </g>
   </svg>
-  <h1>Vibe code anywhere, anytime</h1>
-  <p class="what">Yawn is a Mac app that wakes up your closed MacBook when you open <span class="names or">
-    <span><img src="pictures/logo-claude.png" width="84" height="84" alt="">Claude</span>
-    <span><img src="pictures/logo-chatgpt.png" width="84" height="84" alt="">ChatGPT</span>
-  </span> on your iPhone, or when your agents need it, so you can keep vibe coding.</p>
-  <div class="get">
-    <div class="install"><code>curl -fsSL <span>https://getyawn.dev/install | bash</span></code><button aria-live="polite">Copy</button></div>
-    <a class="button download" href="https://github.com/starlit-sh/yawn/releases/latest">Download</a>
-    <a class="button github" href="https://github.com/starlit-sh/yawn">GitHub</a>
-  </div>
-
-  <section class="first">
-    <p>Yawn sits in the menu bar and says why your Mac is awake.</p>
-    <div class="desk">
-      <div class="bar" aria-hidden="true"><i></i>
-        <svg class="battery" style="--w: 22.9" viewBox="0 0 25 12"><path fill="none" stroke="currentcolor" opacity=".45" d="M3.5 .5h15a3 3 0 0 1 3 3v5a3 3 0 0 1-3 3h-15a3 3 0 0 1-3-3v-5a3 3 0 0 1 3-3Z"/><path opacity=".5" d="M23 4c1.8.6 1.8 3.4 0 4Z"/><rect x="2" y="2" width="15" height="8" rx="1.7"/></svg>
-        <svg style="--w: 15.7" viewBox="0 0 16 11.4"><path fill="none" stroke="currentcolor" stroke-width="1.9" stroke-linecap="round" d="M1 4.1a10.2 10.2 0 0 1 14 0M3.8 6.9a6.3 6.3 0 0 1 8.4 0"/><path stroke="currentcolor" stroke-width=".8" stroke-linejoin="round" d="M8 10.9 6.3 9.2a2.6 2.6 0 0 1 3.4 0Z"/></svg>
-        <svg style="--w: 12.3" viewBox="0 0 12 12.8"><rect x=".6" y=".6" width="10.8" height="5" rx="2.5" fill="none" stroke="currentcolor" stroke-width="1.2"/><circle cx="3.3" cy="3.1" r="1.4"/><path d="M2.8 7.2h6.4a2.8 2.8 0 0 1 0 5.6H2.8a2.8 2.8 0 0 1 0-5.6Zm6.3 1.1a1.7 1.7 0 1 0 0 3.4 1.7 1.7 0 0 0 0-3.4Z"/></svg>
-        <span>Tue&ensp;3:08 PM</span>
+  <div class="said">
+    <ol>
+      <li><h2>Wake it up from your iPhone</h2><p>Open Claude or ChatGPT, or press the Wake&nbsp;Mac shortcut.</p></li>
+      <li><h2>Your agents can wake it up too</h2></li>
+      <li><h2>It stays awake while your agents are working</h2><p>Even with the lid closed.</p></li>
+      <li><h2>It goes back to sleep when your agents are done</h2></li>
+    </ol>
+    <div class="play">
+      <button class="pause" type="button" aria-label="Pause">
+        <svg viewBox="0 0 12 12" fill="currentColor"><path class="hold" d="M1.5 1h3v10h-3zM7.5 1h3v10h-3z"/><path class="go" d="M2.5 .8L11 6L2.5 11.2Z"/></svg>
+      </button>
+      <div class="dots">
+        <button type="button" aria-current="true" aria-label="Wake it up from your iPhone"></button>
+        <button type="button" aria-label="Your agents can wake it up too"></button>
+        <button type="button" aria-label="It stays awake while your agents are working"></button>
+        <button type="button" aria-label="It goes back to sleep when your agents are done"></button>
       </div>
-      <picture>
-        <source media="(max-width: 640px) and (prefers-color-scheme: dark)" srcset="pictures/menu-phone-dark.png" width="1290" height="684">
-        <source media="(max-width: 640px)" srcset="pictures/menu-phone.png" width="1290" height="684">
-        <source media="(prefers-color-scheme: dark)" srcset="pictures/menu-dark.png" width="1260" height="502">
-        <img src="pictures/menu.png" width="1260" height="502" alt="Yawn’s menu: Your Mac is staying awake. Claude Code and Codex are working. Settings, Quit Yawn.">
-      </picture>
     </div>
-  </section>
+  </div>
+</section>
 
-  <section>
-    <h2>From your iPhone</h2>
-    <p>Setup adds a shortcut called Wake Mac to your iPhone. Tapping it wakes your Mac. Turn on its automation, and opening <span class="names or">
-      <span>Claude</span>
-      <span>ChatGPT</span>
-    </span> wakes it too, if you have iOS&nbsp;27 and macOS&nbsp;27. Your iPhone can be anywhere, your Mac has to be on Wi-Fi.</p>
-    <div class="window">
-      <svg class="lights" viewBox="0 0 60 14" aria-hidden="true"><circle cx="7" cy="7" r="7" fill="#ff5f57"/><circle cx="30" cy="7" r="7" fill="#febc2e"/><circle cx="53" cy="7" r="7" fill="var(--desk)"/></svg>
-      <picture>
-        <source media="(max-width: 640px) and (prefers-color-scheme: dark)" srcset="pictures/iphone-phone-dark.png" width="1080" height="1011">
-        <source media="(max-width: 640px)" srcset="pictures/iphone-phone.png" width="1080" height="1011">
-        <source media="(prefers-color-scheme: dark)" srcset="pictures/iphone-dark.png" width="1440" height="947">
-        <img src="pictures/iphone.png" width="1440" height="947" loading="lazy" alt="Yawn’s setup shows an iPhone with its automations. Wake Mac is turned on there.">
-      </picture>
-    </div>
-  </section>
-
-  <section>
-    <h2>By your agents</h2>
-    <p>Connect your agents once in Settings. After that <span class="names">
-      <span><img src="pictures/logo-dots.svg" width="84" height="84" alt="">Dots</span>
-      <span><img src="pictures/logo-grokbot.png" width="84" height="84" alt="">Grok&nbsp;Bot</span>
-      <span><img src="pictures/logo-duet.svg" width="84" height="84" alt="">Duet</span>
-    </span> can wake your Mac.</p>
-    <div class="window">
-      <picture>
-        <source media="(max-width: 640px) and (prefers-color-scheme: dark)" srcset="pictures/agents-phone-dark.png" width="1080" height="746">
-        <source media="(max-width: 640px)" srcset="pictures/agents-phone.png" width="1080" height="746">
-        <source media="(prefers-color-scheme: dark)" srcset="pictures/agents-dark.png" width="1440" height="468">
-        <img src="pictures/agents.png" width="1440" height="468" loading="lazy" alt="Yawn asks: Let Claude wake this Mac? It can wake your Mac up to 12 times a day, for 15 minutes each. It can’t do anything else. Only allow this if you just connected it at claude.ai. Allow, Don’t Allow.">
-      </picture>
-    </div>
-  </section>
-
-  <section>
-    <h2>With the lid closed</h2>
-    <p>Your Mac stays awake while an agent works and for 5 minutes after it stops. Then it really goes to sleep. It also goes to sleep when the battery drops to 20% or the Mac gets very hot, even if an agent is still working.</p>
-    <div class="window">
-      <picture>
-        <source media="(max-width: 640px) and (prefers-color-scheme: dark)" srcset="pictures/settings-phone-dark.png" width="1080" height="622">
-        <source media="(max-width: 640px)" srcset="pictures/settings-phone.png" width="1080" height="622">
-        <source media="(prefers-color-scheme: dark)" srcset="pictures/settings-dark.png" width="1440" height="517">
-        <img src="pictures/settings.png" width="1440" height="517" loading="lazy" alt="Yawn’s settings: Let it sleep anyway when the battery drops to 20% or the Mac gets very hot. The battery limit counts when unplugged. At 10%, or as soon as it gets this hot, your Mac may sleep even on the charger.">
-      </picture>
-    </div>
-  </section>
-
-  <section>
+<section class="wide">
+  <div class="sheet">
     <h2>Works with</h2>
-    <ul class="works">
-      <li><img src="pictures/logo-claude.png" width="84" height="84" alt="">Claude Code</li>
-      <li><img src="pictures/logo-codex.png" width="84" height="84" alt="">Codex</li>
-      <li><img src="pictures/logo-grokbuild.png" width="84" height="84" alt="">Grok Build</li>
-      <li><img src="pictures/logo-antigravity.png" width="84" height="84" alt="">Antigravity</li>
-      <li><img src="pictures/logo-opencode.png" width="84" height="84" alt="">OpenCode</li>
-      <li><img src="pictures/logo-t3code.png" width="84" height="84" alt="">T3 Code</li>
-      <li><img src="pictures/logo-orca.png" width="84" height="84" alt="">Orca</li>
-      <li><img src="pictures/logo-dots.svg" width="84" height="84" alt="">Dots</li>
-      <li><img src="pictures/logo-grokbot.png" width="84" height="84" alt="">Grok Bot</li>
-      <li><img src="pictures/logo-duet.svg" width="84" height="84" alt="">Duet</li>
+    <ul>
+      <li><svg viewBox="-42 -42 84 84" aria-hidden="true"><use href="#tile"/><use href="#claude" x="-33" y="-33" width="66" height="66"/></svg>Claude Code</li>
+      <li><svg viewBox="-42 -42 84 84" aria-hidden="true"><use href="#tile"/><use href="#codex" x="-33" y="-33" width="66" height="66"/></svg>Codex</li>
+      <li><svg viewBox="-42 -42 84 84" aria-hidden="true"><use href="#tile"/><use href="#grokbuild" x="-33" y="-33" width="66" height="66"/></svg>Grok Build</li>
+      <li><svg viewBox="-42 -42 84 84" aria-hidden="true"><use href="#tile"/><use href="#antigravity" x="-33" y="-33" width="66" height="66"/></svg>Antigravity</li>
+      <li><svg viewBox="-42 -42 84 84" aria-hidden="true"><use href="#tile"/><use href="#opencode" x="-33" y="-33" width="66" height="66"/></svg>OpenCode</li>
+      <li><svg viewBox="-42 -42 84 84" aria-hidden="true"><use href="#tile"/><use href="#t3code" x="-33" y="-33" width="66" height="66"/></svg>T3 Code</li>
+      <li><svg viewBox="-42 -42 84 84" aria-hidden="true"><use href="#tile"/><use href="#orca" x="-33" y="-33" width="66" height="66"/></svg>Orca</li>
+      <li><svg viewBox="-42 -42 84 84" aria-hidden="true"><use class="shade" transform="scale(3.6) translate(-10 -10)" stroke-width="5" stroke-linejoin="round" href="#dots-shape"/><use class="edge" transform="scale(3.6) translate(-10 -10)" stroke-width="5" stroke-linejoin="round" href="#dots-shape"/><use href="#dots" x="-36" y="-36" width="72" height="72"/></svg>Dots</li>
+      <li><svg viewBox="-42 -42 84 84" aria-hidden="true"><use href="#tile"/><use href="#grokbot" x="-33" y="-33" width="66" height="66"/></svg>Grok Bot</li>
+      <li><svg viewBox="-42 -42 84 84" aria-hidden="true"><use class="shade" transform="scale(0.0789) translate(-512 -532)" stroke-width="228" stroke-linejoin="round" href="#duet-shape"/><use class="edge" transform="scale(0.0789) translate(-512 -532)" stroke-width="228" stroke-linejoin="round" href="#duet-shape"/><use href="#duet" x="-36" y="-36" width="72" height="72"/></svg>Duet</li>
     </ul>
-  </section>
+  </div>
+</section>
 </main>
+<!-- The logos on this page belong to their owners and are not covered by the MIT License. -->
 
-<footer>
+<footer class="wide">
+  <p>Waking up your Mac by opening Claude or ChatGPT requires iOS&nbsp;27 and macOS&nbsp;27.</p>
   <p>Free and open source. macOS&nbsp;15 or newer. Made by <a href="https://starlit.sh">starlit.sh</a></p>
   <p>All names and logos belong to their owners. Yawn is not affiliated with them.</p>
 </footer>
 
 <script>
 "use strict";
-const copy = document.querySelector("button"), line = document.querySelector("code");
-copy.addEventListener("click", async () => {
-  try {
-    await navigator.clipboard.writeText(line.textContent);
-  } catch {
-    return getSelection().selectAllChildren(line);  // Not allowed to copy. Command-C does it now.
-  }
-  copy.textContent = "Copied";
-  clearTimeout(copy.timer);
-  copy.timer = setTimeout(() => copy.textContent = "Copy", 1600);
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+
+$(".copy").addEventListener("click", async e => {
+  const b = e.target, line = $("code");
+  try { await navigator.clipboard.writeText(line.textContent) } catch { return getSelection().selectAllChildren(line) }
+  b.textContent = "Copied";
+  clearTimeout(b.timer);
+  b.timer = setTimeout(() => b.textContent = "Copy", 1600);
 });
+
+// A spring from 0 to 1: [how long one swing takes, how much it's held back]
+const MOVE = [.42, .82], SOFT = [.6, 1], OUT = [.26, 1], POP = [.34, .6], EYE = [.26, .7], RAM = [.3, .75];
+const spring = ([r, z], t) => {
+  if (t <= 0) return 0;
+  if (t > 3) return 1;
+  const w = 2 * Math.PI / r;
+  if (z >= 1) return 1 - Math.exp(-w * t) * (1 + w * t);
+  const d = w * Math.sqrt(1 - z * z);
+  return 1 - Math.exp(-z * w * t) * (Math.cos(d * t) + z * w / d * Math.sin(d * t));
+};
+
+// The story, one loop. 1: somebody opens Claude (the next time ChatGPT) on the iPhone, the Mac wakes up, Claude does its work, the Mac sleeps again.
+// 2: an agent bumps into Yawn and wakes it up. 3: three agents work, the Mac stays awake. 4: they're done, it sleeps.
+const WAKER = "grokbot";  // the agent in 2
+const LOOP = 20, WAKE = [1.75, 9.35], SLEEP = [7.2, 15.8], START = [.9, 8, 11, 15.3], REST = [6.4, 10.4, 12.6, 18];
+const TEXT = [[-.5, 7.65], [7.9, 10.75], [11, 15.1], [15.35, 19.25]];
+const WORK = { [WAKER]: [[11.1, 12.9]], claude: [[3.6, 5.2], [11.3, 13.9]], codex: [[11.5, 14.8]] };
+const story = {
+  awake: [[WAKE[0], 1, MOVE], [SLEEP[0], 0, SOFT], [WAKE[1], 1, MOVE], [SLEEP[1], 0, SOFT]],
+  eyes: [[WAKE[0] + .06, 1, EYE], [SLEEP[0], 0, EYE], [WAKE[1] + .04, 1, EYE], [SLEEP[1], 0, EYE]],
+  tall: WAKE.flatMap(w => [[w - .06, .84, [.16, .9]], [w + .06, 1.13, [.24, .6]], [w + .22, 1, [.42, .4]]]).concat(SLEEP.map(s => [s, .95, [.5, .6]])),
+  star: WAKE.flatMap(w => [[w, -6, [.2, .8]], [w + .16, 0, [.44, .3]]]).concat(SLEEP.map(s => [s + .05, 4, [.5, .5]])),
+  lookX: [[WAKE[0], -1, MOVE], [3.8, -.9, MOVE], [5.4, -1, MOVE], [WAKE[1], 1, MOVE], [11.3, -.9, MOVE], [12.7, 1, MOVE], [13.7, -1, MOVE], [14.6, -.4, MOVE], [15.3, 0, MOVE], [19, -1, MOVE]],
+  lookY: [[WAKE[0], .6, MOVE], [3.8, -.8, MOVE], [5.4, .6, MOVE], [WAKE[1], .1, MOVE], [11.3, -.7, MOVE], [12.7, 0, MOVE], [13.7, -.7, MOVE], [14.6, -1, MOVE], [15.3, .3, MOVE], [19, .6, MOVE]],
+  nudge: [[WAKE[1] - .02, 1, [.18, .8]], [WAKE[1] + .16, 0, [.5, .45]]],
+  finger: [[.75, 1, OUT], [1.55, 0, OUT]], press: [[1.15, 1, [.2, 1]], [1.36, 0, MOVE]],
+  open: [[1.4, 1, [.44, .9]], [7.7, 0, OUT]], mine: [[2.4, 1, MOVE], [7.7, 0, OUT]], reply: [[3, 1, MOVE], [7.7, 0, OUT]],
+  step: [[3.6, 1, MOVE], [7.7, 0, OUT]], ok: [[5.2, 1, POP], [7.7, 0, OUT]], fixed: [[5.5, 1, MOVE], [7.7, 0, OUT]],
+  // the iPhone gets locked, its screen dims, and at the end somebody takes it up again
+  lock: [[7, 1, OUT], [19.9, 0, OUT]], dim: [[8.2, 1, SOFT], [19, 0, OUT]], slide: [[6.2, 0, OUT], [19.35, 1, [.7, 1]]],
+  // the agent: up, a step back, against Yawn, home again
+  ["lift " + WAKER]: [[8.2, 1, MOVE], [10.1, 0, POP]], ram: [[8.6, -.34, MOVE], [9.2, 1, RAM], [9.6, 0, [.6, .8]]],
+};
+for (const [n, times] of Object.entries(WORK)) for (const [from, to] of times) {
+  const add = (name, ...steps) => (story[name + " " + n] ??= []).push(...steps);
+  add("ring", [from, 1, OUT], [to, 0, OUT]);
+  add("tick", [to, 1, POP], [(to < 8 ? SLEEP[0] : SLEEP[1]) + .3, 0, OUT]);
+  add("lift", [from, .55, MOVE], [to, 0, POP]);
+}
+TEXT.forEach(([from, to], i) => story["text" + i] = [[(from + LOOP) % LOOP, 1, MOVE], [to, 0, OUT]]);
+for (const steps of Object.values(story)) steps.sort((a, b) => a[0] - b[0]);
+let now = REST[0], clock = 0, jumped = -9, left = {}, app = 0;
+const told = (name, t) => {
+  const steps = story[name], last = steps.at(-1)[1];
+  let v = last;
+  for (const loop of [-LOOP, 0]) {
+    let from = last;
+    for (const [at, to, s] of steps) { v += (to - from) * spring(s, t - at - loop); from = to }
+  }
+  return v;
+};
+const value = name => told(name,
+  now) + (left[name] ? left[name] * (1 - spring(MOVE, clock - jumped)) : 0);  // after a jump everything glides from where it was
+
+const n = x => Math.round(x * 100) / 100, held = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const css = (e, name, v) => { if ((e.was ??= {})[name] !== v) e.style[name] = e.was[name] = v };
+// closed the eye is a fat curve, opening lifts the upper lid until it's a tall oval
+const eye = o => {
+  o = held(o, 0, 1.15);
+  const h = 38 - 22 * o, low = 30 + 7 * o, up = low - 74 * o, s = h * (.72 + .28 * o);
+  return `M${n(-h)} 0C${n(-s)} ${n(low)} ${n(s)} ${n(low)} ${n(h)} 0C${n(s)} ${n(up)} ${n(-s)} ${n(up)} ${n(-h)} 0Z`
+};
+const stickers = $$(".sticker").map(g => ({ g, name: g.dataset.name, x: +g.dataset.x, y: +g.dataset.y,
+  under: g.querySelector(".under"), body: g.querySelector(".body"), ring: g.querySelector(".ring"), tick: g.querySelector(".tick"),
+  dx: 0, dy: 0, up: 0, hop: -9 }));
+const yawn = stickers.find(s => s.name === "yawn"), waker = stickers.find(s => s.name === WAKER);
+const el = { dark: $(".dark"), face: $(".face"), eyes: $$(".eye"), star: $$(".star"), time: $(".time"), lock: $(".lock"),
+  slide: $(".slide"), dim: $(".dim"), step: $(".step"), fixed: $(".fixed"), ok: $(".ok"), wheel: $(".wheel"), texts: $$(".said li"),
+  dots: $$(".dots button"), open: $(".open"), mine: $(".mine"), reply: $(".reply"), finger: $(".finger"),
+  marks: [$(".mark0"), $(".mark1")], apps: $$(".app"), paper: $(".paper") };
+const spots = [[-40, -112], [40, -112], [0, -8]];
+
+function draw() {
+  const awake = value("awake"), open = value("eyes"),
+    tall = value("tall") + Math.sin(now / LOOP * 2 * Math.PI * 5) * (.014 - .01 * held(open));
+  css(el.dark, "opacity", String(n(.62 * (1 - held(awake)))));
+  css(el.face, "transform", `scale(${n(1000 * (1 - .75 * (tall - 1))) / 1000}, ${n(1000 * tall) / 1000})`);
+  for (const s of el.star) css(s, "transform", `rotate(${n(value("star"))}deg)`);
+  const shape = eye(open), lx = value("lookX") * held(open), ly = value("lookY") * held(open);
+  for (const e of el.eyes) {
+    css(e, "transform", `translate(${n(12 * lx)}px, ${n(10 * ly)}px)`);
+    if (e.was.d !== shape) e.firstElementChild.setAttribute("d", e.was.d = shape);
+    css(e.lastElementChild, "transform", `translate(${n(3 * lx)}px, ${n(3 * ly)}px)`);
+    css(e.lastElementChild, "opacity", String(n(held(open * 3 - 2))))
+  }
+
+  for (const s of stickers) {
+    let x = s.dx, y = s.dy, lift = 0, turn = 0;
+    // the wake-up runs through the other stickers like a bump through the lid
+    const far = Math.hypot(s.x - yawn.x, s.y - yawn.y);
+    if (s !== yawn) for (const w of WAKE) {
+      const t = now - w - .06 - far / 2600;
+      if (t > 0 && t < 1.4) {
+        const b = Math.exp(-6.5 * t) * Math.sin(12 * t);
+        lift += Math.max(0, b) * 1.5;
+        turn += b * (s.x > yawn.x ? 7 : -7)
+      }
+    }
+    const h = clock - s.hop;
+    if (h > 0 && h < 1.4) { const b = Math.exp(-6 * h) * Math.sin(12 * h); lift += Math.max(0, b) * 1.4; turn += b * 9 }
+    if (story["lift " + s.name]) lift += value("lift " + s.name);
+    if (s === waker) { const r = value("ram"); x += r * -76; turn += r * -10 }
+    if (s === yawn) { const p = value("nudge"); x -= p * 15; turn -= p * 4 }
+    if (WORK[s.name]) {
+      const on = held(value("ring " + s.name)), t = now;
+      turn += on * 3.5 * Math.sin(t * 7);
+      css(s.ring, "opacity", String(n(on)));
+      const k = Math.floor(t / .7);
+      css(s.ring, "strokeDashoffset", String(n(-50 * (k + spring([.55, .85], t - k * .7)))));
+      css(s.tick, "opacity", "1");
+      css(s.tick, "transform", `scale(${n(Math.max(0, value("tick " + s.name)))})`);
+    }
+    s.up += ((s.held ? 1 : 0) - s.up) * .25;
+    lift += s.up;
+    css(s.body, "transform",
+      `translate(${n(x)}px, ${n(y - 5 * lift)}px) rotate(${n(turn)}deg) scale(${n(100 * (1 + .07 * lift)) / 100})`);
+    css(s.under, "transform",
+      `translate(${n(x + 3 + 7 * lift)}px, ${n(y + 5 + 13 * lift)}px) rotate(${n(turn)}deg) scale(${n(100 * (1 + .03 * lift)) / 100})`);
+  }
+
+  // the iPhone
+  const slid = value("slide"), lock = held(value("lock"));
+  css(el.lock, "opacity", String(n(lock)));
+  css(el.dim, "opacity", String(n(.16 * held(value("dim")))));
+  css(el.slide, "transform", `translateY(${n(-440 * slid)}px)`);
+  css(el.time, "opacity", String(n(1 - lock * (1 - held(slid)))));
+  const o = held(value("open"), 0, 1.02), [ax, ay] = spots[app];
+  css(el.open, "opacity", String(n(held(o * 6))));
+  css(el.open, "transform",
+    `translate(${n(ax * (1 - o))}px, ${n(ay * (1 - o))}px) scale(${n(1000 * (.3 + .7 * o)) / 1000}, ${n(1000 * (.14 + .86 * o)) / 1000})`);
+  css(el.paper, "fill", app ? "#fff" : "#faf9f5");
+  for (const [i, m] of el.marks.entries()) css(m, "display", i === (app === 1 ? 1 : 0) ? "inline" : "none");
+  for (const name of ["mine", "reply", "step", "fixed"]) {
+    const v = value(name);
+    css(el[name], "opacity", String(n(held(v * 2))));
+    css(el[name], "transform", `translateY(${n((1 - v) * 22)}px)`)
+  }
+  css(el.ok, "transform", `scale(${n(Math.max(0, value("ok")))})`);
+  const w = Math.floor(now / .6);
+  css(el.wheel, "transform", `rotate(${n(200 * (w + spring([.5, .85], now - w * .6)))}deg)`);
+  // the sentence that belongs to the picture
+  const scene = now > LOOP - .55 ? 0 : TEXT.findLastIndex(([from]) => now >= from);
+  el.texts.forEach((t, i) => {
+    const v = value("text" + i);
+    css(t, "opacity", String(n(held(v))));
+    css(t, "transform", `translateY(${n((1 - v) * 10)}px)`);
+    el.dots[i].style.setProperty("--on", n(Math.max(0, v)))
+  });
+  if (el.dots.at !== scene) {
+    el.dots.at = scene;
+    el.dots.forEach((d, i) => i === scene ? d.setAttribute("aria-current", "true") : d.removeAttribute("aria-current"))
+  }
+  const p = value("press"), f = value("finger");
+  el.apps.forEach((a, i) => css(a.firstElementChild, "transform", `scale(${n(1 - (i === app ? .12 * p : 0))})`));
+  css(el.finger, "opacity", String(n(held(f))));
+  css(el.finger, "transform", `translate(${ax + 8}px, ${ay + 10}px) scale(${n(1.35 - .35 * f - .18 * p)})`);
+}
+
+// Playing
+const calm = matchMedia("(prefers-reduced-motion: reduce)");
+let going = !calm.matches, seen = true, last = 0, turn = 0, busy = false;
+const jump = to => { for (const k in story) left[k] = value(k) - told(k, to); now = to; jumped = clock };
+const frame = ms => {
+  const d = Math.min(.05, (ms - last) / 1000);
+  last = ms;
+  clock += d;
+  if (going) { now += d; if (now >= LOOP) { now -= LOOP; app = ++turn % 2 } }
+  draw();
+  if (seen && (going || busy || clock - jumped < 2)) requestAnimationFrame(frame);
+  else frame.off = true;
+};
+const run = () => { if (frame.off === false) return; frame.off = false; requestAnimationFrame(ms => { last = ms; frame(ms) }) };
+frame.off = true;
+const show = on => {
+  going = on;
+  // paused between two sentences: back to the one that just left, so there is something to read
+  if (!on && !el.texts.some((t, i) => value("text" + i) > .9)) jump(REST[el.dots.at]);
+  document.documentElement.classList.toggle("still", !on);
+  $(".pause").setAttribute("aria-label", on ? "Pause" : "Play");
+  run()
+};
+if (going) now = 0;
+draw();
+show(going);
+$(".pause").addEventListener("click", () => show(!going));
+calm.addEventListener("change", () => show(!calm.matches));
+new IntersectionObserver(([e]) => { seen = e.isIntersecting; if (seen) run() }).observe($(".scene"));
+
+// Tap an app on the iPhone: the Mac wakes up
+el.apps.forEach((a, i) => a.addEventListener("click", () => { app = i; jump(going ? 1.12 : REST[0]); run() }));
+el.dots.forEach((d, i) => d.addEventListener("click", () => { app = 0; jump(going ? START[i] : REST[i]); run() }));
+// The stickers can be moved with the mouse. A tap only makes them hop, so that a finger can still scroll.
+for (const s of stickers) s.g.addEventListener("pointerdown", e => {
+  const back = s.g.parentNode.getScreenCTM().inverse(), x = e.clientX, y = e.clientY, dx = s.dx, dy = s.dy;
+  if (e.pointerType !== "mouse") {
+    s.g.onclick = () => { s.hop = clock; busy = true; run(); clearTimeout(s.t); s.t = setTimeout(() => busy = false, 1500) };
+    return
+  }
+  if (e.button) return;
+  e.preventDefault();
+  s.held = busy = true;
+  s.g.parentNode.append(s.g);
+  s.g.setPointerCapture(e.pointerId);
+  run();
+  const move = m => {
+    const a = m.clientX - x, b = m.clientY - y;
+    s.dx = dx + a * back.a + b * back.c;
+    s.dy = dy + a * back.b + b * back.d
+  };
+  const drop = () => { s.held = false; s.g.removeEventListener("pointermove", move); setTimeout(() => busy = false, 600) };
+  s.g.addEventListener("pointermove", move);
+  s.g.addEventListener("lostpointercapture", drop, { once: true });
+});
+
+// A phone or an iPad can't install a Mac app: its share menu sends the address to the Mac or into Reminders
+if (navigator.share && matchMedia("(hover: none) and (pointer: coarse)").matches) {
+  $(".links").classList.add("sends");
+  $(".send").addEventListener("click",
+    () => navigator.share({ title: "Yawn", url: "https://getyawn.dev" }).catch(() => {}));  // closing the menu counts as an error
+}
 </script>
 </body>
 </html>

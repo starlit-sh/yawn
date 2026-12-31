@@ -37,93 +37,279 @@ after(async () => {
   fs.rmSync(lab, { recursive: true, force: true });
 });
 
-test("the page and a plain 404, both with the security headers", async () => {
-  for (const [at, status] of [["/", 200], ["/nope", 404], ["/_headers", 404], ["/install", 200], ["/icon.png", 200], ["/pictures/menu.png", 200], ["/pictures/logo-dots.svg", 200]]) {
+const page = async () => (await fetch(url + "/")).text();
+const attribute = (tag, name) => new RegExp(` ${name}="([^"]*)"`).exec(tag)?.[1];
+const works = (html) => [...html.matchAll(/<li><svg [^\n]* href="#(\w+)" x=[^\n]*<\/svg>([^<]+)<\/li>/g)].map(([, id, name]) => [id, name]);
+
+test("every address has the security headers, and what isn't there gets the page that says so", async () => {
+  const [logo] = fs.readdirSync(path.join(site, "public/pictures"));
+  for (const [at, status] of [["/", 200], ["/nope", 404], ["/a/b/nope", 404], ["/_headers", 404], ["/install", 200], ["/icon.png", 200], ["/icon.svg", 200], [`/pictures/${logo}`, 200]]) {
     const r = await fetch(url + at);
     assert.equal(r.status, status, at);
     const policy = r.headers.get("content-security-policy");
     assert.match(policy, /^default-src 'none';/);
-    assert.doesNotMatch(policy, /https?:|\*/);          // nothing from other servers
+    assert.doesNotMatch(policy, /https?:|data:|\*/);          // nothing from other servers
     assert.equal(r.headers.get("x-content-type-options"), "nosniff");
     assert.match(r.headers.get("cache-control"), /^public, max-age=0, must-revalidate, no-transform$/);
     assert.equal(r.headers.get("set-cookie"), null);
+    if (status === 404) {
+      const html = await r.text();
+      assert.match(html, /<h1>Page not found<\/h1>\n<a href="\/">/);
+      for (const [, to] of html.matchAll(/ (?:href|src)="([^"]*)"/g)) assert.match(to, /^[/#]/, "it has to work in a folder too");
+    }
   }
 });
-const page = async () => (await fetch(url + "/")).text();
-const attribute = (tag, name) => new RegExp(` ${name}="([^"]*)"`).exec(tag)?.[1];
-test("every picture is there, in the size that the page says", async () => {
-  const html = await page(), used = new Set();
-  for (const [tag, kind] of html.matchAll(/<(img|source) [^>]*>/g)) {
-    const at = attribute(tag, kind === "img" ? "src" : "srcset");
-    used.add(at);
-    const r = await fetch(`${url}/${at}`);
+test("every picture is there, small, and used", async () => {
+  const html = await page(), used = new Set([...html.matchAll(/"(pictures\/[^"]*)"/g)].map(([, at]) => at));
+  let all = Buffer.byteLength(html);
+  for (const at of used) {
+    const r = await fetch(`${url}/${at}`), file = Buffer.from(await r.arrayBuffer());
     assert.equal(r.status, 200, at);
-    const width = Number(attribute(tag, "width")), height = Number(attribute(tag, "height"));
-    assert.ok(width && height, tag);
-    if (at.endsWith(".svg")) { assert.equal(r.headers.get("content-type"), "image/svg+xml"); continue; }
-    assert.equal(r.headers.get("content-type"), "image/png");
-    const file = Buffer.from(await r.arrayBuffer());
-    assert.deepEqual([file.readUInt32BE(16), file.readUInt32BE(20)], [width, height], at);
-    assert.ok(file.length < 100_000, `${at} is large`);
+    assert.equal(r.headers.get("content-type"), "image/webp");
+    assert.deepEqual([file.toString("latin1", 0, 4), file.toString("latin1", 8, 12)], ["RIFF", "WEBP"]);
+    assert.ok(file.length < 40_000, `${at} is large`);
+    all += file.length;
   }
-  for (const [, at] of html.matchAll(/url\((pictures\/[^)]*)\)/g)) {
-    used.add(at);
-    assert.equal((await fetch(`${url}/${at}`)).status, 200, at);
-  }
+  assert.ok(all < 200_000, `${all} bytes`);
   assert.deepEqual(fs.readdirSync(path.join(site, "public/pictures")).map((name) => `pictures/${name}`).sort(), [...used].sort());
-});
-test("each picture of Yawn has words, and drawings for phones and dark mode", async () => {
-  const html = await page(), pictures = [...html.matchAll(/<picture>[^]*?<\/picture>/g)].map(([all]) => all);
-  assert.equal(pictures.length, 4);
-  for (const all of pictures) {
-    const name = /src="pictures\/(.*)\.png"/.exec(all)[1];
-    assert.ok(attribute(/<img [^>]*>/.exec(all)[0], "alt").length > 40, name);
-    assert.deepEqual([...all.matchAll(/<source [^>]*>/g)].map(([tag]) => [attribute(tag, "media"), attribute(tag, "srcset")]), [
-      ["(max-width: 640px) and (prefers-color-scheme: dark)", `pictures/${name}-phone-dark.png`],
-      ["(max-width: 640px)", `pictures/${name}-phone.png`],
-      ["(prefers-color-scheme: dark)", `pictures/${name}-dark.png`],
-    ]);
-  }
-  for (const [tag] of html.matchAll(/<img [^>]*logo-[^>]*>/g)) assert.equal(attribute(tag, "alt"), "", tag);     // its name stands beside it
 });
 test("the page loads nothing from other servers", async () => {
   const html = await page();
-  assert.deepEqual([...new Set([...html.matchAll(/https?:\/\/[^"'\s<)]*/g)].map(([at]) => at))].sort(), ["http://www.w3.org/2000/svg", "https://getyawn.dev/install",
+  assert.deepEqual([...new Set([...html.matchAll(/https?:\/\/[^"'\s<)]*/g)].map(([at]) => at))].sort(), ["https://getyawn.dev", "https://getyawn.dev/", "https://getyawn.dev/install", "https://getyawn.dev/preview.png",
     "https://github.com/starlit-sh/yawn", "https://github.com/starlit-sh/yawn/releases/latest", "https://starlit.sh"]);
-  for (const [, at] of html.matchAll(/ (?:src|srcset)="([^"]*)"/g)) assert.match(at, /^pictures\/[\w-]+\.(png|svg)$/);
-});
-test("an agent's name goes with its lines", async () => {
-  const html = await page();
-  for (const name of ["Dots", "Grok Bot", "Duet", "Codex", "Grok Build", "Antigravity", "OpenCode", "T3 Code", "Orca"]) {
-    const is = (line) => line.replaceAll("&nbsp;", " ").replace(/ alt="[^"]*"/, "").includes(name);
-    const lines = html.split("\n").filter(is);
-    assert.ok(lines.length >= 1 && lines.length <= 2, name);
-    for (const line of lines) assert.match(line, /^ *<(span|li)><img [^>]*>[^<]*<\/\1>$/, name);    // the whole element, so the line can go
+  for (const [tag] of html.matchAll(/<(?:image|img|link|script|source|use)[^>]*>/g)) {
+    if (tag.includes('rel="canonical"') || tag === "<script>") continue;
+    assert.match(attribute(tag, "href"), /^(#[\w-]+|pictures\/logo-\w+\.webp|icon\.(svg|png))$/, tag);
   }
+  assert.doesNotMatch(html, /url\((?!#)|@import|@font-face/);
 });
-test("a phone gets GitHub instead of the install line", async () => {
+test("search engines and shared links get the page's own words", async () => {
+  const html = await page(), text = /<p>(Yawn is a Mac app [^<]*)<\/p>/.exec(html)[1];
+  assert.match(html, /<title>Yawn wakes up your closed MacBook<\/title>/);
+  assert.equal(attribute(/<meta name="description"[^>]*>/.exec(html)[0], "content"), `${text} Free and open source.`);
+  assert.match(html, /<link rel="canonical" href="https:\/\/getyawn\.dev\/">/);
+  assert.ok(html.includes('<meta property="og:image" content="https://getyawn.dev/preview.png">'));
+  const file = Buffer.from(await (await fetch(url + "/preview.png")).arrayBuffer());
+  assert.deepEqual([file.readUInt32BE(16), file.readUInt32BE(20)], [1200, 630]);
+  assert.ok(file.length < 1_000_000);
+});
+test("an agent has a sticker, a logo and a name, or none of them", async () => {
+  const html = await page(), list = works(html), names = Object.fromEntries(list);
+  for (const id of ["claude", "codex", "grokbuild", "antigravity"]) assert.ok(names[id], id);
+  assert.deepEqual([...html.matchAll(/class="sticker" data-name="(\w+)"/g)].map(([, id]) => id).sort(), Object.keys(names).sort());
+  assert.deepEqual([...html.matchAll(/<symbol id="(\w+)"/g)].map(([, id]) => id).sort(), [...Object.keys(names), "chatgpt"].sort());     // ChatGPT is on the iPhone
+  const rest = html.replace(/<li><svg [^\n]*<\/li>/g, "");
+  for (const name of ["Dots", "Grok Bot", "Duet", "Codex", "Grok Build", "Antigravity", "OpenCode", "T3 Code", "Orca"]) assert.ok(!rest.includes(name), `${name} is named outside "Works with"`);
+  const waker = /const WAKER = "(\w*)"/.exec(html)[1];
+  assert.equal(Boolean(waker), ["dots", "grokbot", "duet"].some((id) => names[id]));
+  if (waker) assert.ok(names[waker]);
+  assert.equal(html.includes("or when your agents need it"), Boolean(waker));
+  assert.equal(html.includes("Your agents can wake it up too"), Boolean(waker));
+});
+test("the drawing is whole", async () => {
+  const html = await page(), ids = [...html.matchAll(/ id="([^"]*)"/g)].map(([, id]) => id);
+  assert.equal(new Set(ids).size, ids.length);
+  for (const [, id] of html.matchAll(/href="#([^"]*)"/g)) assert.ok(ids.includes(id), id);
+  for (const [, x, y, inside] of html.matchAll(/data-x="([^"]*)" data-y="([^"]*)" transform="([^"]*)"/g)) assert.equal(inside, `translate(${x} ${y})`);
+});
+test("a phone gets GitHub instead of the install line, a narrow window keeps it", async () => {
   const html = await page();
   const rule = /\n@media \(max-width: 400px\), \(hover: none\) and \(pointer: coarse\) \{([^]*?)\n\}/.exec(html)[1];
-  assert.match(rule, /header a, \.install, \.get \.download \{ display: none \}/);
-  assert.match(rule, /\.get \.github \{ display: block;/);
-  assert.match(html, /<noscript><style>button \{ display: none \}<\/style><\/noscript>/);
+  assert.match(rule, /\.install, \.links \.download \{ display: none \}/);
+  assert.equal(html.match(/\.install[^{}]*\{ display: none/g).length, 1);
 });
+test("on a phone the words come first, then the MacBook and its sentence, everything on the first screen", async () => {
+  const html = await page(), at = ["<h1>", "<p>Yawn is a Mac app", '<div class="links">', '<svg class="scene"', '<div class="said">'].map((part) => html.indexOf(part));
+  assert.deepEqual(at, [...at].sort((a, b) => a - b));
+  assert.ok(at[0] > 0);
+  assert.doesNotMatch(html, /[\s;{]order:/);         // nothing turns this around
+  // The MacBook gets the height that is left. Heights as measured in WebKit: up to the button, and the sentence.
+  const block = (rule) => { const from = html.indexOf(`\n@media ${rule} {`); assert.ok(from > 0, rule); return html.slice(from, html.indexOf("\n}", from)); };
+  const rest = (rule) => Number(/--words: calc\(1\.88 \* clamp\(30px, 9\.3vw, 64px\) \+ var\(--more, 0px\) \+ (\d+)px\)/.exec(block(rule))[1]);
+  assert.match(block("(max-width: 1080px)"), /width: clamp\(66%, \(100svh - var\(--words\)\) \* 390 \/ 330, 100%\);/);
+  const touch = rest("(max-width: 400px), (hover: none) and (pointer: coarse)"), low = rest("(max-width: 600px) and (max-height: 600px)");
+  for (const [w, h, button, sentence] of [[393, 659, 301, 62], [402, 681, 303, 62], [440, 763, 309, 62], [375, 553, 273, 62], [820, 1106, 324, 62]]) {
+    const head = 1.88 * Math.min(64, Math.max(30, .093 * w)), room = (h - head - (h <= 600 ? low : touch)) * 390 / 330, wide = Math.min(w, Math.max(.66 * w, room));
+    assert.ok(button + wide * 330 / 390 + 8 + sentence <= h, `${w} x ${h}`);
+    assert.ok(button < h / 2, `${w} x ${h}: the button is far down`);
+  }
+});
+test("without its script the page says everything and has no button that does nothing", async () => {
+  const html = await page(), without = /<noscript><style>([^]*?)<\/style><\/noscript>/.exec(html)[1];
+  assert.match(without, /\.copy, \.play \{ display: none \}/);
+  assert.match(without, /\.said li \{ grid-area: auto; opacity: 1 \}/);
+  const body = html.replace(/<script>[^]*<\/script>/, "");
+  assert.match(body, /<li><h2>Wake it up from your iPhone<\/h2>/);
+  for (const text of ["Open Claude or ChatGPT, or press the Wake&nbsp;Mac shortcut.", "It stays awake while your agents are working", "Even with the lid closed.", "It goes back to sleep when your agents are done"])
+    assert.ok(body.includes(`>${text}<`), text);
+});
+test("keyboard and screen reader", async () => {
+  const html = await page();
+  assert.match(html, /<html lang="en">/);
+  assert.equal(html.match(/<h1[ >]/g).length, 1);
+  for (const [, tag, text] of html.matchAll(/<button([^>]*)>([^]*?)<\/button>/g)) assert.ok((attribute(tag, "aria-label") ?? text.replace(/<[^>]*>/g, "")).trim(), tag);
+  const steps = [...html.matchAll(/<li><h2>([^<]*)<\/h2>/g)].map(([, text]) => text);
+  assert.deepEqual([...html.matchAll(/<button type="button"(?: aria-current="true")? aria-label="([^"]*)"><\/button>/g)].map(([, text]) => text), steps);
+  assert.match(html, /<svg class="scene"[^>]* role="img" aria-label="[^"]{40,}">/);
+  for (const [tag] of html.matchAll(/<svg [^>]*>/g)) assert.ok(/aria-hidden="true"|role="img"/.test(tag) || /class="pause"[^>]*>\s*$/.test(html.slice(0, html.indexOf(tag))), tag);
+  assert.match(html, /:focus-visible \{ outline: 3px solid var\(--ink\)/);
+  assert.match(html, /\.install :focus-visible \{ outline-color: #fff/);     // black on black otherwise
+  assert.doesNotMatch(html, /outline: (none|0)|user-scalable|maximum-scale|tabindex/);
+});
+test("text can be read in light and dark", async () => {
+  const html = await page(), [light, dark] = [/:root \{([^}]*)\}/, /prefers-color-scheme: dark\) \{\s*:root \{([^}]*)\}/].map((at) => Object.fromEntries([...at.exec(html)[1].matchAll(/--([\w-]+): (#\w+)/g)].map(([, k, v]) => [k, v])));
+  const bright = (hex) => { const h = hex.length === 4 ? hex.replace(/\w/g, "$&$&") : hex; const [r, g, b] = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255).map((x) => x <= .04045 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4); return .2126 * r + .7152 * g + .0722 * b; };
+  const contrast = (a, b) => { const [x, y] = [bright(a), bright(b)].sort((p, q) => q - p); return (x + .05) / (y + .05); };
+  for (const colours of [light, { ...light, ...dark }])
+    for (const [text, on] of [[colours.ink, colours.page], [colours.soft, colours.page], [colours.ink, colours.quiet], ["#fff", colours.box], ["#000", colours.pink]]) assert.ok(contrast(text, on) >= 4.5, `${text} on ${on}`);
+});
+
+// The page and its script in a very small browser of our own: no layout, a clock that this test moves, a clipboard that isn't the real one.
+function browser(html, { calm = false, mayCopy = true, share, touch = false } = {}) {
+  const frames = new Map(), timers = [], script = /<script>([^]*?)<\/script>/.exec(html)[1];
+  let watch, wrong = [], time = 0, id = 0, result = {};
+  class Element {
+    constructor(tag, at, parent) {
+      this.tag = tag; this.at = at; this.parentNode = parent; this.children = []; this.text = ""; this.jobs = {};
+      const set = (_, k, v) => { if (/NaN|undefined|Infinity/.test(String(v))) wrong.push(`${tag}.${at.class} ${String(k)}: ${v}`); _[k] = String(v); return true; };
+      this.style = new Proxy({ setProperty: (k, v) => set(this.style, k, v) }, { set });
+      this.dataset = Object.fromEntries(Object.entries(at).filter(([k]) => k.startsWith("data-")).map(([k, v]) => [k.slice(5), v]));
+      this.classList = { add: (name) => { this.classes.push(name); }, toggle: (name, on) => { this.classes = this.classes.filter((c) => c !== name).concat(on ? name : []); } };
+      this.classes = (at.class ?? "").split(" ");
+    }
+    get all() { return this.children.flatMap((e) => [e, ...e.all]); }
+    get firstElementChild() { return this.children[0]; }
+    get lastElementChild() { return this.children.at(-1); }
+    get textContent() { return this.text; }
+    set textContent(text) { this.text = text; }
+    fits(one) { return one[0] === "." ? this.classes.includes(one.slice(1)) : this.tag === one; }
+    querySelectorAll(words) { const [last, ...outer] = words.split(" ").reverse(); return this.all.filter((e) => { if (!e.fits(last)) return false; let up = e.parentNode; for (const one of outer) { while (up && !up.fits(one)) up = up.parentNode; if (!up) return false; } return true; }); }
+    querySelector(words) { return this.querySelectorAll(words)[0] ?? null; }
+    getAttribute(k) { return this.at[k] ?? null; }
+    setAttribute(k, v) { if (/NaN|undefined/.test(v)) wrong.push(`${k}: ${v}`); this.at[k] = v; }
+    removeAttribute(k) { delete this.at[k]; }
+    addEventListener(what, job) { this.jobs[what] = job; }
+    click() { return this.jobs.click({ target: this }); }
+  }
+  const root = new Element("html", {}), empty = /^(meta|link|br)$/;
+  let here = root;
+  for (const [, end, tag, rest, closed, text] of html.slice(html.indexOf("<body>")).replace(/<script>[^]*/, "").replace(/<!--[^]*?-->/g, "").matchAll(/<(\/?)([\w-]+)((?:\s+[\w:-]+="[^"]*")*)\s*(\/?)>|([^<]+)/g)) {
+    if (text !== undefined) { for (let e = here; e; e = e.parentNode) e.text += text; continue; }
+    if (end) { assert.equal(here.tag, tag); here = here.parentNode; continue; }
+    const e = new Element(tag, Object.fromEntries([...rest.matchAll(/([\w:-]+)="([^"]*)"/g)].map(([, k, v]) => [k, v])), here);
+    here.children.push(e);
+    if (!closed && !empty.test(tag)) here = e;
+  }
+  const document = { querySelector: (w) => root.querySelector(w), querySelectorAll: (w) => root.querySelectorAll(w), documentElement: root };
+  const media = (rule) => ({ matches: /reduce/.test(rule) ? calm : touch, addEventListener() {} });
+  Function("document", "navigator", "getSelection", "setTimeout", "clearTimeout", "requestAnimationFrame", "matchMedia", "IntersectionObserver", "window", script)(
+    document, { share, clipboard: { writeText: async (text) => { if (!mayCopy) throw new Error(); result.copied = text; } } }, () => ({ selectAllChildren: (e) => { result.marked = e; } }),
+    (job) => timers.push(job), () => {}, (job) => { frames.set(++id, job); return id; }, media,
+    class { constructor(job) { watch = job; } observe() {} }, undefined);
+  return {
+    $: (w) => root.querySelector(w), $$: (w) => root.querySelectorAll(w), root, result, wrong, timers, seen: (on) => watch([{ isIntersecting: on }]),
+    /** Lets it play. Gives back whether it still wants to. */
+    play(seconds, each) { for (let i = 0; i < seconds * 50; i++) { time += 20; const now = [...frames.values()]; frames.clear(); for (const job of now) job(time); each?.(); } return frames.size > 0; },
+  };
+}
 test("Copy copies the install line, or marks it", async () => {
-  const html = await page(), script = /<script>([^]*?)<\/script>/.exec(html)[1];
-  const line = { textContent: /<code>(.*?)<\/code>/.exec(html)[1].replace(/<[^>]*>/g, "") };
-  assert.equal(line.textContent, "curl -fsSL https://getyawn.dev/install | bash");
-  for (const allowed of [true, false]) {
-    let press, copied, marked;
-    const button = { textContent: "Copy", addEventListener: (_, job) => { press = job; } }, later = [];
-    Function("document", "navigator", "getSelection", "setTimeout", "clearTimeout", script)(
-      { querySelector: (name) => ({ button, code: line })[name] },
-      { clipboard: { writeText: async (text) => { if (!allowed) throw new Error(); copied = text; } } },
-      () => ({ selectAllChildren: (element) => { marked = element; } }), (job) => later.push(job), () => {});
-    await press();
-    assert.deepEqual([copied, marked, button.textContent], allowed ? [line.textContent, undefined, "Copied"] : [undefined, line, "Copy"]);
-    later.forEach((job) => job());
+  for (const mayCopy of [true, false]) {
+    const b = browser(await page(), { mayCopy }), button = b.$(".copy"), line = b.$("code");
+    assert.equal(line.textContent, "curl -fsSL https://getyawn.dev/install | bash");
+    await button.click();
+    assert.deepEqual([b.result.copied, b.result.marked, button.textContent], mayCopy ? [line.textContent, undefined, "Copied"] : [undefined, line, "Copy"]);
+    b.timers.forEach((job) => job());
     assert.equal(button.textContent, "Copy");
   }
+});
+test("the story plays all of its scenes, again and again", async () => {
+  const b = browser(await page()), texts = b.$$(".said li"), dots = b.$$(".dots button"), dark = b.$(".dark"), shown = [];
+  assert.equal(texts.length, dots.length);
+  assert.equal(b.$(".pause").at["aria-label"], "Pause");
+  b.play(41, () => {
+    const full = texts.findIndex((t) => Number(t.style.opacity) > .95);
+    if (full >= 0 && shown.at(-1)?.scene !== full) shown.push({ scene: full, lid: [] });
+    if (full >= 0) shown.at(-1).lid.push(dark.style.opacity);
+  });
+  const order = texts.map((_, i) => i), twice = shown.slice(0, 2 * order.length);
+  assert.deepEqual(twice.map(({ scene }) => scene), [...order, ...order]);
+  for (const { scene, lid } of twice) {
+    if (scene === order.length - 1) assert.equal(lid.at(-1), "0.62", "it sleeps at the end");
+    else assert.ok(lid.includes("0"), `it's awake in scene ${scene + 1}`);
+    if (scene === order.length - 2) assert.ok(lid.every((v) => v === "0"), "it stays awake while agents work");
+  }
+  assert.deepEqual(b.wrong, []);
+});
+test("it stops when it isn't seen, when it's paused, and for people who want less motion", async () => {
+  const html = await page(), b = browser(html), dots = b.$$(".dots button"), now = () => dots.findIndex((d) => d.at["aria-current"]);
+  assert.ok(b.play(2));
+  b.seen(false);
+  assert.ok(!b.play(1), "it plays although nobody sees it");
+  b.seen(true);
+  assert.ok(b.play(1));
+  b.$(".pause").click();
+  assert.ok(!b.play(4));
+  assert.equal(b.$(".pause").at["aria-label"], "Play");
+  for (const [i, dot] of dots.entries()) {        // the buttons still show each scene
+    dot.click();
+    assert.ok(!b.play(4));
+    assert.equal(now(), i);
+    assert.equal(b.$$(".said li")[i].style.opacity, "1");
+  }
+  b.$(".pause").click();
+  assert.ok(b.play(1));
+
+  const calm = browser(html, { calm: true });
+  assert.ok(!calm.play(1));
+  assert.deepEqual([calm.$(".pause").at["aria-label"], calm.root.classes.includes("still"), calm.$(".said li").style.opacity, calm.$(".dark").style.opacity], ["Play", true, "1", "0"]);
+  assert.deepEqual([...b.wrong, ...calm.wrong], []);
+});
+test("paused between two sentences, one can still be read", async () => {
+  const html = await page();
+  for (let at = .5; at < 20; at += .1) {
+    const b = browser(html);
+    b.play(at); b.$(".pause").click(); b.play(3);
+    assert.ok(b.$$(".said li").some((t) => Number(t.style.opacity) > .9), `paused after ${at.toFixed(1)} s`);
+  }
+});
+test("a phone that can share sends the address to the Mac, everything else doesn't show the button", async () => {
+  const html = await page(), sent = [], share = async (what) => { sent.push(what); throw new Error("the menu was closed"); };
+  const shows = (b) => b.$(".links").classes.includes("sends");
+  assert.match(html, /\n\.send \{\s*display: none;/);
+  assert.match(html, /\n\.sends \.send \{ display: flex \}/);
+  assert.deepEqual([{ share }, { touch: true }, {}].map((o) => shows(browser(html, o))), [false, false, false]);
+  const b = browser(html, { share, touch: true });
+  assert.ok(shows(b));
+  assert.equal(b.$(".send").textContent.trim(), "Send to my Mac");
+  await b.$(".send").click();
+  assert.deepEqual(sent, [{ title: "Yawn", url: "https://getyawn.dev" }]);
+});
+test("a finger gets at least 24 x 44 pixels for each dot, also beside the one that plays", async () => {
+  const html = await page(), all = browser(html).$$(".dots button").length;
+  const inset = (rule) => { const at = html.indexOf(rule); assert.ok(at > 0, rule); return /inset: ([^;}]*)/.exec(html.slice(at))[1].trim().split(" ").map(parseFloat); };
+  const [middle, first, last] = ["\n.dots button::after {", ".dots button:first-child::after,", ".dots button:last-child::after,"].map(inset);
+  for (let on = 0; on < all; on++) {
+    const boxes = []; let x = 0;
+    for (let i = 0; i < all; i++) { boxes.push([x, x += i === on ? 36 : 16]); }       // the dot and 4 on each side
+    const areas = boxes.map(([a, b], i) => {
+      if (i === on) return null;
+      const end = i === all - 1 || i === on - 1 ? last : i === 0 || i === on + 1 ? first : middle, [, right, , left = right] = end;
+      return { i, on: end === middle ? 1 : 0, from: a + left, to: b - right };
+    });
+    const hit = (p) => { let best = null; for (const s of areas) if (s && p >= s.from && p < s.to && (!best || s.on >= best.on)) best = s; return best ? best.i : boxes.findIndex(([a, b]) => p >= a && p < b); };
+    const wide = Array(all).fill(0); for (let p = -20; p < x + 20; p += .5) { const i = hit(p); if (i >= 0) wide[i] += .5; }
+    for (let i = 0; i < all; i++) {
+      if (i === on) continue;       // it gives a part of its place to its neighbours, nobody needs to press it
+      assert.ok(wide[i] >= 24, `dot ${i + 1} has ${wide[i]} while ${on + 1} plays`);
+      for (const p of [boxes[i][0] + 4, boxes[i][1] - 4.5]) assert.equal(hit(p), i, `dot ${i + 1} while ${on + 1} plays`);
+    }
+  }
+  assert.equal(28 - middle[2], 44);
+});
+test("opening an app on the iPhone wakes the MacBook", async () => {
+  const b = browser(await page());
+  assert.match(await page(), /\n\.finger, \.open, \.lock \{ pointer-events: none \}/, "something invisible lies on top of the apps");
+  for (const app of b.$$(".app")) { b.play(.3); app.click(); b.play(1.6); assert.equal(b.$(".dark").style.opacity, "0"); }
 });
 test("the install line gets the whole script, with and without -L", () => {
   for (const flags of ["-fsSL", "-fsS"]) {
