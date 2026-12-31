@@ -125,20 +125,19 @@ import YawnCore
 
     @Test func theQuestionSaysWhoAndWhat() {
         let fake = Self.fake(.asking(Self.request)), said = Self.read(fake)
-        #expect(said.contains("Let Duet wake this Mac?") && said.contains("Only allow this if you just connected it at claude.ai."))
-        #expect(said.contains("It can wake your Mac up to 12 times a day, for 15 minutes each. It can’t do anything else. Your Claude chats can use it too."), "\(said)")
+        #expect(said.contains("Let Duet wake this Mac?") && said.contains("Only allow this if you just connected it at claude.ai."), "\(said)")
+        #expect(!said.contains { $0.contains("times a day") || $0.contains("chats") }, "\(said)")
         func isOn(_ mayAllow: Bool) -> Bool? { Accessible.elements(SettingsView(controller: fake, mayAllowAgent: mayAllow)).first { $0.label == "Allow" }?.isOn }
         #expect(isOn(false) == false && isOn(true) == true, "not in the first second")
         #expect(Accessible.press("Allow", in: SettingsView(controller: fake, mayAllowAgent: true)))
         #expect(Accessible.press("Don’t Allow", in: SettingsView(controller: fake)))
         #expect(fake.agentClicks == ["allow", "refuse"])
-        #expect(!WakeAgentWords.can(.grok).contains("chats"), "it is the same everywhere")
     }
 
     /// The question is about the agent that was clicked, and the way there about the site.
     @Test func theAgentAndItsSiteHaveTheirOwnNames() {
         #expect(WakePlatform.allCases.map(\.agent) == ["Duet", "Dots", "Grok Bot"] && WakePlatform.allCases.map(\.name) == ["Claude", "ChatGPT", "Grok Bot"])
-        #expect(Self.read(Self.fake(.steps(.claude, address: "x"))).contains("Go on in Claude") && WakeAgentWords.can(.chatgpt).hasSuffix("Your ChatGPT chats can use it too."))
+        #expect(Self.read(Self.fake(.steps(.claude, address: "x"))).contains("Go on in Claude"))
     }
 
     /// One click sends the user to the agent with the first message, and nobody has to write or copy it.

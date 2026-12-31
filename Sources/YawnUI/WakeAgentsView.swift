@@ -63,12 +63,6 @@ enum WakeAgentWords {
         }
     }
 
-    /// What the question says about the connection. It belongs to the whole account there, not only to the agent.
-    static func can(_ agent: WakePlatform) -> String {
-        let all = "It can wake your Mac up to \(AgentLimits.perDay) times a day, for \(minutes(AgentLimits.minutes)) each. It can’t do anything else."
-        return agent.agent == agent.name ? all : "\(all) Your \(agent.name) chats can use it too."
-    }
-
     /// What setup's page with the list says. `isDone`: all of them are connected.
     static func choose(_ agents: [WakePlatform], isDone: Bool) -> (title: String, text: String) {
         if agents.count == 1 { return (isDone ? canWake(agents[0]) : "Let \(agents[0].agent) wake this Mac", "If you use it, it can wake your Mac when it needs it.") }
@@ -200,8 +194,7 @@ struct AddAgentPage: View {
                 }
             case .asking(let request):
                 title("Let \(request.platform.agent) wake this Mac?")
-                paragraphs([WakeAgentWords.can(request.platform),
-                            "Only allow this if you just connected it at \(request.host)."])
+                paragraphs(["Only allow this if you just connected it at \(request.host)."])
                 buttons {
                     Button("Allow") { controller.answerAgent(allow: true) }.buttonStyle(FatButton()).disabled(!mayAllow)
                     Button("Don’t Allow") { controller.answerAgent(allow: false) }.buttonStyle(QuietButton()).keyboardShortcut(.cancelAction)
