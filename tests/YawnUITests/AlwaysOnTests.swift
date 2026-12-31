@@ -16,16 +16,19 @@ import YawnCore
         return fake
     }
 
-    static func view(_ page: AgentAdding.Page = .closed, _ agents: [WakePlatform] = [], offered: [WakePlatform] = WakePlatform.allCases, scale: Double = 1) -> AnyView {
+    static func view(_ page: AgentAdding.Page = .closed, _ agents: [WakePlatform] = [], offered: [WakePlatform] = WakePlatform.allCases,
+                     chosen: Set<WakePlatform> = [], current: WakePlatform? = nil, stopped: WakePlatform? = nil, scale: Double = 1) -> AnyView {
         let flow = SetupFlow(controller: fake(page, agents, offered: offered), page: .alwaysOn)
-        flow.showForPicture(stars: agents.isEmpty ? [.password, .agents] : [.password, .agents, .alwaysOn])
+        flow.showForPicture(stars: agents.isEmpty ? [.password, .agents] : [.password, .agents, .alwaysOn], chosen: chosen, current: current ?? stopped, stopped: stopped)
         return AnyView(SetupView(flow: flow, settled: true, mayAllowAgent: true) {}.environment(\.textScale, scale))
     }
 
     /// Every state that somebody can see in setup's window.
     static func moments(scale: Double) -> [Shots.Moment] {
         [("alwayson", view(scale: scale)), ("alwaysonaddedchatgpt", view(.added(.chatgpt), [.chatgpt], scale: scale)), ("alwaysonadded", view(.added(.claude), [.claude], scale: scale)), ("alwaysonworked", view(.worked(.claude), [.claude], scale: scale)), ("alwaysonthree", view(.closed, WakePlatform.allCases, scale: scale)),
-         ("alwaysonone", view(offered: [.grok], scale: scale)), ("alwaysontwo", view(offered: [.claude, .grok], scale: scale)), ("alwaysonasks", view(.asking(request), scale: scale)),
+         ("alwaysonone", view(offered: [.grok], scale: scale)), ("alwaysontwo", view(offered: [.claude, .grok], scale: scale)), ("alwaysonconnecting", view(.preparing(.claude), scale: scale)),
+         ("alwaysonchosen", view(chosen: [.claude, .grok], scale: scale)), ("alwaysonstopped", view(chosen: [.claude, .grok], stopped: .claude, scale: scale)),
+         ("alwaysonfailednext", view(.failed(.notFinished, .claude), chosen: [.claude, .grok], current: .claude, scale: scale)), ("alwaysonasks", view(.asking(request), scale: scale)),
          ("alwaysonfailed", view(.failed(.serverTooOld, .chatgpt), scale: scale))].map { .init(picture: $0.0, view: $0.1) }
     }
 
@@ -126,8 +129,8 @@ import YawnCore
         flow.close()
     }
 
-    /// Nobody can get stuck: every end leads back to the cards, and from there one click leads on.
-    @Test(arguments: [AgentAdding.Page.closed, .failed(.noServer, .chatgpt)]) func whateverGoesWrongTheCardsAreThereAgain(end: AgentAdding.Page) async throws {
+    /// Nobody can get stuck: every end leads back to the list, and from there one click leads on.
+    @Test(arguments: [AgentAdding.Page.closed, .failed(.noServer, .chatgpt), .failed(.notFinished, .chatgpt), .failed(.offline, .chatgpt)]) func whateverGoesWrongTheListIsThereAgain(end: AgentAdding.Page) async throws {
         let fake = Self.fake(), flow = arrive(fake)
         fake.agentAdding = .steps(.chatgpt, address: Self.address)
         try await wait("the small window") { flow.sentTo == .cloud(.chatgpt) }
@@ -140,6 +143,176 @@ import YawnCore
         flow.close()
     }
 
+    // MARK: More than one
+
+    /// What `WakeAgentSwitch` shows, one after the other, until the agent is connected.
+    private func connects(_ agent: WakePlatform, _ fake: FakeController, _ flow: SetupFlow) async throws {
+        fake.agentAdding = .preparing(agent)
+        fake.agentAdding = .steps(agent, address: Self.address)
+        try await wait("the small window for \(agent)") { flow.sentTo == .cloud(agent) }
+        fake.agentAdding = .finishing(agent)
+        fake.wakeAgents.append(WakeAgentViewTests.agent(agent))
+        fake.agentAdding = .added(agent)
+        try await wait("\(agent) is connected") { flow.sentTo == nil && flow.isConnected(agent) }
+    }
+
+    private func page(_ flow: SetupFlow) -> [String] { read(SetupView(flow: flow, settled: true, mayAllowAgent: true) {}) }
+
+    @Test func aClickOnlyTicks() {
+        let fake = Self.fake(), flow = arrive(fake), clicks = fake.agentClicks
+        #expect(page(flow).contains("Not now") && !page(flow).contains("Connect"))
+        flow.choose(.grok); flow.choose(.claude)
+        #expect(flow.waiting == [.claude, .grok] && fake.agentClicks == clicks, "in the order of the list, and nothing opens")
+        let said = page(flow)
+        #expect(["Duet, selected", "Dots, not selected", "Grok Bot, selected", "Connect", "Not now"].allSatisfy(said.contains) && !said.contains("Next"), "\(said)")
+        flow.choose(.grok); flow.choose(.claude)
+        #expect(flow.waiting.isEmpty && !page(flow).contains("Connect"))
+        flow.close()
+    }
+
+    @Test func theyFollowEachOther() async throws {
+        let fake = Self.fake(), flow = arrive(fake)
+        flow.choose(.grok); flow.choose(.claude)
+        #expect(Accessible.press("Connect", in: SetupView(flow: flow, settled: true) {}) && fake.agentClicks.last == "add claude")
+        fake.agentAdding = .preparing(.claude)
+        let then = page(flow)
+        #expect(["Connecting Duet…", "Duet, connecting", "Dots, not connected", "Grok Bot, waiting", "Not now"].allSatisfy(then.contains), "\(then)")
+        let clicks = fake.agentClicks
+        flow.choose(.chatgpt); flow.connect(.grok)
+        #expect(flow.waiting == [.grok] && fake.agentClicks == clicks, "only one at a time")
+        try await connects(.claude, fake, flow)
+        let first = page(flow)
+        #expect(["Duet can wake this Mac", "Open Duet", "Next", "Duet, connected", "Grok Bot, waiting"].allSatisfy(first.contains), "\(first)")
+        #expect(Accessible.press("Next", in: SetupView(flow: flow, settled: true) {}) && fake.agentClicks.last == "add grok" && flow.page == .alwaysOn)
+        try await connects(.grok, fake, flow)
+        #expect(flow.waiting.isEmpty)
+        #expect(Accessible.press("Next", in: SetupView(flow: flow, settled: true) {}) && flow.page == .finish)
+        #expect(Set(fake.wakeAgents.map(\.platform)) == [.claude, .grok])
+        flow.close()
+    }
+
+    /// Also after its first message.
+    @Test func theNextOneFollowsAfterTheFirstMessage() async throws {
+        let fake = Self.fake(), flow = arrive(fake)
+        flow.choose(.claude); flow.choose(.chatgpt); flow.connect(.claude)
+        try await connects(.claude, fake, flow)
+        fake.agentAdding = .trying(.claude)
+        try await wait("the chat") { flow.sentTo == .chat(.claude) }
+        fake.agentAdding = .worked(.claude)
+        try await wait("back") { flow.sentTo == nil }
+        #expect(page(flow).contains("Duet woke this Mac"))
+        #expect(Accessible.press("Next", in: SetupView(flow: flow, settled: true) {}) && fake.agentClicks.last == "add chatgpt")
+        flow.close()
+    }
+
+    /// The message was never sent, and nobody may be there. So nothing opens by itself, and the ones that wait keep their ticks.
+    @Test func afterAMessageThatWasNeverSentTheListIsThere() async throws {
+        let fake = Self.fake(), flow = arrive(fake)
+        flow.choose(.claude); flow.choose(.grok); flow.connect(.claude)
+        try await connects(.claude, fake, flow)
+        fake.agentAdding = .trying(.claude)
+        try await wait("the chat") { flow.sentTo == .chat(.claude) }
+        fake.agentAdding = .closed
+        try await wait("the list") { flow.current == nil }
+        let said = page(flow)
+        #expect(["Duet, connected", "Grok Bot, selected", "Connect", "Not now"].allSatisfy(said.contains) && fake.agentClicks.last == "add claude", "\(said)")
+        flow.close()
+    }
+
+    /// Refused, "Back" in the small window or "Cancel" while it connects.
+    @Test func oneThatStopsDoesNotStopTheOthers() async throws {
+        for before in [AgentAdding.Page.asking(Self.request), .steps(.claude, address: Self.address), .finishing(.claude)] {
+            let fake = Self.fake(), flow = arrive(fake)
+            flow.choose(.claude); flow.choose(.chatgpt); flow.connect(.claude)
+            fake.agentAdding = before
+            try await wait("it began") { flow.current == .claude }
+            try await Task.sleep(for: .milliseconds(20))
+            fake.agentAdding = .closed
+            try await wait("its page") { flow.stopped == .claude }
+            let said = page(flow)
+            #expect(["Duet isn’t connected", "Try again", "Next", "Duet, not connected", "Dots, waiting"].allSatisfy(said.contains), "\(said)")
+            let count = fake.agentClicks.count
+            #expect(Accessible.press("Try again", in: SetupView(flow: flow, settled: true) {}) && fake.agentClicks.dropFirst(count) == ["add claude"])
+            fake.agentAdding = before
+            try await Task.sleep(for: .milliseconds(20))
+            fake.agentAdding = .closed
+            try await wait("its page again") { flow.stopped == .claude }
+            #expect(Accessible.press("Next", in: SetupView(flow: flow, settled: true) {}) && fake.agentClicks.last == "add chatgpt" && flow.stopped == nil)
+            // The last one that stops leads back to the list, with its tick. The one that was left has none.
+            fake.agentAdding = .steps(.chatgpt, address: Self.address)
+            try await Task.sleep(for: .milliseconds(20))
+            fake.agentAdding = .closed
+            try await wait("the list") { flow.current == nil }
+            #expect(flow.waiting == [.chatgpt] && page(flow).contains("Connect") && page(flow).contains("Duet, not selected"))
+            flow.close()
+        }
+    }
+
+    @Test(arguments: [AgentProblem.offline, .noServer, .notFinished, .tooMany]) func oneThatFailsDoesNotStopTheOthers(problem: AgentProblem) async throws {
+        let fake = Self.fake(), flow = arrive(fake)
+        flow.choose(.claude); flow.choose(.grok); flow.connect(.claude)
+        fake.agentAdding = .steps(.claude, address: Self.address)
+        try await wait("the small window") { flow.sentTo == .cloud(.claude) }
+        fake.agentAdding = .failed(problem, .claude)
+        try await wait("the large one") { flow.sentTo == nil }
+        let said = page(flow)
+        #expect(said.contains("Next") && !said.contains("Cancel") && said.contains("Try again") == (problem != .tooMany) && said.contains("Duet, not connected") && said.contains("Grok Bot, waiting"), "\(said)")
+        #expect(Accessible.press("Next", in: SetupView(flow: flow, settled: true) {}) && fake.agentClicks.last == "add grok")
+        // Nobody waits after this one, so it is as in Settings.
+        fake.agentAdding = .failed(problem, .grok)
+        try await Task.sleep(for: .milliseconds(20))
+        #expect(page(flow).contains("Cancel") && !page(flow).contains("Next"))
+        flow.close()
+    }
+
+    @Test func notNowInTheMiddleKeepsWhatIsConnected() async throws {
+        let fake = Self.fake(), flow = arrive(fake)
+        flow.choose(.claude); flow.choose(.grok); flow.connect(.claude)
+        try await connects(.claude, fake, flow)
+        flow.goOnAdding()
+        fake.agentAdding = .preparing(.grok)
+        #expect(Accessible.press("Not now", in: SetupView(flow: flow, settled: true) {}))
+        #expect(flow.page == .finish && flow.chosen.isEmpty && flow.current == nil && fake.agentClicks.last == "close" && fake.wakeAgents.map(\.platform) == [.claude])
+        flow.close()
+        // The red button.
+        let other = arrive(Self.fake())
+        other.choose(.claude); other.choose(.grok); other.connect(.claude)
+        other.close()
+        #expect(other.chosen.isEmpty && other.current == nil)
+    }
+
+    /// Somebody who sees how easy it was can still tick another one.
+    @Test func anotherOneCanBeTickedLater() async throws {
+        let fake = Self.fake(), flow = arrive(fake)
+        flow.choose(.claude); flow.connect(.claude)
+        try await connects(.claude, fake, flow)
+        flow.choose(.chatgpt)
+        flow.goOnAdding()
+        #expect(fake.agentClicks.last == "add chatgpt" && flow.page == .alwaysOn)
+        flow.close()
+    }
+
+    @Test func aloneThereIsNothingToTick() {
+        let fake = Self.fake(offered: [.grok]), flow = arrive(fake)
+        flow.choose(.grok)
+        #expect(flow.chosen.isEmpty)
+        #expect(!Accessible.press("Grok Bot, not connected", in: SetupView(flow: flow, settled: true) {}) || !fake.agentClicks.contains("add grok"))
+        #expect(Accessible.press("Connect Grok Bot", in: SetupView(flow: flow, settled: true) {}) && fake.agentClicks.last == "add grok")
+        flow.close()
+    }
+
+    /// Also while Yawn waits for its server, which can take long.
+    @Test func whileItConnectsTheUserCanGoOn() {
+        let fake = Self.fake(.preparing(.grok)), flow = SetupFlow(controller: fake, page: .alwaysOn)
+        #expect(Accessible.press("Not now", in: SetupView(flow: flow, settled: true) {}) && fake.agentClicks == ["close"] && flow.page == .finish)
+        flow.close()
+    }
+
+    @Test func itIsTickedAtOnceWhenItIsAdded() {
+        let flow = SetupFlow(controller: Self.fake(.added(.grok)), page: .alwaysOn)
+        #expect(flow.isConnected(.grok) && !flow.isConnected(.claude) && read(SetupView(flow: flow, settled: true) {}).contains("Grok Bot, connected"))
+    }
+
     @Test func closingTheWindowEndsIt() {
         let fake = Self.fake(), flow = arrive(fake)
         fake.agentAdding = .steps(.grok, address: Self.address)
@@ -149,17 +322,29 @@ import YawnCore
 
     // MARK: What it says
 
-    @Test func theCardsAreTheButtons() {
+    @Test func theRowsAreTheCheckboxes() {
         let fake = Self.fake(.closed, [.grok]), flow = SetupFlow(controller: fake, page: .alwaysOn), said = read(SetupView(flow: flow, settled: true) {})
-        #expect(["Your agents can wake this Mac", "Connect Duet", "Connect Dots", "Grok Bot, connected", "Next"].allSatisfy(said.contains), "\(said)")
-        #expect(Accessible.press("Connect Dots", in: SetupView(flow: flow, settled: true) {}) && fake.agentClicks == ["add chatgpt"])
+        #expect(["Choose which agents can wake this Mac", "Duet, not selected", "Dots, not selected", "Grok Bot, connected", "Next"].allSatisfy(said.contains) && !said.contains("Not now"), "\(said)")
+        #expect(Accessible.press("Dots, not selected", in: SetupView(flow: flow, settled: true) {}) && flow.chosen == [.chatgpt] && fake.agentClicks.isEmpty)
         #expect(!said.contains { $0.localizedCaseInsensitiveContains("connector") || $0.localizedCaseInsensitiveContains("always-on") || $0.contains("Claude") || $0.contains("ChatGPT") || $0.localizedCaseInsensitiveContains("developer") || $0.contains("MCP") })
-        #expect(read(Self.view()).contains("Not now") && !read(Self.view(offered: [.claude])).contains { $0.contains("Dots") || $0.contains("Grok") })
+    }
+
+    /// The words for every number of agents, before and after.
+    @Test(arguments: [[WakePlatform.grok], [.claude], [.claude, .grok], [.chatgpt, .grok], WakePlatform.allCases]) func itSaysWhatThereIsToChoose(offered: [WakePlatform]) {
+        let none = read(Self.view(offered: offered)), all = read(Self.view(.closed, offered, offered: offered)), one = offered[0].agent
+        #expect(none.contains(offered.count == 1 ? "Let \(one) wake this Mac" : "Choose which agents can wake this Mac") && none.contains("Not now") && !none.contains("Next") && none.contains("Connect \(one)") == (offered.count == 1), "\(none)")
+        #expect(all.contains(offered.count == 1 ? "\(one) can wake this Mac" : "Your agents can wake this Mac") && all.contains("Next") && !all.contains("Not now"), "\(all)")
+        let why = "If you use \(offered.count == 1 ? "it" : "one of these"), it can wake your Mac when it needs it."
+        #expect(none.contains(why) && all.contains(why), "it says whom this is for")
+        for agent in WakePlatform.allCases {
+            #expect(none.contains("\(agent.agent), not \(offered.count == 1 ? "connected" : "selected")") == offered.contains(agent) && all.contains("\(agent.agent), connected") == offered.contains(agent))
+        }
     }
 
     @Test func whileOneIsBeingConnectedNoOtherCanBeClicked() {
-        let cards = Accessible.elements(Self.view(.preparing(.claude))).filter { $0.label.hasPrefix("Connect ") || $0.label == "Not now" }
-        #expect(cards.count == 4 && cards.allSatisfy { !$0.isOn })
+        let all = Accessible.elements(Self.view(.preparing(.claude))), rows = all.filter { $0.label.hasSuffix("connected") || $0.label.hasSuffix("connecting") }
+        #expect(rows.map(\.label) == ["Duet, connecting", "Dots, not connected", "Grok Bot, not connected"] && rows.allSatisfy { !$0.isOn })
+        #expect(all.contains { $0.label == "Not now" && $0.isOn })
     }
 
     @Test(arguments: WakePlatform.allCases) func theSmallWindowSaysWhatToDo(agent: WakePlatform) {
@@ -211,16 +396,17 @@ import YawnCore
     @Test(arguments: [1, 1.15, 1.3]) func everythingFits(scale: Double) {
         for moment in Self.moments(scale: scale) {
             let all = Accessible.elements(moment.view).filter { !$0.label.isEmpty && !$0.label.hasPrefix("Step ") }
-            for one in all where !one.label.hasPrefix("Connect ") && !one.label.hasSuffix(", connected") {
-                #expect(one.frame.maxX < 372 && one.frame.maxY < 440, "\(moment.picture): \(one.label) \(one.frame)")
-            }
-            let cards = all.filter { $0.label.hasPrefix("Connect ") || $0.label.hasSuffix(", connected") }.map(\.frame)
-            for (i, card) in cards.enumerated() {
-                #expect(CGRect(x: 380, y: 0, width: 380, height: 220).contains(card), "\(moment.picture): \(card)")
-                #expect(!cards.dropFirst(i + 1).contains { $0.intersects(card) })
+            for one in all where !Self.isRow(one) { #expect(one.frame.maxX < 372 && one.frame.maxY < 440, "\(moment.picture): \(one.label) \(one.frame)") }
+            let rows = all.filter(Self.isRow).map(\.frame)
+            #expect(!rows.isEmpty)
+            for (i, row) in rows.enumerated() {
+                #expect(CGRect(x: 380, y: 180, width: 350, height: 290).contains(row), "\(moment.picture): \(row)")
+                #expect(!rows.dropFirst(i + 1).contains { $0.intersects(row) })
             }
         }
     }
+
+    private static func isRow(_ one: Accessible.Element) -> Bool { ["connected", "not connected", "connecting", "waiting", "selected", "not selected"].contains { one.label.hasSuffix(", \($0)") } }
 
     /// The same for the longest names and every problem.
     @Test(arguments: [1, 1.15, 1.3]) func everyAgentAndEveryProblemFits(scale: Double) throws {
@@ -235,7 +421,7 @@ import YawnCore
                     let fake = Self.fake(page, [agent])
                     fake.agentTrouble = trouble
                     let flow = SetupFlow(controller: fake, page: .alwaysOn), view = SetupView(flow: flow, settled: true, mayAllowAgent: true) {}.environment(\.textScale, scale)
-                    for one in Accessible.elements(view) where !one.label.isEmpty && !one.label.hasPrefix("Step ") && !one.label.hasPrefix("Connect ") && !one.label.hasSuffix(", connected") {
+                    for one in Accessible.elements(view) where !one.label.isEmpty && !one.label.hasPrefix("Step ") && !Self.isRow(one) {
                         #expect(one.frame.minY > 30 && one.frame.maxX < 372 && one.frame.maxY < 440, "\(page): \(one.label) \(one.frame)")
                     }
                 }
@@ -246,45 +432,90 @@ import YawnCore
     // MARK: The picture
 
     private func settled(_ stage: Stage, _ seconds: Double = 3) { for _ in 0..<Int(seconds * 60) { stage.advance(by: 1 / 60) } }
-    private func wakers(on: Set<WakePlatform>) -> SetupPicture { .alwaysOn(WakePlatform.allCases.map { .init(platform: $0, isOn: on.contains($0)) }) }
+    private func list(_ states: SetupPicture.Waker.State...) -> SetupPicture { .alwaysOn(zip(WakePlatform.allCases, states).map { .init(platform: $0, state: $1) }) }
 
-    @Test func eachWakesItOnceAndThenItSleeps() {
-        let stage = Stage()
-        stage.show(.addShortcut, atOnce: true)
-        stage.show(wakers(on: []))
-        var awake: [Bool] = []
-        for _ in 0..<60 * 14 { stage.advance(by: 1 / 60); awake.append(stage.isAwake) }
-        #expect(zip(awake, awake.dropFirst()).count { !$0 && $1 } == WakePlatform.allCases.count)
-        #expect(!awake.last!, "then it stays asleep")
-        #expect((0..<3).allSatisfy { stage.waker($0).cord < 0.01 && abs(stage.waker($0).y - WakerCards.y) < 1 })
+    /// From every page before it: the list comes from below, nothing jumps, and Yawn ends up asleep on its first row.
+    @Test(arguments: [SetupPicture.addShortcut, .phone, .press, .send, .phoneDone, .automated, .phoneTaken, .noSleep, .agents(claude: true, codex: true)], [1, 2, 3]) func yawnGetsOntoTheList(old: SetupPicture, count: Int) {
+        let stage = Stage(), rows = AgentRows(count)
+        stage.show(old, atOnce: true)
+        stage.show(.alwaysOn(WakePlatform.allCases.prefix(count).map { .init(platform: $0, state: .off) }))
+        #expect((0..<count).allSatisfy { stage.row($0).y > 560 })
+        var pillow = stage.pillow, last = stage.row(0).y
+        for _ in 0..<180 {
+            stage.advance(by: 1 / 60)
+            #expect(hypot(stage.pillow.x - pillow.x, stage.pillow.y - pillow.y) < 32 && abs(stage.row(0).y - last) < 60)
+            #expect(stage.pillow.y - stage.pillow.size * 0.38 > 0, "its star stays in the window")
+            (pillow, last) = (stage.pillow, stage.row(0).y)
+        }
+        #expect(stage.wayLeft < 1 && !stage.isAwake)
+        for i in 0..<count { #expect(abs(stage.row(i).y - rows.places[i]) < 1) }
     }
 
-    @Test func aPluggedCordWakesItAndTheMacStaysClosed() {
+    @Test func theTickComesAndYawnWakesUp() {
         let stage = Stage()
-        stage.show(wakers(on: []), atOnce: true)
-        stage.show(wakers(on: [.chatgpt]))
-        settled(stage, 12)
-        #expect(stage.waker(1).cord > 0.98 && stage.waker(0).cord < 0.02 && stage.isAwake && stage.macIsClosed)
-        stage.show(.ready(phone: nil))
+        stage.show(list(.off, .off, .off), atOnce: true)
+        stage.show(list(.off, .connecting, .off))
+        settled(stage, 2)
+        #expect(stage.row(1).dots > 0.98 && stage.row(1).tick < 0.02 && stage.row(0).dots < 0.02 && !stage.isAwake)
+        stage.show(list(.off, .on, .off))
+        var ticks: [Double] = [], heights: [Double] = []
+        for _ in 0..<120 { stage.advance(by: 1 / 60); ticks.append(stage.row(1).tick); heights.append(stage.pillow.y) }
+        #expect(ticks.max()! > 1.02 && abs(ticks.last! - 1) < 0.02, "it bounces")
+        #expect(heights.min()! < AgentRows(3).pillow.y - 8, "Yawn hops")
+        #expect(stage.row(1).dots < 0.02 && stage.row(0).tick < 0.02 && stage.isAwake && stage.wayLeft < 1)
+        stage.show(list(.off, .off, .off))
         settled(stage)
-        #expect((0..<3).allSatisfy { stage.waker($0).y < -100 }, "they leave at the top")
+        #expect(stage.row(1).tick < 0.02 && !stage.isAwake, "it was removed again")
     }
 
-    @Test func theCardUnderThePointerGrows() {
+    /// Black is for the ones that wait, pink for the ones that are connected.
+    @Test func theTicksDiffer() {
         let stage = Stage()
-        stage.show(wakers(on: [.grok]), atOnce: true)
-        func sizes() -> [Double] { settled(stage); return (0..<3).map { (stage.waker($0).size * 100).rounded() / 100 } }
+        stage.show(list(.off, .off, .on), atOnce: true)
+        stage.show(list(.chosen, .off, .on))
+        settled(stage)
+        #expect(stage.row(0).tick > 0.98 && !stage.row(0).isPink && stage.row(2).isPink && stage.isAwake)
+        stage.show(list(.off, .off, .off))
+        for _ in 0..<60 { stage.advance(by: 1 / 60); #expect(!stage.row(0).isPink && (stage.row(2).tick < 0.02 || stage.row(2).isPink), "the color stays until the tick is gone") }
+        stage.show(list(.chosen, .chosen, .off))
+        stage.show(list(.connecting, .chosen, .off))
+        settled(stage, 2)
+        #expect(stage.row(0).tick < 0.02 && stage.row(0).dots > 0.98 && !stage.row(1).isPink && !stage.isAwake)
+        stage.show(list(.on, .chosen, .off))
+        stage.advance(by: 1 / 60)
+        #expect(stage.row(0).isPink && !stage.row(1).isPink)
+    }
+
+    @Test func theListLeavesAsItWas() {
+        for new in [SetupPicture.ready(phone: nil), .notConnected, .agents(claude: true, codex: false), .phone] {
+            let stage = Stage()
+            stage.show(list(.on, .off, .on), atOnce: true)
+            stage.show(new)
+            settled(stage)
+            #expect((0..<3).allSatisfy { stage.row($0).y > 560 } && stage.row(0).tick > 0.98 && stage.row(1).tick < 0.02)
+            stage.show(list(.off, .off, .off))
+            #expect((0..<3).allSatisfy { stage.row($0).tick == 0 && stage.row($0).y > 560 })
+            settled(stage)
+            #expect(abs(stage.row(2).y - AgentRows(3).places[2]) < 1)
+        }
+    }
+
+    @Test func theRowUnderThePointerGrows() {
+        let stage = Stage()
+        stage.show(list(.off, .chosen, .on), atOnce: true)
+        func sizes() -> [Double] { settled(stage); return (0..<3).map { abs((stage.row($0).size * 100).rounded() / 100) } }
         stage.pickWaker(.chatgpt); #expect(sizes() == [0, 1, 0])
         stage.pickWaker(.grok); #expect(sizes() == [0, 0, 0], "nothing to click there")
     }
 
-    @Test func withoutMovementNothingFlies() {
+    @Test func withoutMovementEverythingIsThereAtOnce() {
         let stage = Stage()
         stage.still = true
-        stage.show(wakers(on: []))
-        #expect(stage.waker(2).y == WakerCards.y)
+        stage.show(list(.off, .on, .connecting))
+        #expect((0..<3).allSatisfy { stage.row($0).y == AgentRows(3).places[$0] } && stage.row(1).tick == 1 && stage.row(2).dots == 1 && stage.isAwake)
+        let pillow = stage.pillow
         settled(stage, 6)
-        #expect(!stage.isAwake)
+        #expect(stage.pillow.y == pillow.y && stage.pillow.squash == pillow.squash)
     }
 
     /// Every sign can be drawn, also the picture that make-app.sh copies.

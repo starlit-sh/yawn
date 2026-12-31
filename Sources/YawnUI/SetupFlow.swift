@@ -141,6 +141,11 @@ import YawnCore
     /// `controller.lastPhoneAutomation` when the iPhone step or its part about the automation last began. If it is
     /// different later, a new wake request came that didn't say it was a tap.
     @ObservationIgnored private var automationBefore: Date?
+    /// The agents in the cloud with a tick, and the one that is being connected or was the last one.
+    private(set) var chosen: Set<WakePlatform> = []
+    private(set) var current: WakePlatform?
+    /// The user didn't allow this one or went back, while others still wait.
+    private(set) var stopped: WakePlatform?
     /// The page that adds an agent in the cloud, as it was before the last change.
     @ObservationIgnored private var adding = AgentAdding.Page.closed
     /// `controller` waits for a new wake request, although the iPhone step was done before.
@@ -467,10 +472,33 @@ import YawnCore
         controller.openHelp(for: .codex)
     }
 
-    /// A card on the page about agents in the cloud.
+    /// A click on a row of the page about agents in the cloud. Nothing opens yet.
+    func choose(_ agent: WakePlatform) {
+        guard canChoose(agent) else { return }
+        if chosen.remove(agent) == nil { chosen.insert(agent) }
+    }
+
+    func canChoose(_ agent: WakePlatform) -> Bool {
+        page == .alwaysOn && controller.offeredAgents.count > 1 && !controller.agentAdding.isGoingOn && agent != current && !isConnected(agent)
+    }
+
+    /// The ones with a tick that still have to be connected, in the order of the list.
+    var waiting: [WakePlatform] { controller.offeredAgents.filter { chosen.contains($0) && $0 != current && !isConnected($0) } }
+
+    /// "Connect". The others follow with `goOnAdding`.
     func connect(_ agent: WakePlatform) {
         guard page == .alwaysOn, !controller.agentAdding.isGoingOn, !isConnected(agent) else { return }
+        chosen.insert(agent)
+        (current, stopped) = (agent, nil)
         controller.addAgent(agent)
+    }
+
+    /// Leaves this one as it is, connected or not. The next one follows, or the next page.
+    func goOnAdding() {
+        if let first = waiting.first {
+            if let current { chosen.remove(current) }
+            connect(first)
+        } else { skip() }
     }
 
     /// "Back" in the small window. macOS may not know yet that this click was in Yawn.
@@ -479,7 +507,8 @@ import YawnCore
         controller.closeAddAgent()
     }
 
-    func isConnected(_ agent: WakePlatform) -> Bool { controller.wakeAgents.contains { $0.platform == agent } }
+    /// The page may say that one was added a moment before it is on the list.
+    func isConnected(_ agent: WakePlatform) -> Bool { controller.wakeAgents.contains { $0.platform == agent } || controller.agentAdding.added == agent }
 
     /// The buttons on the last page that open the settings of an agent's app.
     func openRemoteControl(for agent: AgentKind) {
@@ -616,6 +645,7 @@ import YawnCore
         sending?.cancel()
         sentTo = nil
         (endedQuietly, wentBack) = (false, false)
+        (chosen, current, stopped) = ([], nil, nil)
         isSlow = false
         looksAway = false
         movesOn = false
@@ -755,6 +785,12 @@ import YawnCore
         adding = controller.agentAdding
         if !controller.wakeAgents.isEmpty { stars.insert(.alwaysOn) }
         guard adding != before else { return }
+        if let agent = adding.connecting { (current, stopped) = (agent, nil) }      // Settings can connect one too
+        if adding == .closed, let agent = current {
+            // The question about what comes next is only for one that isn't connected. Otherwise the list is there again.
+            if isConnected(agent) { chosen.remove(agent) } else if !waiting.isEmpty { stopped = agent }
+            if stopped == nil { current = nil }
+        }
         if case .trying = before, adding == .closed, !wentBack { endedQuietly = true } else { endedQuietly = false }
         wentBack = false
         sentTo = switch adding {
@@ -810,7 +846,9 @@ import YawnCore
     #if DEBUG
     /// Shows a moment without running anything.
     func showForPicture(looksAway: Bool = false, movesOn: Bool = false, stars: Set<Page> = [], part: PhonePart = .add, isSlow: Bool = false,
-                        usesCode: Bool = false, airDrop: PhoneSending? = nil, newKey: NewKey = .none, sentTo: Elsewhere? = nil, showsList: Bool = false) {
+                        usesCode: Bool = false, airDrop: PhoneSending? = nil, newKey: NewKey = .none, sentTo: Elsewhere? = nil, showsList: Bool = false,
+                        chosen: Set<WakePlatform> = [], current: WakePlatform? = nil, stopped: WakePlatform? = nil) {
+        (self.chosen, self.current, self.stopped) = (chosen, current, stopped)
         self.showsList = showsList
         self.sentTo = sentTo
         self.airDrop = airDrop

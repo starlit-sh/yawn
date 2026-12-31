@@ -160,7 +160,7 @@ The code and the salt each have 32 random bytes. The browser brings the code to 
 It is OAuth 2.1 with PKCE (S256). `GET /.well-known/oauth-protected-resource/mcp` and `GET /.well-known/oauth-authorization-server` say where everything is. `"yawn_agents":1` in the second one tells Yawn that this server can do it.
 
 1. The platform opens `GET /authorize` in the browser. The page opens Yawn by itself, and has one link in case it didn't: `sh.starlit.yawn://agent?v=1&server=&return=&client=&challenge=&state=`.
-2. Yawn asks on the Mac. It only does so for 10 minutes after a click on "Connect" next to an agent in Settings, or on its card in setup, and only for that agent. "Open it again" gives another 10 minutes. After "Allow" it sends the relay the hashes of the new key and the code, and opens the platform's return address with the code.
+2. Yawn asks on the Mac. It only does so for 10 minutes after a click on "Connect" next to an agent in Settings, or on "Connect" or "Next" in setup, and only for that agent. "Open it again" gives another 10 minutes. After "Allow" it sends the relay the hashes of the new key and the code, and opens the platform's return address with the code.
 3. The platform swaps the code for the key at `POST /token`. The code works once, for 2 minutes. A wrong PKCE proof, client or return address ends it. The platform may leave the return address out here, as OAuth 2.1 does.
 
 `return` has to be exactly one of these. The relay and Yawn both check it. The relay never opens an address from a request.

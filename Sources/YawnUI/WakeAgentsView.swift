@@ -69,6 +69,14 @@ enum WakeAgentWords {
         return agent.agent == agent.name ? all : "\(all) Your \(agent.name) chats can use it too."
     }
 
+    /// What setup's page with the list says. `isDone`: all of them are connected.
+    static func choose(_ agents: [WakePlatform], isDone: Bool) -> (title: String, text: String) {
+        if agents.count == 1 { return (isDone ? canWake(agents[0]) : "Let \(agents[0].agent) wake this Mac", "If you use it, it can wake your Mac when it needs it.") }
+        return (isDone ? "Your agents can wake this Mac" : "Choose which agents can wake this Mac", "If you use one of these, it can wake your Mac when it needs it.")
+    }
+
+    static func connecting(_ agent: WakePlatform) -> String { "Connecting \(agent.agent)…" }
+    static func stopped(_ agent: WakePlatform) -> String { "\(agent.agent) isn’t connected" }
     static func canWake(_ agent: WakePlatform) -> String { "\(agent.agent) can wake this Mac" }
     /// Otherwise the question may come at night, when nobody can answer it.
     static func permission(_ agent: WakePlatform) -> String {
@@ -170,6 +178,8 @@ extension SettingsView {
 struct AddAgentPage: View {
     let controller: any YawnControlling
     let title: (String) -> AnyView, paragraphs: ([String]) -> AnyView
+    /// Another one waits, so this leads on to it instead of closing the page.
+    var next: (() -> Void)?
     /// A click in the first second may have been meant for a web page.
     @State var mayAllow = false
     @Environment(\.textScale) private var u
@@ -227,7 +237,7 @@ struct AddAgentPage: View {
                 paragraphs([problem.text(agent, ownServer: controller.ownServer?.isEmpty == false)])
                 buttons {
                     if problem != .tooMany, problem != .yawnTooOld { Button("Try again") { controller.addAgent(agent) }.buttonStyle(FatButton()) }
-                    cancel
+                    if let next { Button("Next", action: next).buttonStyle(QuietButton()) } else { cancel }
                 }
             }
         }

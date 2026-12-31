@@ -83,11 +83,14 @@ import Testing
         a == b || a.count == b.count && zip([UInt8](a), [UInt8](b)).allSatisfy { abs(Int($0) - Int($1)) <= 8 }
     }
 
+    nonisolated static let list = SetupPicture.alwaysOn([.init(platform: .claude, state: .on), .init(platform: .grok, state: .off)])
+
     /// Everything goes on from where it is, so nothing has changed yet at the moment a page begins.
     @Test(arguments: [
         (SetupPicture.agents(claude: true, codex: nil), SetupPicture.addShortcut), (.agents(claude: true, codex: nil), .ready(phone: true)),
         (.agents(claude: nil, codex: true), .addShortcut), (.agents(claude: true, codex: false), .addShortcut), (.noAgents, .addShortcut), (.notConnected, .addShortcut),
         (.asking, .allowed), (.allowed, .agents(claude: true, codex: nil)), (.addShortcut, .press), (.press, .send), (.automation, .automated),
+        (.addShortcut, StageTests.list), (.press, StageTests.list), (.automated, StageTests.list), (StageTests.list, .ready(phone: nil)), (StageTests.list, .agents(claude: true, codex: false)),
     ]) func aPageBeginsWithThePictureBeforeIt(old: SetupPicture, new: SetupPicture) throws {
         let stage = Stage()
         stage.show(old, atOnce: true)

@@ -29,7 +29,7 @@ struct SetupView: View {
     var body: some View {
         ZStack(alignment: .topLeading) {
             SetupScene(picture: picture, step: step, done: Set(flow.pages.indices.filter { flow.stars.contains(flow.pages[$0]) }),
-                       steps: flow.pages.count, link: picture == .phone && flow.phonePart == .code && flow.problem == nil ? flow.controller.phoneLink : nil, peek: peek, picked: picked, pickedWaker: connecting ?? pickedWaker, settled: settled)
+                       steps: flow.pages.count, link: picture == .phone && flow.phonePart == .code && flow.problem == nil ? flow.controller.phoneLink : nil, peek: peek, picked: picked, pickedWaker: pickedWaker.flatMap { flow.canChoose($0) ? $0 : nil }, settled: settled)
             if flow.page == .finish, flow.ending == .ready {
                 ready.id(screen).transition(leaving).environment(\.settled, settled)
             } else {
@@ -42,7 +42,7 @@ struct SetupView: View {
                 .frame(width: Self.column, height: 452, alignment: .leading)
                 .padding(.leading, 44)
                 if picture == .noAgents { offers.transition(.identity) }
-                if flow.page == .alwaysOn { wakers.environment(\.settled, settled).transition(.identity) }
+                if flow.page == .alwaysOn { rows.transition(.identity) }
             }
         }
         .frame(width: Self.size.width, height: Self.size.height)
@@ -86,7 +86,7 @@ struct SetupView: View {
             case .send: .send
             case .again, .code, .find, .automate: .phone
             }
-        case .alwaysOn: return .alwaysOn(flow.controller.offeredAgents.map { .init(platform: $0, isOn: flow.isConnected($0)) })
+        case .alwaysOn: return .alwaysOn(flow.controller.offeredAgents.map { .init(platform: $0, state: state($0)) })
         case .finish:
             switch flow.ending {
             case .notAllowed: return .notAllowed
@@ -110,7 +110,7 @@ struct SetupView: View {
         // While Yawn looks away its old words stay.
         case .password: "password \(flow.problem != nil && !flow.movesOn)"
         case .sleep: "sleep \(flow.controller.sleepTrouble as Any)"
-        case .alwaysOn: "always on \(added as Any) \(asksOrFails ? "\(flow.controller.agentAdding)" : "")"
+        case .alwaysOn: "always on \(asksOrFails ? "\(adding)" : "\(cloudWords)")"
         case .finish: "finish \(flow.ending)"
         case .welcome: "welcome"
         }
@@ -309,23 +309,9 @@ struct SetupView: View {
     // MARK: Agents in the cloud
 
     private var adding: AgentAdding.Page { flow.controller.agentAdding }
-    /// The one that has just been connected.
-    private var added: WakePlatform? {
-        switch adding {
-        case .added(let agent), .trying(let agent), .worked(let agent): agent
-        default: nil
-        }
-    }
-    private var hasWorked: Bool { if case .worked = adding { true } else { false } }
-    /// The one whose card was clicked.
-    private var connecting: WakePlatform? {
-        switch adding {
-        case .preparing(let agent), .steps(let agent, _), .finishing(let agent): agent
-        case .asking(let request): request.platform
-        case .closed, .added, .trying, .worked, .failed: nil
-        }
-    }
-    /// The same page as in Settings takes the place of the words. Until then the click on the card shows there.
+    /// Otherwise there is nothing to choose, and no row to click.
+    private var hasChoice: Bool { flow.controller.offeredAgents.count > 1 }
+    /// The same page as in Settings takes the place of the words.
     private var asksOrFails: Bool {
         switch adding {
         case .asking, .finishing, .failed: true
@@ -336,45 +322,91 @@ struct SetupView: View {
     @ViewBuilder private var alwaysOn: some View {
         if asksOrFails {
             AddAgentPage(controller: flow.controller, title: { AnyView(title($0)) },
-                         paragraphs: { all in AnyView(VStack(alignment: .leading, spacing: 0) { ForEach(all, id: \.self) { text($0) } }) }, mayAllow: mayAllowAgent)
+                         paragraphs: { all in AnyView(VStack(alignment: .leading, spacing: 0) { ForEach(all, id: \.self) { text($0) } }) },
+                         next: flow.waiting.isEmpty ? nil : { flow.goOnAdding() }, mayAllow: mayAllowAgent)
         } else {
-            let isSkipped = !flow.controller.offeredAgents.contains(where: flow.isConnected)
             Screen {
-                title(added.map(hasWorked ? WakeAgentWords.woke : WakeAgentWords.canWake) ?? "Your agents can wake this Mac")
-                if let added { text(hasWorked ? WakeAgentWords.worked(added, flow.controller) : WakeAgentWords.permission(added)) } else {
-                    text("When one needs your Mac, it can wake it, even at night.")
-                    text("Click the ones you use.")
-                }
-                buttons {
-                    if let added, !hasWorked {
-                        main(WakeAgentWords.open(added), flow.controller.tryAgent)
-                        Button("Next") { flow.skip() }.buttonStyle(QuietButton())
-                    } else { main(isSkipped ? "Not now" : "Next") { flow.skip() }.disabled(connecting != nil) }
-                }
+                title(cloudWords.title)
+                if let words = cloudWords.text { text(words) }
+                cloudButtons
             }
         }
     }
 
-    /// The name of each agent above its card. The cards in the picture are the buttons.
-    private var wakers: some View {
-        let agents = flow.controller.offeredAgents, side = WakerCards.width + 12
-        return ForEach(Array(zip(agents, WakerCards.places(agents.count))), id: \.0) { agent, x in
-            Lines(agent.agent, 17, 850, line: 20, width: 122, alignment: .center, most: 1.12)
-                .frame(width: 122, height: 26).offset(x: x - 61, y: WakerCards.y - 87)
-                .accessibilityHidden(true)
-                .modifier(Arriving(1))
-            if flow.isConnected(agent) {
-                Color.clear.frame(width: side, height: side).offset(x: x - side / 2, y: WakerCards.y - side / 2).allowsHitTesting(false)
-                    .accessibilityElement().accessibilityLabel("\(agent.agent), connected").accessibilityAddTraits(.isImage)
-            } else {
-                Button { flow.connect(agent) } label: { Color.clear.frame(width: side, height: side) }
-                    .buttonStyle(CardButton())
-                    .disabled(connecting != nil)
-                    .onHover { if $0 { pickedWaker = agent } else if pickedWaker == agent { pickedWaker = nil } }
-                    .accessibilityLabel("Connect \(agent.agent)")
-                    .offset(x: x - side / 2, y: WakerCards.y - side / 2)
-            }
+    private var cloudWords: (title: String, text: String?) {
+        let agents = flow.controller.offeredAgents
+        if let agent = adding.connecting { return (WakeAgentWords.connecting(agent), nil) }
+        if case .worked(let agent) = adding { return (WakeAgentWords.woke(agent), WakeAgentWords.worked(agent, flow.controller)) }
+        if let agent = adding.added { return (WakeAgentWords.canWake(agent), WakeAgentWords.permission(agent)) }
+        if let agent = flow.stopped { return (WakeAgentWords.stopped(agent), nil) }
+        return WakeAgentWords.choose(agents, isDone: agents.allSatisfy(flow.isConnected))
+    }
+
+    /// The one that "Connect" begins with.
+    private var first: WakePlatform? {
+        guard adding.connecting == nil, adding.added == nil, flow.stopped == nil else { return nil }
+        return hasChoice ? flow.waiting.first : flow.controller.offeredAgents.first { !flow.isConnected($0) }
+    }
+
+    private var cloudButtons: some View {
+        let first = first, mayGoOn = adding.connecting == nil && flow.controller.offeredAgents.contains(where: flow.isConnected)
+        return buttons(onlyQuiet: first == nil && flow.stopped == nil && !mayGoOn) {
+            if let first {
+                main(hasChoice ? "Connect" : "Connect \(first.agent)") { flow.connect(first) }.transition(.scale(scale: 0.5).combined(with: .opacity))
+                notNow
+            } else if let agent = flow.stopped {
+                main("Try again") { flow.connect(agent) }
+                next
+            } else if case .added(let agent) = adding {
+                main(WakeAgentWords.open(agent), flow.controller.tryAgent)
+                next
+            } else if mayGoOn { main("Next", flow.goOnAdding) } else { notNow }
         }
+        // The first tick brings the button, and the last one takes it away.
+        .animation(still || settled ? nil : .spring(duration: 0.3, bounce: 0.3), value: first == nil)
+    }
+
+    private var next: some View { Button("Next", action: flow.goOnAdding).buttonStyle(QuietButton()) }
+
+    private func state(_ agent: WakePlatform) -> SetupPicture.Waker.State {
+        flow.isConnected(agent) ? .on : adding.connecting == agent ? .connecting : hasChoice && flow.waiting.contains(agent) ? .chosen : .off
+    }
+
+    private func spoken(_ state: SetupPicture.Waker.State) -> String {
+        let isChoosing = hasChoice && flow.current == nil && adding.connecting == nil
+        return switch state {
+        case .on: "connected"
+        case .connecting: "connecting"
+        case .chosen: isChoosing ? "selected" : "waiting"
+        case .off: isChoosing ? "not selected" : "not connected"
+        }
+    }
+
+    /// The rows in the picture are the checkboxes.
+    private var rows: some View {
+        let agents = flow.controller.offeredAgents, list = AgentRows(agents.count)
+        return ForEach(Array(zip(agents, list.places)), id: \.0) { agent, y in
+            row(agent, list.height)
+                .accessibilityLabel("\(agent.agent), \(spoken(state(agent)))")
+                .offset(x: AgentRows.middle - AgentRows.width / 2, y: y - list.height / 2)
+        }
+    }
+
+    @ViewBuilder private func row(_ agent: WakePlatform, _ height: Double) -> some View {
+        let place = Color.clear.frame(width: AgentRows.width, height: height)
+        if hasChoice {
+            Button { flow.choose(agent) } label: { place }
+                .buttonStyle(CardButton(radius: 38, gap: 5))
+                .disabled(!flow.canChoose(agent))
+                .onHover { if $0 { pickedWaker = agent } else if pickedWaker == agent { pickedWaker = nil } }
+                .onKeyPress(.space) { flow.choose(agent); return .handled }
+                // Once it has its tick, Return is for "Connect", as everywhere else.
+                .onKeyPress(.return) {
+                    if flow.chosen.contains(agent) { return .ignored }
+                    flow.choose(agent)
+                    return .handled
+                }
+        } else { place.accessibilityElement() }
     }
 
     private var notAllowed: some View {

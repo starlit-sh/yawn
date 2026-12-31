@@ -299,6 +299,23 @@ extension AgentAdding.Page {
         }
     }
 
+    /// The agent that isn't connected yet.
+    public var connecting: WakePlatform? {
+        switch self {
+        case .preparing(let agent), .steps(let agent, _), .finishing(let agent): agent
+        case .asking(let request): request.platform
+        case .closed, .added, .trying, .worked, .failed: nil
+        }
+    }
+
+    /// The agent that has just been connected.
+    public var added: WakePlatform? {
+        switch self {
+        case .added(let agent), .trying(let agent), .worked(let agent): agent
+        case .closed, .preparing, .steps, .asking, .finishing, .failed: nil
+        }
+    }
+
     /// The user went on in the browser on the page `before`, and this is how it ended.
     public func isEnd(of before: Self) -> Bool {
         switch (before, self) {

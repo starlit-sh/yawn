@@ -2783,6 +2783,33 @@ private final class Cloud: WakeAgentLinking, @unchecked Sendable {
         await w.end()
     }
 
+    /// Two ticks in setup. The first one isn't allowed, and the next one begins while Yawn still cleans up after that.
+    @Test(arguments: [false, true]) func theSecondOneFollowsInSetup(allowsFirst: Bool) async throws {
+        let (w, phone, _, cloud, _) = await world()
+        let flow = SetupFlow(controller: w.app, page: .alwaysOn)
+        flow.start(at: .alwaysOn)
+        flow.choose(.chatgpt); flow.choose(.claude)
+        #expect(w.app.agentAdding == .closed, "a tick opens nothing")
+        flow.connect(try #require(flow.waiting.first))
+        for platform in [WakePlatform.claude, .chatgpt] {
+            #expect(await w.until { flow.sentTo == .cloud(platform) })
+            #expect(w.app.opened(link(platform), from: 5))
+            try await Task.sleep(for: .milliseconds(1050))
+            let allows = platform == .chatgpt || allowsFirst
+            w.app.answerAgent(allow: allows)
+            if allows {
+                #expect(await w.until { cloud.isAdding })
+                cloud.finish()
+                #expect(await w.until { flow.isConnected(platform) && w.app.agentAdding == .added(platform) })
+            } else { #expect(await w.until { flow.stopped == platform }) }
+            flow.goOnAdding()
+        }
+        #expect(flow.page == .finish && w.app.agentAdding == .closed && phone.isPaired)
+        #expect(Set(w.app.wakeAgents.map(\.platform)) == (allowsFirst ? [.claude, .chatgpt] : [.chatgpt]))
+        flow.close()
+        await w.end()
+    }
+
     @Test func noMeansNo() async {
         let (w, phone, _, cloud, outside) = await world()
         await steps(w)

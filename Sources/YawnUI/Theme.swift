@@ -154,15 +154,18 @@ struct QuietButton: PrimitiveButtonStyle {
 
 /// Something in a picture that can be clicked. Only the frame around it for the keyboard is drawn here.
 struct CardButton: PrimitiveButtonStyle {
-    func makeBody(configuration: Configuration) -> some View { WithKeyboard(configuration: configuration) { Inner(focused: $0) } }
+    /// Of the frame, and how far it is from what it is around.
+    var radius = 34.0, gap = 7.0
+
+    func makeBody(configuration: Configuration) -> some View { WithKeyboard(configuration: configuration) { Inner(style: self, focused: $0) } }
 
     private struct Inner: ButtonStyle {
-        let focused: Bool
+        let style: CardButton, focused: Bool
         @Environment(\.colorScheme) private var scheme
         func makeBody(configuration: Configuration) -> some View {
             configuration.label
                 .contentShape(Rectangle())
-                .overlay { if focused { RoundedRectangle(cornerRadius: 34).stroke(Sky(scheme).text, lineWidth: 3).padding(-7) } }
+                .overlay { if focused { RoundedRectangle(cornerRadius: style.radius).stroke(Sky(scheme).text, lineWidth: 3).padding(-style.gap) } }
         }
     }
 }

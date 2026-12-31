@@ -116,6 +116,26 @@ import YawnCore
         }
     }
 
+    /// Return also ticks the row that has the keyboard, although it presses the main button everywhere else. Then it is for "Connect".
+    @Test(.enabled(if: isNew), arguments: [(UInt16(36), "\r"), (49, " ")]) func aRowOfTheListCanBePressed(key: UInt16, letter: String) throws {
+        _ = NSApplication.shared
+        try Self.withKeyboardNavigation {
+            let fake = AlwaysOnTests.fake(.closed, [.claude]), flow = SetupFlow(controller: fake, page: .alwaysOn), typed = Typed(SetupView(flow: flow, settled: true) {})
+            #expect(typed.way == ["Next", "Dots, not selected", "Grok Bot, not selected"])
+            typed.window.recalculateKeyViewLoop()
+            typed.window.makeFirstResponder(typed.host)
+            Self.wait(0.3)
+            typed.window.makeFirstResponder(try #require(typed.stop("Grok Bot, not selected")))
+            Self.wait(0.3)
+            typed.press(key, letter)
+            #expect(flow.chosen == [.grok] && fake.agentClicks.isEmpty && flow.page == .alwaysOn)
+            Self.wait(0.3)
+            typed.press(key, letter)
+            #expect(key == 49 ? flow.chosen.isEmpty && fake.agentClicks.isEmpty : fake.agentClicks == ["add grok"])
+            flow.close()
+        }
+    }
+
     /// No theme is more than another, so after the last one comes the first.
     @Test(.enabled(if: isNew)) func theArrowKeysGoRoundTheThemes() throws {
         _ = NSApplication.shared
