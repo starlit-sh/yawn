@@ -215,7 +215,7 @@ test("the server remembers that the iPhone was told, also after it slept, until 
     line.answer(line.got[1], "here");
     assert.equal((await answer).ok, true);
 
-    // An old Wake Mac beside a new one, after "Make a new key". No Mac uses the old pass any more, and the answers to
+    // An old Wake Mac beside a new one, after "Replace Wake Mac". No Mac uses the old pass any more, and the answers to
     // the new Wake Mac must not change what the old one hears.
     const old = pair(), fresh = pair(), there = await fresh.connect();
     for (let i = 0; i < 4; i++) {

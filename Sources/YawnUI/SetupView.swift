@@ -240,10 +240,10 @@ struct SetupView: View {
             }
         } else if flow.asksAboutNewKey {
             Screen {
-                title("Make a new key?", width: 296)
+                title("Replace Wake Mac?", width: 296)
                 text([PhoneWords.newKey, WakeAgentWords.addAgain(flow.controller)].compactMap { $0 }.joined(separator: " "))
                 buttons {
-                    main("Make a new key") { flow.makeNewKey() }
+                    main("Replace it") { flow.makeNewKey() }
                     Button("Back") { flow.askAboutNewKey(false) }.buttonStyle(QuietButton())
                 }
                 .disabled(flow.newKey == .wanted)
@@ -281,7 +281,7 @@ struct SetupView: View {
                 .padding(.top, flow.phonePart == .again || flow.hasNext || flow.canSend ? 22 : 14)
                 .modifier(Arriving(2))
                 if flow.phonePart == .again {
-                    Button("Make a new key") { flow.askAboutNewKey() }.buttonStyle(QuietButton(size: 14)).fixedSize()
+                    Button("Replace Wake Mac") { flow.askAboutNewKey() }.buttonStyle(QuietButton(size: 14)).fixedSize()
                         .environment(\.textScale, min(textScale, 1.12))
                         .padding(.leading, -4).padding(.top, 14)
                         .modifier(Arriving(3))
@@ -600,7 +600,7 @@ enum PhoneWords {
     static let needs = "Your iPhone needs this Mac’s Apple Account, and Wi-Fi and Bluetooth on."
     static let noAirDrop = "AirDrop didn’t work. Your iPhone needs this Mac’s Apple Account, and both need iCloud Sync on in Shortcuts."
 
-    static let newKey = "Do this if someone else could have your key. The old Wake Mac stops working right away. Delete it, then add the new one. Remove a lost iPhone from your Apple Account first."
+    static let newKey = "Do this if someone else could have yours. The old one stops working right away. Delete it, then add the new one. Remove a lost iPhone from your Apple Account first."
 
     /// Without the laptop there is room for this, so the title doesn't end with "on it" in a line of its own.
     static let wide = 324.0
