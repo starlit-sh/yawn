@@ -2,7 +2,7 @@
 
 This is how your iPhone wakes your closed MacBook. "Relay" means Yawn's server, or your own if you set one up.
 
-1. As long as Yawn is open and the iPhone is set up, your Mac keeps a connection to the relay.
+1. As long as Yawn is open and the iPhone or an agent is set up to wake it, your Mac keeps a connection to the relay.
 2. Wake Mac, the shortcut on your iPhone, sends the relay a `wake` message.
 3. The relay passes it on over that connection, and this wakes the Mac.
 4. The Mac checks that the message was made with your key. Then it answers, for example with its battery and which agents are working.
@@ -81,7 +81,7 @@ A connection can die without the relay noticing. So if the Mac connects while a 
 
 If the Mac isn't connected when a request arrives, it may be making a new connection at that moment. So the request waits up to 5 s. If the Mac connects in that time, the relay checks the request again, counts it, and sends it with a new `forwarded`. The Mac's answer still has to come within 20 s after the request arrived. If the Mac doesn't connect, the answer is `mac_not_connected`, and the request is never sent.
 
-A waiting request is never put in storage. It is gone once it is answered or its time is over. If the iPhone hangs up, the relay still waits, so that a Mac that is just reconnecting gets the wake.
+A waiting request is only kept with its open connection, not in the object's storage. It is gone once it is answered or its time is over. If the iPhone hangs up, the relay still waits, so that a Mac that is just reconnecting gets the wake.
 
 Success:
 
