@@ -43,8 +43,8 @@ enum WakeAgentWords {
         case .claude: ["Everything is filled in. Confirm it, then click Connect." + (again ? " Already there? Remove Wake Mac in Claude, then open it again." : ""),
                        "Let your browser open Yawn."]
         // The maker's guides don't agree on which plans have that button.
-        case .chatgpt: ["Click the plus, then Add custom MCP server. Not there? Your plan can’t do this yet.", "Name it Wake Mac, paste the URL, pick OAuth.",
-                        "Create it. Add it with the plus under Personal, connect it and let your browser open Yawn."]
+        case .chatgpt: ["Yawn copied a URL. Click the plus, then Add custom MCP server. Not every plan has it.", "Name it Wake Mac, paste the URL, pick OAuth.",
+                        "Tick the box, click Create as a plugin, then install and connect it. Let your browser open Yawn."]
         case .grok: ["Send the message in the box. If there is none, paste the one Yawn copied.", "Click the button that connects Wake Mac.", "Let your browser open Yawn."]
         }
     }
