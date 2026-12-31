@@ -159,7 +159,7 @@ The code and the salt each have 32 random bytes. The browser brings the code to 
 
 ### The sign-in
 
-It is OAuth 2.1 with PKCE (S256). `GET /.well-known/oauth-protected-resource/mcp` and `GET /.well-known/oauth-authorization-server` say where everything is. `"yawn_agents":1` in the second one tells Yawn that this server can do it.
+It follows OAuth 2.1 with PKCE (S256), except that refreshing gives back the same tokens. OAuth 2.1 and MCP ask for a new refresh token each time, but only the Mac can make keys, and it may be asleep. So a stolen token works until the agent is removed in Yawn. `GET /.well-known/oauth-protected-resource/mcp` and `GET /.well-known/oauth-authorization-server` say where everything is. `"yawn_agents":1` in the second one tells Yawn that this server can do it.
 
 The address of the connector may end with a ticket, 32 random hex characters: `https://<relay>/mcp/<ticket>`. `"yawn_ticket":1` says that a server can do that. The relay gives the ticket no meaning and saves it nowhere. It only passes it on as `&ticket=` at the end of the link in step 1, if the platform names the address as `resource`, as OAuth says it should.
 
