@@ -12,7 +12,7 @@ What counts: anything that lets somebody else wake or control your Mac, get your
 
 Yawn isn't notarized by Apple and has no Apple certificate. You don't need to report what follows from that:
 
-- Yawn's helper runs as root and only recognises Yawn by its name and its place in Applications. A bad program that already runs as you could replace Yawn before you type your password, and so get root. Later it could tell the helper to keep the Mac awake, put it to sleep, or wake it at a set time, but not to run anything.
+- Yawn's helper runs as root and only recognises Yawn by its name and its place in Applications. A bad program that already runs as you could replace Yawn before you type your password, and so get root. Later it could tell the helper to keep the Mac awake, turn normal sleep back on, put the Mac to sleep, wake it at a set time, or keep one internet connection of that program open while the Mac sleeps. The server at the other end could then wake the Mac. The helper runs nothing for it.
 - Yawn installs its own updates without asking. It only takes updates signed with the key of the person who publishes Yawn, so you have to trust that person. An update can't replace the helper without your password. To turn updates off, use "Update Yawn automatically" in Settings.
 
 ## Don't share Wake Mac
