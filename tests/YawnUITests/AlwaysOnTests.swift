@@ -182,8 +182,8 @@ import YawnCore
 
     @Test func afterConnectingTheMainButtonTriesIt() {
         let fake = Self.fake(.added(.claude), [.claude]), flow = SetupFlow(controller: fake, page: .alwaysOn), view = SetupView(flow: flow, settled: true) {}
-        #expect(read(view).contains(WakeAgentWords.tryIt) && read(view).contains("Next") && Accessible.press("Try it", in: view) && fake.agentClicks == ["try"])
-        #expect(read(Self.view(.worked(.claude), [.claude])).contains("Duet woke this Mac") && !read(Self.view(.worked(.claude), [.claude])).contains("Try it"))
+        #expect(read(view).contains(WakeAgentWords.permission(.claude)) && read(view).contains("Next") && Accessible.press("Open Duet", in: view) && fake.agentClicks == ["try"])
+        #expect(read(Self.view(.worked(.claude), [.claude])).contains("Duet woke this Mac") && !read(Self.view(.worked(.claude), [.claude])).contains("Open Duet"))
     }
 
     @Test func theQuestionAndEveryProblemTakeThePlaceOfTheWords() {

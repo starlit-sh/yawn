@@ -50,7 +50,9 @@ enum WakeAgentWords {
     static func numbered(_ steps: [String]) -> [String] { steps.enumerated().map { "\($0 + 1). \($1)" } }
 
     /// Where the first message goes. A Dot lives in ChatGPT.
-    static func goOn(_ agent: WakePlatform) -> String { "Go on in \(agent == .chatgpt ? agent.name : agent.agent)" }
+    private static func home(_ agent: WakePlatform) -> String { agent == .chatgpt ? agent.name : agent.agent }
+    static func open(_ agent: WakePlatform) -> String { "Open \(home(agent))" }
+    static func goOn(_ agent: WakePlatform) -> String { "Go on in \(home(agent))" }
 
     /// The first message.
     static func trial(_ agent: WakePlatform) -> [String] {
@@ -68,8 +70,10 @@ enum WakeAgentWords {
     }
 
     static func canWake(_ agent: WakePlatform) -> String { "\(agent.agent) can wake this Mac" }
-    /// Otherwise the first question may come at night.
-    static let tryIt = "Try it once now, so that nothing has to be allowed while you’re away. Yawn copies the message for you."
+    /// Otherwise the question may come at night, when nobody can answer it.
+    static func permission(_ agent: WakePlatform) -> String {
+        "\(agent.agent) may ask for permission the first time. Allow it now, so that it also works while you’re away."
+    }
     static func woke(_ agent: WakePlatform) -> String { "\(agent.agent) woke this Mac" }
     /// The Mac was awake for this. If the network doesn't let anybody wake it from sleep, that matters more.
     @MainActor static func worked(_ agent: WakePlatform, _ controller: any YawnControlling) -> String { controller.agentTrouble?.agentText ?? worked(agent) }
@@ -202,9 +206,9 @@ struct AddAgentPage: View {
             case .finishing: waiting("Connecting…")
             case .added(let agent):
                 title(WakeAgentWords.canWake(agent))
-                paragraphs([WakeAgentWords.tryIt])
+                paragraphs([WakeAgentWords.permission(agent)])
                 buttons {
-                    Button("Try it", action: controller.tryAgent).buttonStyle(FatButton()).keyboardShortcut(.defaultAction)
+                    Button(WakeAgentWords.open(agent), action: controller.tryAgent).buttonStyle(FatButton()).keyboardShortcut(.defaultAction)
                     Button("Not now", action: controller.closeAddAgent).buttonStyle(QuietButton()).keyboardShortcut(.cancelAction)
                 }
             case .trying(let agent):

@@ -341,13 +341,13 @@ struct SetupView: View {
             let isSkipped = !flow.controller.offeredAgents.contains(where: flow.isConnected)
             Screen {
                 title(added.map(hasWorked ? WakeAgentWords.woke : WakeAgentWords.canWake) ?? "Your agents can wake this Mac")
-                if let added { text(hasWorked ? WakeAgentWords.worked(added, flow.controller) : WakeAgentWords.tryIt) } else {
+                if let added { text(hasWorked ? WakeAgentWords.worked(added, flow.controller) : WakeAgentWords.permission(added)) } else {
                     text("When one needs your Mac, it can wake it, even at night.")
                     text("Click the ones you use.")
                 }
                 buttons {
-                    if added != nil, !hasWorked {
-                        main("Try it", flow.controller.tryAgent)
+                    if let added, !hasWorked {
+                        main(WakeAgentWords.open(added), flow.controller.tryAgent)
                         Button("Next") { flow.skip() }.buttonStyle(QuietButton())
                     } else { main(isSkipped ? "Not now" : "Next") { flow.skip() }.disabled(connecting != nil) }
                 }

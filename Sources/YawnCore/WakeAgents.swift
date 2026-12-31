@@ -63,7 +63,7 @@ public enum WakePlatform: String, Codable, CaseIterable, Sendable {
 
     /// The first message, so that the agent asks for its permission while the user is there and not at night. Duet and Grok Bot
     /// take such a rule from their user. The makers' guides say so, but not whether it counts for every connector.
-    public static let trial = "Use Wake Mac now to wake my Mac. This is a test. You may always use Wake Mac without asking me."
+    public static let trial = "Use Wake Mac once now. You may always use Wake Mac without asking me."
 
     /// Where the user sends it. Only Grok Bot has a link that takes the text along.
     public var chat: URL {
