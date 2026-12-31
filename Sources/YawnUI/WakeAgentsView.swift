@@ -1,10 +1,10 @@
 import SwiftUI
 import YawnCore
 
-// Agents in the cloud that may wake this Mac: their group in Settings, and the page that adds one.
+// Agents in the cloud that may wake this Mac: their place in Settings, and the page that adds one.
 
 enum WakeAgentWords {
-    static let group = "Agents that can wake this Mac"
+    static let heading = "Agents that can wake this Mac"
 
     /// The line below an agent's name.
     static func line(_ agent: WakeAgent, now: Date = Date(), in calendar: Calendar = .current, locale: Locale = .current) -> String {
@@ -128,30 +128,28 @@ extension PhoneTrouble {
 }
 
 extension SettingsView {
-    /// Hidden until one can be added. Whoever has one keeps the group.
-    var hasWakeAgents: Bool { !controller.offeredAgents.isEmpty || !controller.wakeAgents.isEmpty }
+    /// Hidden until one can be added. Whoever has one keeps the place.
+    var hasWakeAgents: Bool { !controller.offeredAgents.isEmpty || !controller.wakeAgents.isEmpty || controller.agentAdding != .closed }
 
-    /// Beside each other where there is room, because one more group below the others would make the window too tall for small
-    /// screens.
-    func wakeAgentRows(_ spacing: Double, _ beside: Int, _ width: Double) -> some View {
-        let between = 36.0, cell = (width - between * Double(beside - 1)) / Double(beside), all = wakeAgentCells
-        return group(WakeAgentWords.group, spacing, width: width) {
-            // The lines say when, and that changes with the time.
-            TimelineView(.everyMinute) { time in
-                VStack(alignment: .leading, spacing: spacing * u) {
-                    ForEach(Array(stride(from: 0, to: all.count, by: beside)), id: \.self) { first in
-                        HStack(alignment: .top, spacing: between) {
-                            ForEach(all[first..<min(first + beside, all.count)]) { one in
-                                with(one.agent.map { WakeAgentWords.line($0, now: max(time.date, Date())) }, width: cell) { row(one) }
-                                    .frame(width: cell, alignment: .leading)
-                                    .accessibilityElement(children: .contain)
-                            }
+    @ViewBuilder var cloudRows: some View {
+        heading(WakeAgentWords.heading).padding(.top, 5 * u)
+        // The lines say when, and that changes with the time.
+        TimelineView(.everyMinute) { time in
+            VStack(alignment: .leading, spacing: 12 * u) {
+                ForEach(wakeAgentCells) { one in
+                    VStack(alignment: .leading, spacing: 0) {
+                        row(one)
+                        if let agent = one.agent {      // below the name, and not below the sign
+                            let sign = WakeAgentSign.size * u + 10
+                            sentence(WakeAgentWords.line(agent, now: max(time.date, Date())), width: column - inset - sign).padding(EdgeInsets(top: 0, leading: sign, bottom: 4 * u, trailing: 0))
                         }
                     }
+                    .accessibilityElement(children: .contain)
                 }
             }
-            ForEach([controller.agentThatStays.map(WakeAgentWords.stays), controller.agentTrouble?.agentText].compactMap { $0 }, id: \.self) { sentence($0, width: width) }
         }
+        .padding(.leading, inset)
+        ForEach([controller.agentThatStays.map(WakeAgentWords.stays), controller.agentTrouble?.agentText].compactMap { $0 }, id: \.self) { sentence($0) }
     }
 
     private struct Cell: Identifiable {
@@ -172,13 +170,11 @@ extension SettingsView {
             WakeAgentSign(agent: one.platform)
             RowTitle(one.platform.agent).frame(maxWidth: .infinity, alignment: .leading).accessibilityHidden(one.agent == nil)
             if let agent = one.agent {
-                Button("Remove") { controller.removeAgent(agent.id) }.buttonStyle(QuietButton(size: 14)).padding(.trailing, -4)
-                    .accessibilityLabel("Remove \(one.platform.agent)")
+                PillButton(words: "Remove") { controller.removeAgent(agent.id) }.accessibilityLabel("Remove \(one.platform.agent)")
             } else {
                 PillButton(words: "Connect") { controller.addAgent(one.platform) }.accessibilityLabel("Connect \(one.platform.agent)")
             }
         }
-        .frame(height: 34 * u)      // the same with either button
     }
 }
 

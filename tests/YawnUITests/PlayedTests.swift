@@ -424,20 +424,18 @@ import YawnCore
         other.window.close()
     }
 
-    /// Or the links at the bottom would be under the Dock.
-    @Test func settingsGrowsAboveTheDock() async throws {
-        let fake = FakeController(steps: [.keepAwake: .done, .claude: .done, .codex: .done, .phone: .done])
-        (fake.phoneIsPaired, fake.updatesItself, fake.countsThisMac, fake.ownServer) = (true, true, true, "")
-        let room = CGRect(x: 0, y: 70, width: 1470, height: 720)
-        let host = HostWindow(title: "Test") { _ in SettingsView(controller: fake, room: .init(width: 1460, height: 900)) }
-        host.room = { room }
-        host.window.setFrame(Beside.middle(host.window.frame.size, of: room), display: false)
+    /// Whatever happens while it is open.
+    @Test func settingsNeverChangesItsSize() async throws {
+        let fake = SettingsTests.full(false)
+        let host = HostWindow(title: "Test") { _ in SettingsView(controller: fake, place: .phone) }
         let before = host.window.frame
-        #expect(room.contains(before))
-        fake.phoneTrouble = .helper
-        try await wait("grown") { host.window.contentView?.layoutSubtreeIfNeeded(); return host.window.frame.height > before.height }
-        let after = host.window.frame
-        #expect(after.minX == before.minX && after.minY == room.minY && room.contains(after))
+        #expect(before.width > 700 && before.height > 400)
+        for change in [{ fake.phoneTrouble = .vpnOrCable }, { fake.ownServer = "https://example.com" }, { fake.agentAdding = .steps(.chatgpt, address: "x") }, { fake.agentAdding = .closed },
+                       { fake.phoneIsTaken = true }, { fake.steps[.phone] = .notNeeded }, { fake.removal = .running }, { fake.removal = .left(SettingsTests.manyLeft) }] {
+            change()
+            for _ in 0..<5 { host.window.contentView?.layoutSubtreeIfNeeded(); try await Task.sleep(for: .milliseconds(20)) }
+            #expect(host.window.frame == before)
+        }
         #expect(!host.window.isVisible)
     }
 

@@ -107,27 +107,11 @@ import YawnCore
         return AnyView(MenuShot.view(fake))
     }
 
-    static var settingsWithPhone: AnyView {
-        let fake = FakeController(steps: [.phone: .done])
-        fake.phoneIsPaired = true
-        return AnyView(SettingsView(controller: fake))
-    }
-
-    static var settingsWithTrouble: AnyView {
-        let fake = FakeController(steps: [.phone: .done])
-        fake.phoneIsPaired = true
-        fake.phoneTrouble = .helper
-        return AnyView(SettingsView(controller: fake))
-    }
-
-    /// Every row there can be.
-    static var settingsWithAll: AnyView {
-        let fake = FakeController(steps: [.phone: .done])
-        fake.phoneIsPaired = true
-        fake.updatesItself = true
-        fake.countsThisMac = true
-        fake.ownServer = ""
-        return AnyView(SettingsView(controller: fake))
+    /// With every row there can be.
+    static func settings(_ place: SettingsView.Place = .agents, _ change: (FakeController) -> Void = { _ in }) -> AnyView {
+        let fake = SettingsTests.full(false)
+        change(fake)
+        return AnyView(SettingsView(controller: fake, place: place))
     }
 
     static func leaving(_ removal: Removal) -> AnyView {
@@ -170,11 +154,14 @@ import YawnCore
             Shot(name: "Icons", view: AnyView(HStack(spacing: 12) {
                 ForEach([MenuBarArt.Face.work, .needs, .sleep, .problem], id: \.self) { Image(nsImage: MenuBarArt.image($0)) }
             }.padding(8))),
-            Shot(name: "Settings", view: AnyView(SettingsView(controller: FakeController()))),
-            Shot(name: "Settings: iPhone", view: settingsWithPhone),
-            Shot(name: "Settings: iPhone trouble", view: settingsWithTrouble),
-            Shot(name: "Settings: everything", view: settingsWithAll),
-            Shot(name: "Settings: server", view: AnyView(SettingsView(controller: SettingsTests.full(false), opensServer: true))),
+            Shot(name: "Settings: Agents", view: settings()),
+            Shot(name: "Settings: iPhone", view: settings(.phone)),
+            Shot(name: "Settings: iPhone trouble", view: settings(.phone) { $0.phoneTrouble = .helper }),
+            Shot(name: "Settings: no iPhone", view: settings(.phone) { ($0.phoneIsPaired, $0.steps[.phone]) = (false, .waiting) }),
+            Shot(name: "Settings: own server", view: settings(.phone) { $0.ownServer = "https://yawn-relay.example.workers.dev" }),
+            Shot(name: "Settings: server", view: AnyView(SettingsView(controller: SettingsTests.full(false), place: .phone, opensServer: true))),
+            Shot(name: "Settings: Battery and heat", view: settings(.limits)),
+            Shot(name: "Settings: Yawn", view: settings(.yawn)),
             Shot(name: "Settings: removing", view: AnyView(SettingsView(controller: FakeController(), asking: true))),
             Shot(name: "Settings: removed", view: leaving(.done("Your Mac goes to sleep as usual again."))),
             Shot(name: "Settings: removed, iPhone", view: leaving(.done("Now delete the Wake Mac shortcut on your iPhone."))),
@@ -223,9 +210,7 @@ import YawnCore
             for moment in moments() { try write(render(moment.view, scheme), moment.picture + end, to: folder) }
             for shot in smallShots { try write(render(shot.view, scheme), shot.name.replacing(":", with: "") + end, to: folder) }
         }
-        try write(render(SettingsView(controller: FakeController()).environment(\.textScale, 1.3), .light), "Settings-large", to: folder)
-        try write(render(settingsWithPhone.environment(\.textScale, 1.3), .light), "Settings iPhone-large", to: folder)
-        try write(render(settingsWithAll.environment(\.textScale, 1.3), .light), "Settings everything-large", to: folder)
+        for place in SettingsView.Place.allCases { try write(render(settings(place).environment(\.textScale, 1.3), .light), "Settings \(place.title)-large", to: folder) }
         for moment in moments(scale: 1.3) { try write(render(moment.view, .light), moment.picture + "-large", to: folder) }
     }
 }

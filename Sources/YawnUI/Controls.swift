@@ -141,6 +141,34 @@ struct PillButton: View {
     }
 }
 
+/// Shows a text that is changed on a page of its own. As high as the switches, and as wide as the row leaves room for.
+struct TextButton: View {
+    let words: String
+    let action: () -> Void
+    @Environment(\.textScale) private var u
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        Button(action: action) {
+            Text(words)
+                .font(.fat(13 * u, 600))
+                .foregroundStyle(.black)
+                .lineLimit(1)
+                .truncationMode(.middle)
+                .padding(.horizontal, 12 * u)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .frame(height: 26 * u)
+                .background(.white, in: Capsule(style: .circular))
+                .padding(4 * u)
+                .background(.black, in: Capsule(style: .circular))
+                .modifier(FocusLine(focused: focused))
+        }
+        .buttonStyle(Press(pressed: 0.97, hovered: 1.02))
+        .focused($focused)
+        .focusEffectDisabled()
+    }
+}
+
 /// A white field for one line of text, as high as the switches. The keyboard goes there at once.
 struct LineField: View {
     let label: String, prompt: String
@@ -183,6 +211,8 @@ struct RowTitle: View {
 /// One of a few values, with minus and plus, or with arrows if no value is more than another. The arrow keys change it too.
 struct Choice<Value: Hashable>: View {
     let title: String
+    /// What VoiceOver says instead of the title.
+    var spoken: String?
     @Binding var value: Value
     let values: [Value]
     let name: (Value) -> String
@@ -205,7 +235,7 @@ struct Choice<Value: Hashable>: View {
         .accessibilityElement(children: .ignore)
         .accessibilityRepresentation {
             Slider(value: Binding { Double(index) } set: { move(Int($0.rounded()) - index) }, in: 0...Double(max(1, values.count - 1)), step: 1)
-                .accessibilityLabel(title)
+                .accessibilityLabel(spoken ?? title)
                 .accessibilityValue(name(value))
                 .disabled(!enabled)
         }
@@ -267,7 +297,7 @@ struct Choice<Value: Hashable>: View {
             .buttonStyle(Press())
             .buttonRepeatBehavior(.enabled)
             .focusable(false)
-            .opacity(possible ? 1 : 0.2)
+            .opacity(possible ? 1 : 0)
             .disabled(!possible)
         }
     }

@@ -21,8 +21,8 @@ import YawnCore
     /// The windows are black, white and pink in both modes.
     @Test(arguments: [ColorScheme.light, .dark]) func theWindowsHaveNoYellow(_ scheme: ColorScheme) throws {
         let views = Shots.moments().filter { ["welcome", "both", "phonecode", "ready"].contains($0.picture) }.map { ($0.picture, $0.view) }
-            + Shots.smallShots.filter { ["Settings: everything", "Settings: removing"].contains($0.name) }.map { ($0.name, $0.view) }
-        #expect(views.count == 6)
+            + Shots.smallShots.filter { ["Agents", "iPhone trouble", "some agents", "Battery and heat", "Yawn", "removing"].map { "Settings: \($0)" }.contains($0.name) }.map { ($0.name, $0.view) }
+        #expect(views.count == 10)
         for (name, view) in views {
             let picture = NSBitmapImageRep(cgImage: try Shots.render(view, scheme))
             func color(_ x: Int, _ y: Int) -> NSColor? { picture.colorAt(x: x, y: y)?.usingColorSpace(.sRGB) }

@@ -14,10 +14,10 @@ import YawnCore
     private static func wait(_ seconds: Double) { RunLoop.main.run(until: .now + seconds) }
 
     /// System Settings > Keyboard > Keyboard navigation, only pretended, and only in the tests' own process.
-    private static func withKeyboardNavigation(_ work: () throws -> Void) rethrows {
+    private static func withKeyboardNavigation(_ isOn: Bool = true, _ work: () throws -> Void) rethrows {
         let method = class_getInstanceMethod(NSApplication.self, #selector(getter: NSApplication.isFullKeyboardAccessEnabled))!
-        let yes: @convention(block) (NSObject) -> Bool = { _ in true }
-        let usual = method_setImplementation(method, imp_implementationWithBlock(yes))
+        let answer: @convention(block) (NSObject) -> Bool = { _ in isOn }
+        let usual = method_setImplementation(method, imp_implementationWithBlock(answer))
         defer { method_setImplementation(method, usual) }
         try work()
     }
@@ -34,7 +34,7 @@ import YawnCore
 
     /// macOS 15 gives the keyboard to no button in a window that is never on the screen. On the screen it does, and the line shows.
     @Test(.enabled(if: isNew),
-          arguments: ["welcome", "password", "password27", "none", "phonecode", "readyskipped", "alwayson", "Settings: removing", "Settings: everything", "Settings: server"]) func everyButtonShowsThatItHasTheKeyboard(name: String) throws {
+          arguments: ["welcome", "password", "password27", "none", "phonecode", "readyskipped", "alwayson", "Settings: removing", "Settings: iPhone", "Settings: no agent yet", "Settings: Yawn", "Settings: server"]) func everyButtonShowsThatItHasTheKeyboard(name: String) throws {
         _ = NSApplication.shared
         try Self.withKeyboardNavigation {
             let view = try #require(Shots.moments().first { $0.picture == name }?.view ?? Shots.smallShots.first { $0.name == name }?.view)
@@ -46,7 +46,7 @@ import YawnCore
             NotificationCenter.default.post(name: NSWindow.didBecomeKeyNotification, object: window)
             window.recalculateKeyViewLoop()
             Self.wait(0.2)
-            window.makeFirstResponder(host)
+            window.makeFirstResponder(nil)      // the places in Settings have it at first
             Self.wait(0.2)
             let without = try Self.picture(host), stops = Self.stops(host)
             #expect(!stops.isEmpty)
@@ -81,7 +81,10 @@ import YawnCore
             }
             KeyboardTests.wait(0.3)
         }
+        func down() { press(125, "\u{F701}") }
+        func up() { press(126, "\u{F700}") }
         func escape() { press(53, "\u{1B}") }
+        var chosen: [String] { Accessible.elements(in: window).filter(\.isSelected).map(\.label) }
 
         func wait(_ done: () -> Bool) async throws {
             for _ in 0..<100 where !done() { try await Task.sleep(for: .milliseconds(20)) }
@@ -104,15 +107,37 @@ import YawnCore
         var said: [String] { Accessible.elements(in: window).map(\.label).filter { !$0.isEmpty } }
     }
 
-    /// Everything in one group, and then the next one.
-    @Test(.enabled(if: isNew), arguments: [CGSize(width: 1430, height: 800), .init(width: 1014, height: 520), .init(width: 700, height: 2000)]) func tabGoesFromGroupToGroup(room: CGSize) {
+    /// As soon as the window is open, also without keyboard navigation.
+    @Test(arguments: [true, false]) func theArrowKeysGoFromPlaceToPlace(navigation: Bool) {
+        _ = NSApplication.shared
+        Self.withKeyboardNavigation(navigation) {
+            let fake = SettingsTests.full(false)
+            fake.offeredAgents = WakePlatform.allCases
+            let typed = Typed(SettingsView(controller: fake))
+            #expect(typed.chosen == ["Agents"])
+            typed.up()
+            #expect(typed.chosen == ["Agents"], "nothing is above")
+            for place in ["iPhone", "Cloud agents", "Battery and heat", "Yawn", "Yawn"] { typed.down(); #expect(typed.chosen == [place]) }
+            #expect(typed.said.contains("Remove Yawn…"))
+            typed.up()
+            #expect(typed.chosen == ["Battery and heat"])
+        }
+    }
+
+    /// Tab goes through the rows of the open place, from top to bottom.
+    @Test(.enabled(if: isNew)) func tabGoesFromRowToRow() {
         _ = NSApplication.shared
         Self.withKeyboardNavigation {
-            let way = Typed(SettingsView(controller: SettingsTests.full(false), room: room)).way
-            #expect(way == ["Keep my Mac awake while agents work", "After an agent stops, stay awake for", "Show when an agent needs you",
-                            "Set up iPhone again", "Let my iPhone wake this Mac", Wait.tap.title, Wait.open.title, "Battery drops to", "The Mac gets",
-                            "Open Yawn when your Mac starts", "Theme", "Update Yawn automatically", "Count this Mac"] + WakePlatform.offered.map { "Connect \($0.agent)" }
-                            + ["Use your own server…", "Remove Yawn…"])
+            @MainActor func way(_ place: SettingsView.Place) -> [String] {
+                let fake = SettingsTests.full(false)
+                fake.offeredAgents = WakePlatform.allCases
+                return Typed(SettingsView(controller: fake, place: place)).way.filter { !SettingsView.Place.allCases.map(\.title).contains($0) }
+            }
+            #expect(way(.agents) == ["Keep my Mac awake while agents work", "After an agent stops, stay awake for", "Show when an agent needs you"])
+            #expect(way(.phone) == [SettingsView.wakes, Wait.tap.spoken, Wait.open.spoken, "Set up iPhone again", "Use your own server…"])
+            #expect(way(.cloud) == WakePlatform.allCases.map { "Connect \($0.agent)" })
+            #expect(way(.limits) == ["Battery drops to", "The Mac gets"])
+            #expect(way(.yawn) == ["Open Yawn when your Mac starts", "Theme", "Update Yawn automatically", "Count this Mac", "Remove Yawn…"])
         }
     }
 
@@ -140,7 +165,7 @@ import YawnCore
     @Test(.enabled(if: isNew)) func theArrowKeysGoRoundTheThemes() throws {
         _ = NSApplication.shared
         try Self.withKeyboardNavigation {
-            let fake = SettingsTests.full(false), typed = Typed(SettingsView(controller: fake))
+            let fake = SettingsTests.full(false), typed = Typed(SettingsView(controller: fake, place: .yawn))
             typed.window.recalculateKeyViewLoop()
             typed.window.makeFirstResponder(typed.host)
             Self.wait(0.3)
@@ -150,6 +175,9 @@ import YawnCore
                 typed.press(key, letter)
                 #expect(fake.settings.theme == theme)
             }
+            Accessible.press("Battery and heat", in: typed.window)
+            Self.wait(0.3)
+            typed.window.recalculateKeyViewLoop()
             typed.window.makeFirstResponder(try #require(typed.stop("The Mac gets")))
             Self.wait(0.2)
             typed.press(124, "\u{F703}")
@@ -157,20 +185,22 @@ import YawnCore
         }
     }
 
-    /// Also while somebody types, although the field takes the key first.
-    @Test(arguments: ["Use your own server…", "Remove Yawn…"]) func escapeLeadsBack(link: String) async throws {
-        let typed = Typed(SettingsView(controller: SettingsTests.full(false)))
+    /// Also while somebody types, although the field takes the key first. Then the arrow keys work again.
+    @Test(arguments: [("Use your own server…", SettingsView.Place.phone), ("Remove Yawn…", .yawn)]) func escapeLeadsBack(link: String, place: SettingsView.Place) async throws {
+        let typed = Typed(SettingsView(controller: SettingsTests.full(false), place: place))
         Accessible.press(link, in: typed.window)
-        try await typed.wait { typed.said.contains("Cancel") && (link == "Remove Yawn…" || typed.window.firstResponder is NSTextView) }
+        try await typed.wait { typed.said.contains("Cancel") && (place == .yawn || typed.window.firstResponder is NSTextView) }
         typed.escape()
-        try await typed.wait { !typed.said.contains("Cancel") && typed.said.contains(link) }
+        try await typed.wait { !typed.said.contains("Cancel") && typed.said.contains(link) && typed.chosen == [place.title] }
+        typed.up()
+        #expect(typed.chosen == [place == .yawn ? "Battery and heat" : "Agents"])
     }
 
     /// Whoever asks for the field wants to type there, and Return sends it.
     @Test func theFieldForTheServerHasTheKeyboard() async throws {
         let fake = SettingsTests.full(false)
         fake.serverProblem = .noAnswer
-        let typed = Typed(SettingsView(controller: fake))
+        let typed = Typed(SettingsView(controller: fake, place: .phone))
         Accessible.press("Use your own server…", in: typed.window)
         try await typed.wait { typed.window.firstResponder is NSTextView }
         let editor = try #require(typed.window.firstResponder as? NSTextView)

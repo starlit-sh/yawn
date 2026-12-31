@@ -99,7 +99,7 @@ import YawnCore
 
     @Test func settingsHasNoRowForThem() {
         let few = FakeController(), many = FakeController(steps: Dictionary(uniqueKeysWithValues: AgentKind.allCases.map { (SetupStep($0), .done) }))
-        func words(_ fake: FakeController) -> [String] { Accessible.elements(SettingsView(controller: fake)).map(\.label) }
+        func words(_ fake: FakeController) -> [String] { SettingsTests.read(fake, .agents) }
         #expect(words(few) == words(many) && !words(many).contains { $0.contains("Grok") || $0.lowercased().contains("beta") })
     }
 }

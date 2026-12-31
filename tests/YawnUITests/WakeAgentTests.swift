@@ -22,7 +22,7 @@ import YawnCore
         (fake.offeredAgents, fake.wakeAgents, fake.agentAdding) = (offered, agents, page)
         return fake
     }
-    private static func read(_ fake: FakeController) -> [String] { SettingsTests.read(fake) }
+    private static func read(_ fake: FakeController) -> [String] { SettingsTests.read(fake, .cloud) }
 
     static let woke: YawnStatus = {
         var status = YawnStatus(decision: .hold(.agentWoke))
@@ -30,9 +30,9 @@ import YawnCore
         return status
     }()
 
-    /// Every state of the group and of the page that adds an agent.
+    /// Every state of the place and of the page that adds an agent.
     static var states: [(name: String, view: SettingsView)] {
-        func view(_ fake: FakeController, mayAllow: Bool = false) -> SettingsView { SettingsView(controller: fake, mayAllowAgent: mayAllow) }
+        func view(_ fake: FakeController, mayAllow: Bool = false) -> SettingsView { SettingsView(controller: fake, place: .cloud, mayAllowAgent: mayAllow) }
         let now = Date(), some = [agent(.claude, [now - 3 * minute]), agent(.chatgpt)]
         let pages: [(String, AgentAdding.Page)] = [
             ("preparing", .preparing(.claude)), ("Claude", .steps(.claude, address: "x")), ("ChatGPT", .steps(.chatgpt, address: "x")), ("Grok Bot", .steps(.grok, address: "x")),
@@ -50,50 +50,59 @@ import YawnCore
 
     // MARK: Off
 
-    /// While no agent is offered, Settings is the same as before.
+    /// While no agent is offered, Settings has no place for them.
     @Test func nothingShowsWhileNoAgentIsOffered() {
         for trouble in [true, false] {
             let fake = SettingsTests.full(trouble)
             fake.offeredAgents = []
-            let said = Self.read(fake)
-            #expect(!said.contains(WakeAgentWords.group) && !said.contains { $0.contains("agents again") })
+            let said = Accessible.elements(SettingsView(controller: fake, place: .cloud)).map(\.label)
+            #expect(!said.contains("Cloud agents") && !said.contains(WakeAgentWords.heading) && !said.contains { $0.contains("agents again") })
         }
-        // Whoever has one keeps the group, but can't add another.
+        // Whoever has one keeps the place, but can't add another.
         let said = Self.read(Self.fake(.closed, [Self.agent(.claude)], offered: []))
-        #expect(said.contains(WakeAgentWords.group) && said.contains("Remove Duet") && !said.contains { $0.hasPrefix("Connect") })
+        #expect(said.contains(WakeAgentWords.heading) && said.contains("Remove Duet") && !said.contains { $0.hasPrefix("Connect") })
     }
 
-    // MARK: The group
+    // MARK: The place
 
     /// One button for each, and it does everything.
     @Test func oneButtonForEachAgent() {
         let fake = Self.fake(), all = WakePlatform.allCases
         let said = Self.read(fake)
-        #expect(said.filter { $0.hasPrefix("Connect ") } == all.map { "Connect \($0.agent)" } && !said.contains { $0.hasPrefix("Remove ") && $0 != "Remove Yawn…" })
-        for agent in all { #expect(Accessible.press("Connect \(agent.agent)", in: SettingsView(controller: fake))) }
+        #expect(said.filter { $0.hasPrefix("Connect ") } == all.map { "Connect \($0.agent)" } && !said.contains { $0.hasPrefix("Remove ") })
+        for agent in all { #expect(Accessible.press("Connect \(agent.agent)", in: SettingsView(controller: fake, place: .cloud))) }
         #expect(fake.agentClicks == all.map { "add \($0.rawValue)" })
         // An agent that is there has "Remove" instead.
         let some = Self.fake(.closed, [Self.agent(.chatgpt)]), then = Self.read(some)
         #expect(!then.contains("Connect Dots") && then.contains("Remove Dots") && then.contains("Connect Duet"))
-        #expect(Accessible.press("Remove Dots", in: SettingsView(controller: some)) && some.agentClicks == ["remove chatgpt"])
+        #expect(Accessible.press("Remove Dots", in: SettingsView(controller: some, place: .cloud)) && some.agentClicks == ["remove chatgpt"])
     }
 
-    /// Connecting one must not move the others, and three fit beside each other in the narrowest window that has two columns.
-    @Test(arguments: [1, 1.3]) func theyStayWhereTheyAre(scale: Double) {
-        func places(_ agents: [WakeAgent]) -> [String: CGRect] {
-            var view = SettingsView(controller: Self.fake(.closed, agents))
-            view.room = CGSize(width: 2 * 436 * scale + 80, height: 2000)
-            return Dictionary(Accessible.elements(view.environment(\.textScale, scale)).filter { !$0.label.isEmpty }.map { ($0.label, $0.frame) }) { first, _ in first }
+    /// Connecting one doesn't change their order, and each button is beside its name.
+    @Test(arguments: [1, 1.3]) func theyStayInOrder(scale: Double) throws {
+        func buttons(_ agents: [WakeAgent]) -> [Accessible.Element] {
+            Accessible.elements(SettingsView(controller: Self.fake(.closed, agents), place: .cloud).environment(\.textScale, scale))
+                .filter { $0.label.hasPrefix("Connect ") || $0.label.hasPrefix("Remove ") }
         }
-        let none = places([]), one = places([Self.agent(.chatgpt)])
-        for name in ["Connect Duet", "Connect Grok Bot"] { #expect(none[name] == one[name] && none[name] != nil) }
-        #expect(none["Connect Duet"]?.minY == none["Connect Grok Bot"]?.minY)
-        // Room for the sign and the whole name, before each button.
-        let cell = (none["Connect Dots"]?.maxX ?? 0) - (none["Connect Duet"]?.maxX ?? 0) - 36
-        for agent in WakePlatform.allCases {
-            let name = NSHostingView(rootView: RowTitle(agent.agent).environment(\.textScale, scale)).fittingSize.width
-            #expect(WakeAgentSign.size * scale + 10 + name + 10 + 150 * scale <= cell, "\(agent): \(cell)")
-        }
+        let none = buttons([]), one = buttons([Self.agent(.chatgpt)])
+        #expect(none.map(\.label) == ["Connect Duet", "Connect Dots", "Connect Grok Bot"] && one.map(\.label) == ["Connect Duet", "Remove Dots", "Connect Grok Bot"])
+        for (before, after) in zip(none, one) { #expect(before.frame.minX == after.frame.minX && abs(before.frame.width - after.frame.width) < 1) }
+        #expect(abs(none[1].frame.midY - one[1].frame.midY) < 1)
+    }
+
+    /// A question may come from the browser while somebody looks at something else.
+    @Test func settingsGoesToTheQuestion() async throws {
+        let fake = Self.fake(), view = SettingsView(controller: fake, place: .yawn), window = HostWindow(title: "Test") { _ in view }.window
+        func chosen() -> [String] { Accessible.elements(in: window).filter(\.isSelected).map(\.label) }
+        #expect(chosen() == ["Yawn"])
+        fake.agentAdding = .asking(Self.request)
+        for _ in 0..<100 where chosen() != ["Cloud agents"] { try await Task.sleep(for: .milliseconds(20)) }
+        #expect(chosen() == ["Cloud agents"] && Accessible.elements(in: window).contains { $0.label == "Let Duet wake this Mac?" })
+        // Looking at another place meanwhile answers nothing.
+        Accessible.press("Agents", in: window)
+        #expect(!Accessible.elements(in: window).contains { $0.label == "Allow" } && fake.agentClicks.isEmpty)
+        Accessible.press("Cloud agents", in: window)
+        #expect(Accessible.elements(in: window).contains { $0.label == "Allow" })
     }
 
     @Test func everyAgentHasItsSign() {
@@ -200,7 +209,7 @@ import YawnCore
         func server(_ agents: [WakeAgent], phone: Bool) -> [String] {
             let fake = Self.fake(.closed, agents)
             fake.phoneIsPaired = phone
-            return Accessible.elements(SettingsView(controller: fake, opensServer: true)).map(\.label)
+            return Accessible.elements(SettingsView(controller: fake, place: .phone, opensServer: true)).map(\.label)
         }
         #expect(server([Self.agent(.claude)], phone: true).contains { $0.contains(SettingsView.addAgain) && $0.contains("You’ll have to add your agents again too.") })
         #expect(server([Self.agent(.claude)], phone: false).contains("You’ll have to add your agents again."))

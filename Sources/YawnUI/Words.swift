@@ -35,8 +35,16 @@ enum Wait: CaseIterable {
     var title: String {
         switch self {
         case .agent: "After an agent stops, stay awake for"
-        case .tap: "Awake after tapping Wake Mac"
-        case .open: "Awake after opening an agent app"
+        case .tap: "You tap Wake Mac"
+        case .open: "You open an agent app"
+        }
+    }
+    /// For VoiceOver, which reads a row without the words "Stay awake after" above it.
+    var spoken: String {
+        switch self {
+        case .agent: title
+        case .tap: "After you tap Wake Mac, stay awake for"
+        case .open: "After you open an agent app, stay awake for"
         }
     }
     var choices: [Double] { self == .agent ? [0, 5, 10, 15, 30] : [5, 10, 15, 30] }

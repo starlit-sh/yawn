@@ -1,8 +1,22 @@
 import SwiftUI
 import YawnCore
 
-/// Everything at once, in groups. The page for the user's own server and the question before removing Yawn take their place.
+/// The places on the left, with the pillow below them, and on the right the settings of the open place.
 struct SettingsView: View {
+    enum Place: CaseIterable {
+        case agents, phone, cloud, limits, yawn
+
+        var title: String {
+            switch self {
+            case .agents: "Agents"
+            case .phone: "iPhone"
+            case .cloud: "Cloud agents"
+            case .limits: "Battery and heat"
+            case .yawn: "Yawn"
+            }
+        }
+    }
+
     let controller: any YawnControlling
 
     static let counting = "Once a day, Yawn sends its version, so we know how many people use it."
@@ -13,6 +27,7 @@ struct SettingsView: View {
     static let taken = "Your iPhone already wakes another Mac."
     static let cannotUpdate = "Yawn can’t update itself from this account."
 
+    @State var place = Place.agents
     /// The question before removing Yawn is open. From then on `controller.removal` says how far it is.
     @State var asking = false
     /// From the click on, so the pillow has looked away before macOS asks for the password.
@@ -26,57 +41,85 @@ struct SettingsView: View {
     var room = NSScreen.main?.visibleFrame.insetBy(dx: 5, dy: 5).size ?? .init(width: 1430, height: 800)
     /// For pictures and tests: the question about an agent is there for longer than a second.
     var mayAllowAgent = false
-    /// The user asked for the field.
+    /// The page for the user's own server is open.
     @State var opensServer = false
     /// What is in the field, if that isn't the server in use.
     @State var newServer: String?
     @State var serverProblem: ServerProblem?
     @State private var triesServer = false
     @State private var stage = SettingsStage()
+    @FocusState private var menuFocused: Bool
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceMotion) private var still
     @Environment(\.textScale) var u
     @Environment(\.moving) private var seen
     @AccessibilityFocusState private var titleFocused: Bool
 
-    private var column: Double { 436 * u }
-    /// The space beside the columns, from 0 to 1. On a small screen there is less.
-    private var space: Double { min(1, (room.width - 2 * column) / 172) }
-    /// Large text on a small screen has room for only one column.
-    private var isWide: Bool { space > 0.45 }
-    private var side: Double { isWide ? 54 * space : 54 }
-    private var gap: Double { isWide ? 64 * space : 0 }
+    var column: Double { 430 * u }
+    /// The first row is as high as the first place.
+    private var top: Double { 50 + 3 * u }
+    /// Always the same, whatever is in it, so the window never changes its size. In whole points like a window's, or a thin line of
+    /// the window behind it would show at the edge.
+    private var height: Double { min((SettingsStage.height * u).rounded(.up), room.height.rounded(.down)) }
+    private var width: Double { (44 + PlaceMenu.width * u + 81 + column).rounded(.up) }
 
     private var on: Bool { controller.settings.enabled }
     /// The limits also count while a wake request from the iPhone or an agent in the cloud keeps the Mac awake.
     var limitsCount: Bool { on || phoneIsOurs && controller.settings.wakesFromPhone || !controller.wakeAgents.isEmpty }
     private var phoneIsOurs: Bool { controller.phoneIsPaired && !controller.phoneIsTaken }
 
+    private var places: [Place] {
+        Place.allCases.filter { $0 == .phone ? hasPhone : $0 == .cloud ? hasWakeAgents : true }
+    }
+    /// False in a copy without an iPhone part.
+    private var hasPhone: Bool { controller.steps[.phone] != .notNeeded }
+
+    /// Whether one of the sentences there says that something is wrong. Settings opens at the agents, so nobody would see it.
+    func hasTrouble(_ place: Place) -> Bool {
+        switch place {
+        case .agents: false
+        case .phone: phoneIsOurs ? controller.phoneTrouble != nil : controller.phoneIsPaired || controller.phoneIsLost && controller.settings.wakesFromPhone
+        case .cloud: controller.agentTrouble != nil || controller.agentThatStays != nil
+        case .limits: limitsCount && helperIsTooOld
+        case .yawn: controller.updatesItself == nil && controller.accountCannotUpdate
+        }
+    }
+    private var open: Place { places.contains(place) ? place : .agents }
+
     var body: some View {
-        // The settings stay in place, so the window keeps its size. An opacity of 0 hides them from VoiceOver too.
-        settings
-            .opacity(page == .settings ? 1 : 0)
-            .offset(x: page == .settings || still ? 0 : -34)
-            .disabled(page != .settings)
-            .overlay(alignment: isWide ? .leading : .topLeading) {
-                // Beside the big pillow. Without room for that, the title is beside the small one, and the rest below it.
-                Group {
-                    if page == .server, let server = controller.ownServer { serverPage(server) } else if page == .agent { agentPage } else if page != .settings { question }
+        HStack(spacing: 0) {
+            PlaceMenu(places: places, chosen: open, troubled: Set(places.filter(hasTrouble)), focus: $menuFocused, choose: go)
+                .padding(EdgeInsets(top: 50, leading: 22, bottom: 0, trailing: 22))
+                .frame(height: height, alignment: .top)
+                .opacity(isAsking ? 0 : 1)
+                .disabled(isAsking)
+                .background { SettingsScene(stage: stage, mood: mood, settings: controller.settings, holds: holds, below: 50 + PlaceMenu.row * u * Double(places.count)) }
+            // An opacity of 0 hides something from VoiceOver too. `accessibilityHidden(false)` would bring back what is hidden inside.
+            ZStack(alignment: .topLeading) {
+                settings
+                    .opacity(page == .settings ? 1 : 0)
+                    .offset(x: page == .settings || still ? 0 : -34)
+                    .disabled(page != .settings)
+                if page == .server, let server = controller.ownServer {
+                    serverPage(server).transition(comesIn)
+                } else if page == .agent {
+                    agentPage.transition(comesIn)
+                } else if page != .settings {
+                    question.transition(comesIn)
                 }
-                .frame(width: column, alignment: .leading)
-                .padding(EdgeInsets(top: isWide ? 40 : header - 72 * u, leading: side, bottom: isWide ? 40 : 14, trailing: 0))
-                .transition(comesIn)
             }
-            .overlay(alignment: .topLeading) {
-                heading("Settings", 40).padding(EdgeInsets(top: 100, leading: side, bottom: 0, trailing: 0)).opacity(page == .settings ? 1 : 0)
-                    .accessibilitySortPriority(5)
-            }
-            .background(alignment: .trailing) {
-                SettingsScene(stage: stage, mood: mood, settings: controller.settings, isBig: isWide && page != .settings).frame(width: column + side)
-            }
-            .background(Sky(scheme).back)
-            .foregroundStyle(Sky(scheme).text)
-            .animation(still ? .easeOut(duration: 0.2) : .spring(response: 0.4, dampingFraction: 0.8), value: page)
+            .frame(width: column, height: height, alignment: .topLeading)
+            .padding(EdgeInsets(top: 0, leading: 43, bottom: 0, trailing: 38))
+        }
+        .frame(width: width, alignment: .leading)
+        .background(Sky(scheme).back)
+        .foregroundStyle(Sky(scheme).text)
+        .animation(still ? .easeOut(duration: 0.2) : .spring(response: 0.4, dampingFraction: 0.8), value: page)
+        .onAppear { menuFocused = true }
+        // Also when a browser brings the question.
+        .onChange(of: controller.agentAdding, initial: true) { if controller.agentAdding != .closed { place = .cloud } }
+        // What had the keyboard is gone.
+        .onChange(of: page == .settings) { if page == .settings { menuFocused = true } }
     }
 
     private var comesIn: AnyTransition { still ? .opacity : .offset(x: 34).combined(with: .opacity) }
@@ -84,11 +127,19 @@ struct SettingsView: View {
     private enum Page: Equatable { case settings, server, agent, question, removing, over(String, [String]) }
     private var page: Page {
         switch controller.removal {
-        case .no: isRemoving ? .removing : controller.agentAdding != .closed ? .agent : asking ? .question : opensServer && offersServer ? .server : .settings
+        case .no: isRemoving ? .removing : open == .cloud && controller.agentAdding != .closed ? .agent : asking ? .question : opensServer && offersServer && open == .phone ? .server : .settings
         case .running: .removing
         case .done(let sentence): .over("Yawn is removed", [sentence])
         case .left(let left): .over("Almost done", left)
         }
+    }
+
+    private var isAsking: Bool { ![.settings, .server, .agent].contains(page) }
+
+    private func go(_ new: Place) {
+        // The open place leads back from the page for the server.
+        if new == open { closeServer() }
+        place = new
     }
 
     private var mood: SettingsStage.Mood {
@@ -106,57 +157,46 @@ struct SettingsView: View {
         needsPassword && PasswordAnswers.shared.count == answersBefore ? .asking : .crying
     }
 
+    /// Not an iPhone that wakes nothing.
+    var holds: SettingsStage.Prop? {
+        switch open {
+        case .phone: controller.settings.wakesFromPhone && !controller.phoneIsTaken ? .phone : nil
+        case .limits: .battery(Double(controller.settings.batteryFloor) / 100)
+        case .agents, .cloud, .yawn: nil
+        }
+    }
+
     // MARK: - Settings
 
-    /// With the usual space, with less of it, or as much as there is room for.
     private var settings: some View {
-        Room(tallest: room.height) {
-            VStack(alignment: .leading, spacing: 0) {
-                Color.clear.frame(width: 1, height: header)
-                ViewThatFits(in: .vertical) {
-                    groups(51, 6)
-                    groups(30, 4)
-                    groups(20, 3)
-                    groups(14, 2)
-                    ScrollView { groups(20, 3, bar: SteadyBar.width).background(SteadyBar()) }
-                }
-            }
+        // Only a very small screen needs the bar. It is beside the rows.
+        ViewThatFits(in: .vertical) {
+            rows.padding(.bottom, 16)
+            ScrollView { rows.padding(.bottom, 16).padding(.trailing, SteadyBar.width).background(SteadyBar()) }
         }
-        .fixedSize(horizontal: true, vertical: false)
-    }
-    /// Above the groups are the title and the pillow. They never scroll.
-    private var header: Double { SettingsStage.header + 5 + 10 * (u - 1) }
-
-    private func groups(_ between: Double, _ spacing: Double, bar: Double = 0) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            if isWide {
-                // Two groups beside each other begin at the same height, also when one above them has gotten longer.
-                Grid(alignment: .topLeading, horizontalSpacing: gap, verticalSpacing: between) {
-                    // VoiceOver would read from left to right, and so from one group to the other and back.
-                    GridRow {
-                        agentRows(spacing).accessibilitySortPriority(4)
-                        if hasPhone { phoneRows(spacing).accessibilitySortPriority(3) } else { yawnRows(spacing).accessibilitySortPriority(1) }
-                    }
-                    GridRow {
-                        limitRows(spacing).accessibilitySortPriority(2)
-                        if hasPhone { yawnRows(spacing).accessibilitySortPriority(1) }
-                    }
-                    if hasWakeAgents { GridRow { wakeAgentRows(spacing, 3, 2 * column + gap).accessibilitySortPriority(0.5).gridCellColumns(2) } }
-                }
-            } else {
-                VStack(alignment: .leading, spacing: between) { agentRows(spacing); if hasPhone { phoneRows(spacing) }; limitRows(spacing); yawnRows(spacing); if hasWakeAgents { wakeAgentRows(spacing, 1, column) } }
-            }
-            links.padding(.top, between * 0.5)
-        }
-        .padding(EdgeInsets(top: 0, leading: side, bottom: 0, trailing: side - bar))
+        .frame(width: column + SteadyBar.width, height: height - top - (open == .phone || open == .yawn ? 18 + 24 * u : 0), alignment: .topLeading)
+        .padding(.top, top)
+        .frame(height: height, alignment: .top)
+        .overlay(alignment: .bottomLeading) { atTheBottom { links } }
     }
 
-    private func agentRows(_ spacing: Double) -> some View {
-        group("Agents", spacing) {
-            switched("Keep my Mac awake while agents work", bind(\.enabled))
-            wait(.agent).modifier(Off(!on))
-            with(Self.cannotTell(AgentKind.offered.filter { controller.steps[SetupStep($0)] == .done })) { switched("Show when an agent needs you", bind(\.popsUp)) }
+    private var rows: some View {
+        VStack(alignment: .leading, spacing: 12 * u) {
+            switch open {
+            case .agents: agentRows
+            case .phone: phoneRows
+            case .cloud: cloudRows
+            case .limits: limitRows
+            case .yawn: yawnRows
+            }
         }
+        .frame(width: column, alignment: .leading)
+    }
+
+    @ViewBuilder private var agentRows: some View {
+        switched("Keep my Mac awake while agents work", bind(\.enabled))
+        wait(.agent).modifier(Off(!on))
+        with(Self.cannotTell(AgentKind.offered.filter { controller.steps[SetupStep($0)] == .done })) { switched("Show when an agent needs you", bind(\.popsUp)) }
     }
 
     /// Only if that goes for all of them. The switch is also about what Yawn itself has to say, so it stays.
@@ -165,109 +205,119 @@ struct SettingsView: View {
         return agents.count > 1 ? "\(agents.names()) don’t tell Yawn when they need you." : "\(agents[0].name) doesn’t tell Yawn when it needs you."
     }
 
-    /// False in a copy without an iPhone part.
-    private var hasPhone: Bool { controller.steps[.phone] != .notNeeded }
-
-    private func phoneRows(_ spacing: Double) -> some View {
-        group("iPhone", spacing) {
-            // If the iPhone can't wake this Mac any more, the user can give it up here. Otherwise the menu would
-            // never stop asking to finish setup.
-            with(phoneIsOurs ? controller.phoneTrouble?.text : controller.phoneIsPaired ? Self.taken : nil) {
-                if phoneIsOurs || controller.phoneIsLost {
-                    switched(Self.wakes, bind(\.wakesFromPhone))
-                } else {
-                    HStack(spacing: 10) {
-                        RowTitle(Self.wakes).frame(maxWidth: .infinity, alignment: .leading).accessibilityHidden(true)
-                        PillButton(words: "Set up", action: setUpPhone).accessibilityLabel("Set up iPhone")
-                    }
+    @ViewBuilder private var phoneRows: some View {
+        // If the iPhone can't wake this Mac any more, the user can give it up here. Otherwise the menu would
+        // never stop asking to finish setup.
+        with(phoneIsOurs ? controller.phoneTrouble?.text : controller.phoneIsPaired ? Self.taken : nil) {
+            if phoneIsOurs || controller.phoneIsLost {
+                switched(Self.wakes, bind(\.wakesFromPhone))
+            } else {
+                HStack(spacing: 10) {
+                    RowTitle(Self.wakes).frame(maxWidth: .infinity, alignment: .leading).accessibilityHidden(true)
+                    PillButton(words: "Set up", action: setUpPhone).accessibilityLabel("Set up iPhone")
                 }
             }
-            if phoneIsOurs {
+        }
+        if phoneIsOurs {
+            Group {
+                heading("Stay awake after")
                 Group {
                     wait(.tap)
                     if controller.sendsAutomation { wait(.open) }
                 }
-                .modifier(Off(!controller.settings.wakesFromPhone))
+                .padding(.leading, inset)
             }
-        } beside: {
-            if phoneIsOurs || controller.phoneIsLost {
-                Button(phoneIsOurs ? "Set up again" : "Set up", action: setUpPhone).accessibilityLabel(phoneIsOurs ? "Set up iPhone again" : "Set up iPhone")
+            .modifier(Off(!controller.settings.wakesFromPhone))
+        }
+        if offersServer, let server = controller.ownServer, !server.isEmpty {
+            HStack(spacing: 24 * u) {
+                RowTitle(Self.ownServer).fixedSize().accessibilityHidden(true)
+                TextButton(words: server) { opensServer = true }.accessibilityLabel(Self.ownServer).accessibilityValue(server)
             }
         }
     }
 
-    private func limitRows(_ spacing: Double) -> some View {
-        group("Let it sleep anyway when", spacing) {
-            choice("Battery drops to", \.batteryFloor, [10, 15, 20, 30, 40, 50]) { "\($0)%" }
-            with(controller.helperIsOutdated && controller.settings.heatLimit == .critical ? Self.oldHelper : nil) {
-                choice("The Mac gets", \.heatLimit, [.serious, .critical]) { $0 == .critical ? "Very hot" : "Hot" }
+    @ViewBuilder private var limitRows: some View {
+        Group {
+            heading("Let it sleep anyway when").padding(.top, 5 * u)
+            Group {
+                choice("Battery drops to", \.batteryFloor, [10, 15, 20, 30, 40, 50]) { "\($0)%" }
+                with(helperIsTooOld ? Self.oldHelper : nil, width: column - inset) {
+                    choice("The Mac gets", \.heatLimit, [.serious, .critical]) { $0 == .critical ? "Very hot" : "Hot" }
+                }
             }
+            .padding(.leading, inset)
         }
         .modifier(Off(!limitsCount))
     }
+    /// For what the user chose. It stops at "Hot".
+    private var helperIsTooOld: Bool { controller.helperIsOutdated && controller.settings.heatLimit == .critical }
 
-    private func yawnRows(_ spacing: Double) -> some View {
-        group("Yawn", spacing) {
-            switched("Open Yawn when your Mac starts", Binding { controller.opensAtLogin } set: { controller.opensAtLogin = $0 })
-            Choice(title: "Theme", value: bind(\.theme), values: Theme.allCases, name: \.name, goesRound: true)
-            if let updates = controller.updatesItself {
-                switched("Update Yawn automatically", Binding { updates } set: { controller.updatesItself = $0 })
-            } else if controller.accountCannotUpdate {
-                sentence(Self.cannotUpdate)
-            }
-            if let counts = controller.countsThisMac {
-                with(Self.counting) { switched("Count this Mac", Binding { counts } set: { controller.countsThisMac = $0 }) }
-            }
+    @ViewBuilder private var yawnRows: some View {
+        switched("Open Yawn when your Mac starts", Binding { controller.opensAtLogin } set: { controller.opensAtLogin = $0 })
+        Choice(title: "Theme", value: bind(\.theme), values: Theme.allCases, name: \.name, goesRound: true)
+        if let updates = controller.updatesItself {
+            switched("Update Yawn automatically", Binding { updates } set: { controller.updatesItself = $0 })
+        } else if controller.accountCannotUpdate {
+            sentence(Self.cannotUpdate)
+        }
+        if let counts = controller.countsThisMac {
+            with(Self.counting) { switched("Count this Mac", Binding { counts } set: { controller.countsThisMac = $0 }) }
         }
     }
 
-    private var links: some View {
-        HStack(spacing: gap) {
-            if let server = controller.ownServer, offersServer {
-                Button(server.isEmpty ? "Use your own server…" : "\(Self.ownServer): \(server)") { opensServer = true }
-                    .truncationMode(.middle)
-                    .accessibilityLabel(server.isEmpty ? "Use your own server…" : Self.ownServer).accessibilityValue(server)
-                    .frame(maxWidth: column, alignment: .leading)
+    @ViewBuilder private var links: some View {
+        switch open {
+        case .phone:
+            if phoneIsOurs || controller.phoneIsLost {
+                Button(phoneIsOurs ? "Set up again" : "Set up", action: setUpPhone).accessibilityLabel(phoneIsOurs ? "Set up iPhone again" : "Set up iPhone")
             }
-            Spacer(minLength: 0)
-            Button("Remove Yawn…") { needsPassword = controller.removingNeedsPassword; asking = true }.fixedSize()
+            if offersServer, controller.ownServer?.isEmpty == true { Button("Use your own server…") { opensServer = true } }
+        case .yawn: Button("Remove Yawn…") { needsPassword = controller.removingNeedsPassword; asking = true }
+        case .agents, .cloud, .limits: EmptyView()
         }
-        // Each has 4 around it for the line that shows the keyboard.
-        .buttonStyle(QuietButton(size: 14)).frame(width: (isWide ? 2 * column + gap : column) + 8, alignment: .leading).padding(.horizontal, -4).padding(.bottom, 11)
+    }
+
+    private func atTheBottom(@ViewBuilder _ links: () -> some View) -> some View {
+        // A link has 4 around it for the line that shows the keyboard.
+        HStack(spacing: 16, content: links).buttonStyle(QuietButton(size: 14)).padding(EdgeInsets(top: 0, leading: -4, bottom: 18, trailing: 0))
     }
 
     private func setUpPhone() { YawnWindows.showSetup(controller, phoneAgain: true) }
 
     // MARK: - The server
 
-    /// Nearly nobody needs it, so there is only a link. It opens a page of its own, so the window keeps its size.
+    /// Nearly nobody needs it, so there is only a link until they have one. It has a page of its own, because the window has
+    /// no room for the field below everything else about the iPhone.
     private var offersServer: Bool { controller.ownServer != nil && hasPhone }
 
     private func serverPage(_ server: String) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            VStack(alignment: .leading, spacing: 0) {
-                asked(Self.ownServer)
-                if let words = serverProblem?.text ?? keysAreLost { paragraphs([words]) }
+        VStack(alignment: .leading, spacing: 12 * u) {
+            HStack(alignment: .firstTextBaseline, spacing: 10) {
+                Text(Self.ownServer).font(.fat(22 * u)).tracking(NSFont.fatTracking(22) - 0.3).accessibilityAddTraits(.isHeader)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                Link("How to make one", destination: Self.howTo).buttonStyle(QuietButton(size: 14)).padding(.trailing, -4)
             }
-            // Room for two lines, so the field doesn't move when a sentence comes or goes.
-            .frame(minHeight: isWide ? 82 * u + 14 : 0, alignment: .bottomLeading)
+            .frame(height: 34 * u)
             LineField(label: Self.ownServer, prompt: "https://", text: Binding { newServer ?? server } set: {
                 guard !triesServer, $0 != newServer ?? server else { return }
                 (newServer, serverProblem) = ($0 == server ? nil : $0, nil)
             }, submit: useServer)
             .onExitCommand(perform: closeServer)        // the field keeps Escape from the button
-            .padding(.top, 24)
-            HStack(spacing: 16) {
-                Button(triesServer ? "Trying…" : newServer?.isEmpty == true ? "Use Yawn’s" : "Use it", action: useServer)
-                    .buttonStyle(FatButton())
+            HStack(alignment: .top, spacing: 10) {
+                Lines(serverProblem?.text ?? keysAreLost ?? "", 13, 600, line: 17, width: column - 160 * u)
+                    .frame(maxWidth: .infinity, minHeight: 34 * u, alignment: .leading)
+                PillButton(words: triesServer ? "Trying…" : newServer?.isEmpty == true ? "Use Yawn’s" : "Use it", action: useServer)
                     .modifier(Off(newServer == nil))
                     .disabled(triesServer)
-                Button("Cancel", action: closeServer).keyboardShortcut(.cancelAction).disabled(triesServer).opacity(triesServer ? 0 : 1)
-                Spacer(minLength: 0)
-                Link("How to make one", destination: Self.howTo).padding(.trailing, -4)
             }
-            .buttonStyle(QuietButton())
-            .padding(.top, 24)
+            .padding(.top, 5)       // room for the line around the field
+        }
+        .frame(width: column)
+        .padding(.top, top)
+        .frame(height: height, alignment: .top)
+        .overlay(alignment: .bottomLeading) {
+            atTheBottom { Button("Cancel", action: closeServer).keyboardShortcut(.cancelAction).disabled(triesServer).opacity(triesServer ? 0 : 1) }
         }
     }
 
@@ -301,7 +351,7 @@ struct SettingsView: View {
         }
     }
 
-    // MARK: - Parts of a group
+    // MARK: - Parts of a row
 
     private struct Off: ViewModifier {
         let off: Bool
@@ -309,21 +359,10 @@ struct SettingsView: View {
         func body(content: Content) -> some View { content.disabled(off).compositingGroup().opacity(off ? 0.35 : 1).animation(.easeOut(duration: 0.2), value: off) }
     }
 
-    private func heading(_ words: String, _ size: Double) -> some View {
-        Text(words).font(.fat(size * u)).tracking(NSFont.fatTracking(size) - 0.3).lineLimit(1).accessibilityAddTraits(.isHeader)
-    }
+    var inset: Double { 20 * u }
 
-    func group(_ title: String, _ spacing: Double, width: Double? = nil, @ViewBuilder _ rows: () -> some View, @ViewBuilder beside: () -> some View = { EmptyView() }) -> some View {
-        VStack(alignment: .leading, spacing: 8 * u) {
-            HStack(alignment: .firstTextBaseline, spacing: 10) {
-                heading(title, 22).frame(maxWidth: .infinity, alignment: .leading)
-                beside().buttonStyle(QuietButton(size: 14)).padding(.vertical, -8).padding(.trailing, -4)
-            }
-            VStack(alignment: .leading, spacing: spacing * u, content: rows)
-        }
-        .frame(width: width ?? column, alignment: .leading)
-        .focusSection()
-    }
+    /// The beginning of a sentence that goes on in the rows below it.
+    func heading(_ words: String) -> some View { RowTitle(words).frame(height: 24 * u).accessibilityAddTraits(.isHeader) }
 
     func sentence(_ words: String, width: Double? = nil) -> some View { Lines(words, 13, 600, line: 17, width: width ?? column) }
 
@@ -343,12 +382,12 @@ struct SettingsView: View {
         Toggle(isOn: isOn) { RowTitle(title) }.toggleStyle(StarSwitch())
     }
 
-    private func choice<Value: Hashable & Comparable>(_ title: String, _ path: WritableKeyPath<YawnSettings, Value>,
+    private func choice<Value: Hashable & Comparable>(_ title: String, spoken: String? = nil, _ path: WritableKeyPath<YawnSettings, Value>,
                                                       _ values: [Value], _ name: @escaping (Value) -> String) -> some View {
-        Choice(title: title, value: bind(path), values: Self.offered(values, controller.settings[keyPath: path]), name: name)
+        Choice(title: title, spoken: spoken, value: bind(path), values: Self.offered(values, controller.settings[keyPath: path]), name: name)
     }
 
-    private func wait(_ wait: Wait) -> some View { choice(wait.title, wait.setting, wait.choices, minutes) }
+    private func wait(_ wait: Wait) -> some View { choice(wait.title, spoken: wait.spoken, wait.setting, wait.choices, minutes) }
 
     /// A value set some other way still has its place between the others.
     static func offered<Value: Hashable & Comparable>(_ values: [Value], _ current: Value) -> [Value] {
@@ -358,7 +397,10 @@ struct SettingsView: View {
     // MARK: - Adding an agent in the cloud
 
     private var agentPage: some View {
-        AddAgentPage(controller: controller, title: { AnyView(asked($0)) }, paragraphs: { AnyView(paragraphs($0)) }, mayAllow: mayAllowAgent)
+        AddAgentPage(controller: controller, title: { AnyView(asked($0)) }, paragraphs: { AnyView(sentencesThatFit($0)) }, mayAllow: mayAllowAgent)
+            // The title stays beside the first place, however long the text below it is.
+            .padding(EdgeInsets(top: 50 + 2 * u, leading: 0, bottom: 18, trailing: 0))
+            .frame(width: column, height: height, alignment: .topLeading)
             .onAppear { titleFocused = true }
             .onChange(of: controller.agentAdding) {
                 titleFocused = false
@@ -390,6 +432,8 @@ struct SettingsView: View {
                 .padding(.top, 24)
             }
         }
+        .padding(.vertical, 40)
+        .frame(width: column, height: height, alignment: .leading)
         .onAppear { titleFocused = true }
         .onChange(of: page) {       // another title, so VoiceOver has to be sent there again
             titleFocused = false
@@ -397,10 +441,8 @@ struct SettingsView: View {
         }
     }
 
-    /// The small pillow is to the right of it, so a title there has two lines rather than a long one.
     private func asked(_ title: String) -> some View {
-        Lines(title, 34, 900, line: 36, tracking: -0.4, width: isWide ? 400 * u : column - 194).accessibilityAddTraits(.isHeader).accessibilityFocused($titleFocused)
-            .frame(minHeight: isWide ? 0 : 72 * u, alignment: .bottomLeading)
+        Lines(title, 34, 900, line: 36, tracking: -0.4, width: 400 * u).accessibilityAddTraits(.isHeader).accessibilityFocused($titleFocused)
     }
 
     private func paragraphs(_ texts: [String]) -> some View {

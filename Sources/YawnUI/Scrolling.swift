@@ -1,20 +1,5 @@
 import SwiftUI
 
-/// As tall as what's inside, or as the screen has room for. A `ViewThatFits` in here chooses by that too. The size is in whole
-/// points like a window's, or a thin line of the window behind it would show at the edge.
-struct Room: Layout {
-    let tallest: Double
-
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let size = subviews[0].sizeThatFits(.init(width: proposal.width, height: tallest))
-        return .init(width: size.width.rounded(.up), height: size.height.rounded(.up))
-    }
-
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        subviews[0].place(at: bounds.origin, proposal: .init(width: bounds.width, height: tallest))
-    }
-}
-
 /// macOS's own scroll bar, but it doesn't fade away. It goes into the ScrollView that this is in.
 struct SteadyBar: NSViewRepresentable {
     static let width = 17.0

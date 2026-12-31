@@ -8,7 +8,7 @@ public enum WakePlatform: String, Codable, CaseIterable, Sendable {
     case claude, chatgpt, grok
 
     /// The agents that can be connected in Settings. Without its line, an agent isn't offered. If all three are gone, Settings
-    /// doesn't show the group and web pages can't open Yawn. An agent that somebody has connected already stays.
+    /// doesn't show their place and web pages can't open Yawn. An agent that somebody has connected already stays.
     public static let offered: [WakePlatform] = [
         .claude,
         .chatgpt,
