@@ -463,10 +463,10 @@ extension Process {
         }
         try await Task.sleep(for: .seconds(3))
         #expect(await comesToRest { sees(rests, since) }, "a helper that only waits to be asked")
-        #expect(sees(waits, since) && !sees(waits, since, hard: true), "waits for something, and that is why the chat does")
-        // On a busy Mac it may first get too little of the processor to count.
-        for _ in 0..<60 where !sees(works, since, hard: true) { try await Task.sleep(for: .seconds(1)) }
-        #expect(sees(works, since) && sees(works, since, hard: true))
+        // Between two sleeps it has nothing to wait for, and on a busy Mac that can be just when the test looks.
+        #expect(await comesTrue { sees(waits, since) && !sees(waits, since, hard: true) }, "waits for something, and that is why the chat does")
+        // On a busy Mac it may get too little of the processor to count at every look.
+        #expect(await comesTrue { sees(works, since) && sees(works, since, hard: true) })
         #expect(!sees(works, Clock.read().now.awake), "was there before")
     }
 
@@ -485,9 +485,15 @@ extension Process {
     }
 
     /// Starting a program is work too, and on a slow Mac it takes a while until that no longer counts.
-    private func comesToRest(_ works: () -> Bool) async -> Bool {
-        for _ in 0..<60 where works() { try? await Task.sleep(for: .seconds(1)) }
-        return !works()
+    private func comesToRest(_ works: () -> Bool) async -> Bool { await comesTrue { !works() } }
+
+    /// Looks once a second, for a minute at most.
+    private func comesTrue(_ check: () -> Bool) async -> Bool {
+        for _ in 0..<60 {
+            if check() { return true }
+            try? await Task.sleep(for: .seconds(1))
+        }
+        return false
     }
 
     /// As if the last event had come that many minutes ago.
