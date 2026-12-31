@@ -477,6 +477,21 @@ import YawnCore
         return (flow, fake, { ended })
     }
 
+    /// The new one gets the name "Wake Mac 2", so the page would send everybody to the old one. Its tap counts too.
+    @Test(arguments: [true, false]) func theOldOneHasToGoFirst(hasOld: Bool) async throws {
+        let (flow, fake, _) = try await startAgain()
+        fake.shortcuts = [.open(mayReplace: hasOld)]
+        var said: [String] = []
+        flow.announce = { said.append($0) }
+        flow.addShortcut()
+        try await wait { fake.phoneShortcut == .open(mayReplace: hasOld) && flow.hasOldWakeMac == hasOld }
+        #expect(!words(flow).contains(PhoneWords.deleteOld), "not before the new one is there")
+        fake.shortcutWasAdded()
+        try await wait { flow.phonePart == .press }
+        #expect(words(flow).contains(PhoneWords.deleteOld) == hasOld && said.contains { $0.contains(PhoneWords.deleteOld) } == hasOld)
+        flow.close()
+    }
+
     /// Shortcuts would open over whatever the user is doing.
     @Test func openedAgainNothingBeginsBeforeAButton() async throws {
         let (flow, fake, ended) = try await startAgain()

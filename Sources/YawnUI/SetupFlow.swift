@@ -69,6 +69,8 @@ import YawnCore
     private var openedAgain = false
     /// The user has clicked "Add it again" at the part `press`.
     private var addedAgain = false
+    /// The iPhone has an older Wake Mac beside the one that was just added. A tap on that one would count here too.
+    private(set) var hasOldWakeMac = false
     /// The iPhone opened its list of automations after the tap on this page.
     @ObservationIgnored private var showsList = false
     /// Progress stars that were earned.
@@ -444,7 +446,7 @@ import YawnCore
         // The iPhone may not have been there, or this Mac can't send anything. So say at once what is needed.
         isSlow = part == .press && (airDrop == .closed || airDrop == .notPossible)
         // VoiceOver goes to the new title by itself, and would read it twice.
-        let words = [news, PhoneWords.all(part, phoneApp, onPhone), help].compactMap { $0 }.joined(separator: ". ")
+        let words = [news, PhoneWords.all(part, phoneApp, onPhone), part == .press && hasOldWakeMac ? PhoneWords.deleteOld : nil, help].compactMap { $0 }.joined(separator: ". ")
         if words != PhoneWords.long(part, phoneApp) { announce(words) }
         guard !isSlow else { return }
         listening = Task { [weak self, pace, usesCode, airDrop] in
@@ -631,7 +633,7 @@ import YawnCore
         (adding, hadAgents) = (.closed, [])
         if page == .finish { controller.finishSetup() }
         if page == .phone {
-            (usesCode, phoneBegan, openedAgain, addedAgain, showsList, airDrop) = (false, false, false, false, false, nil)
+            (usesCode, phoneBegan, openedAgain, addedAgain, hasOldWakeMac, showsList, airDrop) = (false, false, false, false, false, false, nil)
             // Added in an earlier visit, only the first tap is missing.
             if mayMakeNewKey { phonePart = .again } else { show(controller.phoneShortcut == .added && !isDone(.phone) ? .press : .add) }
         }
@@ -743,6 +745,7 @@ import YawnCore
             sentTo = nil
             cameBack()
         }
+        if page == .phone, mayMakeNewKey, phoneBegan, case .open(mayReplace: true) = controller.phoneShortcut { hasOldWakeMac = true }
         switch page {
         case .password where isDone(.keepAwake): finish(Self.allowed)
         case .sleep where !controller.sleepIsOffElsewhere:
