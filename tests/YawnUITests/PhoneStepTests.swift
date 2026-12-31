@@ -45,7 +45,7 @@ import YawnCore
         fake.shortcutWasAdded()
         try await wait { flow.phonePart == .press }
         #expect(cameBack == 1, "the user is in Shortcuts")
-        #expect(words(flow).contains("Open Shortcuts on your iPhone, tap Wake Mac, then Always Allow"))
+        #expect(words(flow).contains("Open Shortcuts on your iPhone, tap Wake Mac, then Allow"))
         #expect(!flow.stars.contains(.phone))
         fake.steps[.phone] = .done
         // The iPhone opened its automations and said nothing. So the star and what to do there come at once, not one after the other.

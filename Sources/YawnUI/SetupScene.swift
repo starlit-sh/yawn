@@ -960,7 +960,7 @@ struct BigPhone {
             c.badge(1, -62, -106)
             c.box(.init(x: -84, y: -14, width: 168, height: 148), radius: 24, fill: .white, edge: 5)
             c.faint(y: 16, width: 138)
-            c.pill("Always Allow", y: 60, width: 138)
+            c.pill("Allow", y: 60, width: 138)
             c.faint(y: 104, width: 138)
             c.badge(2, -78, 40)
         case .send:

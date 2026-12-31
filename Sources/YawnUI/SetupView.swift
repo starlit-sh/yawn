@@ -610,7 +610,7 @@ enum PhoneWords {
         case .again: "Wake your Mac from your iPhone"
         case .add: "Click Add Shortcut"
         case .code: "Scan this with your iPhone and tap Add Shortcut"
-        case .press: "Open Shortcuts on your iPhone, tap Wake Mac, then Always Allow"
+        case .press: "Open Shortcuts on your iPhone, tap Wake Mac, then Allow"
         case .send: "Click your iPhone, then tap Accept and Add Shortcut on it"
         case .find: "On your iPhone, tap the arrow at the top left, then Automation"
         case .automate: "Turn on Wake Mac, then open \(app)"
