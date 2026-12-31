@@ -3210,6 +3210,9 @@ private extension World {
         #expect(try String(contentsOf: w.file, encoding: .utf8).contains("keysAreForAgents"))
         let again = await World(file: w.file)
         #expect(again.yawn.keysAreForAgents)
+        #expect(again.yawn.opens(.claude) && !again.yawn.opens(.claude) && again.yawn.opens(.chatgpt))
+        let third = await World(file: w.file)
+        #expect(!third.yawn.opens(.claude) && !third.yawn.opens(.chatgpt) && third.yawn.opens(.grok))
         again.yawn.deletedPhoneKeys()
         #expect(!again.yawn.keysAreForAgents)
     }

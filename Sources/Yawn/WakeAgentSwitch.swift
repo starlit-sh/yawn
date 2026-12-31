@@ -6,6 +6,8 @@ import YawnCore
 @MainActor @Observable final class WakeAgentSwitch {
     private(set) var agents: [WakeAgent] = []
     private(set) var adding = AgentAdding()
+    /// Whether the user was sent to the place of this agent before.
+    private(set) var wasOpened = false
     /// The last one whose removal couldn't be saved.
     private(set) var cameBack: WakePlatform?
     let offered: [WakePlatform]
@@ -17,6 +19,8 @@ import YawnCore
     @ObservationIgnored var changed: (_ first: [WakeAgent]?) -> Void = { _ in }
     /// Runs before this Mac may get keys because of an agent.
     @ObservationIgnored var makesKeys: () async -> Void = {}
+    /// Notes that the user is sent to this agent's place, and returns whether that is the first time.
+    @ObservationIgnored var isFirst: (WakePlatform) -> Bool = { _ in true }
     @ObservationIgnored private var listener: Task<Void, Never>?
     @ObservationIgnored private var work: Task<Void, Never>?
     @ObservationIgnored private var limit: Task<Void, Never>?
@@ -86,6 +90,7 @@ import YawnCore
 
     /// Opens the place where the user connects the agent, with everything that can be brought along.
     private func goThere(_ platform: WakePlatform, _ address: String) {
+        wasOpened = !isFirst(platform)
         if let text = platform.pasted(for: address) { copy(text) }
         open(platform.place(for: address), of: platform)
     }

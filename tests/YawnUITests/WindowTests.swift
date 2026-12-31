@@ -84,8 +84,9 @@ import YawnCore
     }
 
     static func elsewhere() -> [(String, SetupFlow)] {
-        func flow(_ sentTo: SetupFlow.Elsewhere, _ page: SetupFlow.Page, _ steps: [SetupStep: StepState], isSlow: Bool = false, mayReplace: Bool = false) -> SetupFlow {
+        func flow(_ sentTo: SetupFlow.Elsewhere, _ page: SetupFlow.Page, _ steps: [SetupStep: StepState], isSlow: Bool = false, mayReplace: Bool = false, again: Bool = false) -> SetupFlow {
             let fake = FakeController(steps: steps)
+            fake.agentWasOpened = again
             if mayReplace { fake.phoneShortcut = .open(mayReplace: true) }
             let flow = SetupFlow(controller: fake, page: page)
             flow.showForPicture(part: sentTo == .airDrop ? .send : .add, isSlow: isSlow, sentTo: sentTo)
@@ -101,6 +102,7 @@ import YawnCore
             ("chatgpt", flow(.agent, .agents, [.codex: .needsYou("In ChatGPT’s settings, choose Hooks, then Yawn, and click “Trust all”.")])),
             ("terminal", flow(.agent, .agents, [.codex: .needsYou("Run codex in Terminal and choose “Trust all and continue”. If it counts more than 9, some aren’t from Yawn.")])),
             ("terminal-slow", flow(.agent, .agents, [.codex: .needsYou("Run codex in Terminal and choose “Trust all and continue”. If it counts more than 9, some aren’t from Yawn.")], isSlow: true)),
+            ("cloud-claude-again", flow(.cloud(.claude), .alwaysOn, [:], again: true)),
             ("browser", flow(.browser(.grok), .agents, [.claude: .notNeeded, .codex: .notNeeded])),
         ] + WakePlatform.allCases.flatMap { [("cloud-\($0.rawValue)", flow(.cloud($0), .alwaysOn, [:])), ("chat-\($0.rawValue)", flow(.chat($0), .alwaysOn, [:]))] }
     }

@@ -15,6 +15,7 @@ import YawnCore
     var agentTrouble: PhoneTrouble?
     var steadyAgentTrouble: PhoneTrouble? { agentTrouble }
     var agentAdding = AgentAdding.Page.closed
+    var agentWasOpened = false
     var agentThatStays: WakePlatform?
     /// What the buttons about agents did, one after another.
     private(set) var agentClicks: [String] = []

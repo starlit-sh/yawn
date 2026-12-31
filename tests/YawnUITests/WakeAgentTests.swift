@@ -43,6 +43,7 @@ import YawnCore
             ("no agent yet", view(fake())),
             ("some agents", view(fake(.closed, some))),
             ("all agents", view(fake(.closed, some + [agent(.grok, [now - minute, now - 2 * minute, now - 3 * minute, now - 4 * minute])]))),
+            ("agent, Claude again", view({ let fake = fake(.steps(.claude, address: "x")); fake.agentWasOpened = true; return fake }())),
             ("agents in trouble", view({ let fake = fake(.closed, some); (fake.agentTrouble, fake.agentThatStays) = (.vpnOrCable, .grok); return fake }())),
         ] + pages.map { page in ("agent, \(page.0)", view(fake(page.1), mayAllow: true)) }
     }
@@ -132,6 +133,16 @@ import YawnCore
         #expect(Accessible.press("Allow", in: SettingsView(controller: fake, mayAllowAgent: true)))
         #expect(Accessible.press("Don’t Allow", in: SettingsView(controller: fake)))
         #expect(fake.agentClicks == ["allow", "refuse"])
+    }
+
+    /// "You already have a connector with this URL", says Claude to whoever clicked Don’t Allow or removed Duet here.
+    @Test(arguments: WakePlatform.allCases, [false, true]) func saysWhatToDoIfClaudeHasItAlready(agent: WakePlatform, again: Bool) {
+        let fake = Self.fake(.steps(agent, address: "x")), flow = SetupFlow(controller: fake, page: .alwaysOn)
+        fake.agentWasOpened = again
+        flow.showForPicture(sentTo: .cloud(agent))
+        for said in [Self.read(fake), Accessible.elements(SmallSetup(flow: flow, settled: true)).map(\.label)] {
+            #expect(said.contains { $0.contains("Already there? Remove Wake Mac in Claude, then open it again.") } == (again && agent == .claude), "\(said)")
+        }
     }
 
     /// The question is about the agent that was clicked, and the way there about the site.

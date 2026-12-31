@@ -35,10 +35,12 @@ enum WakeAgentWords {
         controller.wakeAgents.isEmpty ? nil : "You’ll have to add your agents again\(too ? " too" : "")."
     }
 
-    /// The names of the buttons come from the makers' guides.
-    static func steps(_ agent: WakePlatform) -> [String] {
+    /// The names of the buttons come from the makers' guides. `again`: Yawn has sent the user there before.
+    static func steps(_ agent: WakePlatform, again: Bool = false) -> [String] {
         switch agent {
-        case .claude: ["Everything is filled in. Confirm it, then click Connect.", "Let your browser open Yawn."]
+        // Claude takes each address only once, also after a no here, and it is always the same. Whether the others mind isn't known.
+        case .claude: ["Everything is filled in. Confirm it, then click Connect." + (again ? " Already there? Remove Wake Mac in Claude, then open it again." : ""),
+                       "Let your browser open Yawn."]
         // The maker's guides don't agree on which plans have that button.
         case .chatgpt: ["Click the plus, then Add custom MCP server. Not there? Your plan can’t do this yet.", "Name it Wake Mac, paste the URL, pick OAuth.",
                         "Create it. Add it with the plus under Personal, connect it and let your browser open Yawn."]
@@ -46,7 +48,7 @@ enum WakeAgentWords {
         }
     }
 
-    static func numbered(_ agent: WakePlatform) -> [String] { numbered(steps(agent)) }
+    static func numbered(_ agent: WakePlatform, again: Bool = false) -> [String] { numbered(steps(agent, again: again)) }
     static func numbered(_ steps: [String]) -> [String] { steps.enumerated().map { "\($0 + 1). \($1)" } }
 
     /// Where the first message goes. A Dot lives in ChatGPT.
@@ -198,7 +200,7 @@ struct AddAgentPage: View {
             case .preparing: waiting("One moment…")
             case .steps(let agent, _):
                 title("Go on in \(agent.name)")
-                paragraphs(WakeAgentWords.numbered(agent))
+                paragraphs(WakeAgentWords.numbered(agent, again: controller.agentWasOpened))
                 buttons {
                     Button("Open it again", action: controller.openAgentPage).buttonStyle(FatButton())
                     cancel

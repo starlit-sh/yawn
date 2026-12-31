@@ -84,6 +84,13 @@ public struct SystemClock: TimeKeeping {
         set { if newValue != keysAreForAgents { saved.keysAreForAgents = newValue } }
     }
 
+    /// Notes that Yawn sends the user to this agent's place, and returns whether that is the first time.
+    public func opens(_ agent: WakePlatform) -> Bool {
+        guard saved.openedAgents?.contains(agent) != true else { return false }
+        saved.openedAgents = (saved.openedAgents ?? []).union([agent])
+        return true
+    }
+
     /// Whether the connection to the server is needed for agents in the cloud, even if the iPhone may not wake this Mac.
     @ObservationIgnored public var hasWakeAgents = false { didSet { if hasWakeAgents != oldValue { switchPhone(); act() } } }
 
@@ -1028,7 +1035,7 @@ public struct SystemClock: TimeKeeping {
         var heardFromPhone = false
         var madePhoneKeys = false
         /// Not in the file of someone who never added an agent.
-        var keysAreForAgents: Bool?
+        var keysAreForAgents: Bool?, openedAgents: Set<WakePlatform>?
         var awaitsFirstPress = false
         /// The iPhone was told that this Mac can't stay awake, and nothing has changed that since.
         var saidNoStay = false
@@ -1063,6 +1070,7 @@ public struct SystemClock: TimeKeeping {
             heardFromPhone = (try? saved.decode(Bool.self, forKey: .heardFromPhone)) ?? false
             madePhoneKeys = (try? saved.decode(Bool.self, forKey: .madePhoneKeys)) ?? false
             keysAreForAgents = try? saved.decode(Bool.self, forKey: .keysAreForAgents)
+            openedAgents = try? saved.decode(Set<WakePlatform>.self, forKey: .openedAgents)
             awaitsFirstPress = (try? saved.decode(Bool.self, forKey: .awaitsFirstPress)) ?? false
             saidNoStay = (try? saved.decode(Bool.self, forKey: .saidNoStay)) ?? false
             pressed = try? saved.decode(Date.self, forKey: .pressed)

@@ -1164,6 +1164,7 @@ struct NoPhone: PhoneLinking {
     var agentTrouble: PhoneTrouble? { wakeAgents.isEmpty ? nil : lastingTrouble }
     var steadyAgentTrouble: PhoneTrouble? { wakeAgents.isEmpty ? nil : steadyTrouble }
     var agentAdding: AgentAdding.Page { agentSwitch?.adding.page ?? .closed }
+    var agentWasOpened: Bool { agentSwitch?.wasOpened ?? false }
     var agentThatStays: WakePlatform? { agentSwitch?.cameBack }
     func addAgent(_ platform: WakePlatform) { if removal == .no { agentSwitch?.add(platform) } }
     func openAgentPage() { agentSwitch?.goThereAgain() }
@@ -1182,6 +1183,7 @@ struct NoPhone: PhoneLinking {
         guard let agentSwitch else { return }
         agentSwitch.setPhoneMayWake(settings.wakesFromPhone)
         agentSwitch.makesKeys = { [weak self] in await self?.makesAgentKeys() }
+        agentSwitch.isFirst = { [coordinator] in coordinator.opens($0) }
         agentSwitch.changed = { [weak self] in self?.agentsChanged($0) }
         agentSwitch.start()
     }

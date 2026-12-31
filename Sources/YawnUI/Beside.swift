@@ -298,7 +298,7 @@ struct SmallSetup: View {
     /// What to do on the page of an agent in the cloud, or in its chat.
     private var cloudSteps: [String]? {
         switch flow.sentTo {
-        case .cloud(let agent): WakeAgentWords.numbered(agent)
+        case .cloud(let agent): WakeAgentWords.numbered(agent, again: flow.controller.agentWasOpened)
         case .chat(let agent): WakeAgentWords.numbered(WakeAgentWords.trial(agent))
         default: nil
         }

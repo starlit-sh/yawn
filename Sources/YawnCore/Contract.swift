@@ -425,6 +425,8 @@ public enum PhoneTrouble: Sendable {
     var steadyAgentTrouble: PhoneTrouble? { get }
     /// The page that adds one.
     var agentAdding: AgentAdding.Page { get }
+    /// Whether Yawn has opened the place of this agent before, also before it was opened again. Then Wake Mac may be there already.
+    var agentWasOpened: Bool { get }
     /// Opens the place where the user connects this agent, and brings what has to be typed there. The way for its question is
     /// then open for 10 minutes.
     func addAgent(_ platform: WakePlatform)
