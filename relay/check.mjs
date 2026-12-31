@@ -51,9 +51,11 @@ export async function check(server) {
     const { origin } = new URL(server), about = await ask("/.well-known/oauth-authorization-server", { authorization: null });
     expect(about, 200, undefined);
     if (about.json?.issuer !== origin || about.json.yawn_agents !== 1) throw new Error(`it says that it is ${about.json?.issuer}`);
-    const wake = await ask("/mcp", { body: "{}", authorization: null });
-    expect(wake, 401, "unauthorized");
-    if (!wake.headers.get("WWW-Authenticate")?.includes(`"${origin}/.well-known/oauth-protected-resource/mcp"`)) throw new Error("it doesn't say where to sign in");
+    for (const path of ["/mcp", `/mcp/${random(16)}`]) {
+      const wake = await ask(path, { body: "{}", authorization: null });
+      expect(wake, 401, "unauthorized");
+      if (!wake.headers.get("WWW-Authenticate")?.includes(`"${origin}/.well-known/oauth-protected-resource${path}"`)) throw new Error("it doesn't say where to sign in");
+    }
   });
   await step("It says so when the Mac isn't connected", async () => expect((await press())[1], 503, "mac_not_connected"));
   await step("A press reaches the Mac, and the answer the iPhone", async () => {

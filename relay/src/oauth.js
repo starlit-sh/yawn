@@ -19,6 +19,7 @@ const PLATFORMS = {
 };
 const platformOf = (address) => Object.keys(PLATFORMS).find((p) => PLATFORMS[p].returns.includes(address));
 
+export const ABOUT_TOOL = "/.well-known/oauth-protected-resource/mcp";
 const HEADERS = { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" };
 export const json = (status, body, headers) => new Response(body === undefined ? null : JSON.stringify(body),
   { status, headers: { ...HEADERS, ...(body !== undefined && { "Content-Type": "application/json" }), ...headers } });
@@ -27,12 +28,17 @@ export const busy = (status) => json(status, { error: "temporarily_unavailable" 
 
 const isText = (x, most) => typeof x === "string" && x.length > 0 && x.length <= most && /^[\x20-\x7e]*$/.test(x);
 // This server has one tool, so a key is always for that. Any other address means a key for somebody else.
-const isOurs = (resource, origin) => resource === undefined || ["", "/", "/mcp", "/mcp/"].some((end) => resource === origin + end);
+const isOurs = (resource, origin) => resource === undefined || ["", "/"].some((end) => resource === origin + end) || typeof resource === "string" && resource.startsWith(origin) && OURS.test(resource.slice(origin.length));
+// The address of the tool may end with a ticket: a random number that Yawn made for this one sign-in. The platform sends the
+// address back when somebody signs in, and so Yawn sees that it is the connector that its own user has just added. For this
+// server a ticket means nothing.
+const OURS = /^\/mcp(?:\/([0-9a-f]{32}))?\/?$/;
+const ticketOf = (resource, origin) => OURS.exec(resource?.slice(origin.length) ?? "")?.[1];
 // The fields by name. One that came twice is null, one that is missing is undefined.
 const read = (form, names) => Object.fromEntries(names.map((name) => [name, form.getAll(name).length > 1 ? null : form.get(name) ?? undefined]));
 
-const aboutTool = (request, { origin }) => json(200, {
-  resource: `${origin}/mcp`, authorization_servers: [origin], bearer_methods_supported: ["header"], scopes_supported: ["wake"], resource_name: "Wake Mac",
+const aboutTool = (request, { origin, pathname }) => json(200, {
+  resource: `${origin}/mcp${pathname.slice(ABOUT_TOOL.length)}`, authorization_servers: [origin], bearer_methods_supported: ["header"], scopes_supported: ["wake"], resource_name: "Wake Mac",
 });
 const aboutSignIn = (request, { origin }) => json(200, {
   issuer: origin, authorization_endpoint: `${origin}/authorize`, token_endpoint: `${origin}/token`, registration_endpoint: `${origin}/register`,
@@ -40,6 +46,7 @@ const aboutSignIn = (request, { origin }) => json(200, {
   code_challenge_methods_supported: ["S256"], token_endpoint_auth_methods_supported: ["none"], scopes_supported: ["wake", "offline_access"],
   client_id_metadata_document_supported: true, authorization_response_iss_parameter_supported: true,
   yawn_agents: 1,     // Yawn looks at this to see whether the server can do all this
+  yawn_ticket: 1,     // and at this for the tickets
 });
 
 // For platforms that introduce themselves here first. The answer depends only on the platform, so nothing has to be saved.
@@ -86,7 +93,8 @@ async function authorize(request, url, { crowded, address }) {
     : !f.response_type || !state || !isText(f.client_id, 512) || f.code_challenge_method !== "S256" || !CHALLENGE.test(f.code_challenge ?? "") ? "invalid_request" : null;
   const query = (fields) => Object.entries(fields).map(([name, value]) => `${name}=${encodeURIComponent(value)}`).join("&");
   if (error) return new Response(null, { status: 303, headers: { ...HEADERS, "Referrer-Policy": "no-referrer", Location: `${f.redirect_uri}?${query({ error, ...(state && { state }), iss: url.origin })}` } });
-  const link = `sh.starlit.yawn://agent?${query({ v: "1", server: url.origin, return: f.redirect_uri, client: f.client_id, challenge: f.code_challenge, state })}`;
+  const ticket = ticketOf(f.resource, url.origin);
+  const link = `sh.starlit.yawn://agent?${query({ v: "1", server: url.origin, return: f.redirect_uri, client: f.client_id, challenge: f.code_challenge, state, ...(ticket && { ticket }) })}`;
   return page(200, `<h1>Go on in Yawn</h1><p>Yawn on this Mac asks whether ${PLATFORMS[platform].name} may wake it.</p>
 <p>If it didn't open:</p>
 <p><a href="${escape(link)}">Open Yawn</a></p>
@@ -141,7 +149,7 @@ async function renew(f, server) {
 }
 
 export const SIGN_IN = {
-  "GET /.well-known/oauth-protected-resource/mcp": aboutTool,
+  [`GET ${ABOUT_TOOL}`]: aboutTool,
   "GET /.well-known/oauth-protected-resource": aboutTool,
   "GET /.well-known/oauth-authorization-server": aboutSignIn,
   "POST /register": register,

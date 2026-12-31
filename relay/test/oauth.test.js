@@ -67,7 +67,7 @@ test("both descriptions say what the platforms need, and ask no object", async (
     issuer: ORIGIN, authorization_endpoint: `${ORIGIN}/authorize`, token_endpoint: `${ORIGIN}/token`, registration_endpoint: `${ORIGIN}/register`,
     response_types_supported: ["code"], response_modes_supported: ["query"], grant_types_supported: ["authorization_code", "refresh_token"],
     code_challenge_methods_supported: ["S256"], token_endpoint_auth_methods_supported: ["none"], scopes_supported: ["wake", "offline_access"],
-    client_id_metadata_document_supported: true, authorization_response_iss_parameter_supported: true, yawn_agents: 1,
+    client_id_metadata_document_supported: true, authorization_response_iss_parameter_supported: true, yawn_agents: 1, yawn_ticket: 1,
   }]);
   assert.deepEqual([r.counted, r.asked, r.woken], [[], [], []]);
 });
@@ -154,6 +154,34 @@ test("any other fault goes back to the platform, with the reason", async () => {
 test("what is allowed at a sign-in stays allowed", async () => {
   for (const more of [{ resource: undefined }, { resource: ORIGIN }, { resource: `${ORIGIN}/` }, { resource: `${ORIGIN}/mcp/` }, { scope: undefined }, { foo: "bar" }, { state: "x".repeat(2048) }, { client_id: "yawn-claude" }]) assert.equal((await server().ask(authorize(more))).status, 200, JSON.stringify(more));
   assert.equal((await server().ask(authorize({}, { scope: "again" }))).status, 200);
+});
+test("a ticket in the address comes back in the link, and changes nothing else", async () => {
+  const ticket = "0123456789abcdef".repeat(2), address = `${ORIGIN}/mcp/${ticket}`, r = server({ says: { agent: "swapped", salt: s.salt } });
+  // The way there, as a platform goes it: 401, the description, the sign-in, the key, a wake.
+  const first = await r.ask(`/mcp/${ticket}`, { method: "POST", body: "{}" });
+  assert.equal(first.status, 401);
+  const about = /resource_metadata="([^"]+)"/.exec(first.headers.get("WWW-Authenticate"))[1];
+  assert.equal(about, `${ORIGIN}/.well-known/oauth-protected-resource/mcp/${ticket}`);
+  assert.equal((await r.ask(about)).body.resource, address);
+  for (const resource of [address, `${address}/`]) {
+    const { status, text } = await r.ask(authorize({ resource }));
+    assert.equal(status, 200);
+    assert.equal(linkOf(text), `${s.link}&ticket=${ticket}`);
+    assert.match(text, /<p>Yawn on this Mac asks whether Claude may wake it\.<\/p>.*If somebody sent you this page, close it\./s);
+  }
+  assert.deepEqual((await r.form(change(s.tokenBody, { resource: address }))).body, s.token);
+  const wake = await r.ask(`/mcp/${ticket}`, { method: "POST", headers: { Authorization: v.wake.authorization, "Content-Type": "application/json" }, body: JSON.stringify(v.wake.call) });
+  assert.deepEqual([wake.body, r.woken.length], [v.wake.answer, 1]);
+  assert.ok(![r.counted, r.asked, r.woken].some((all) => JSON.stringify(all).includes(ticket)), "nobody hears about it");
+  // Without a key the ticket is worth nothing.
+  assert.equal((await r.mcp(v.wake.call, { Authorization: `Bearer ${ticket}` })).status, 401);
+  for (const wrong of [ticket.slice(1), ticket + "0", ticket.toUpperCase(), `${ticket}/x`, `${ticket}//`, `${ticket}?x`, `%30${ticket.slice(1)}`, `../${ticket}`]) {
+    assert.equal(forAgents("POST", `/mcp/${wrong}`), undefined, wrong);
+    assert.equal((await r.ask(authorize({ resource: `${ORIGIN}/mcp/${wrong}` }))).status, 303, wrong);
+    assert.equal((await r.form(change(s.tokenBody, { resource: `${ORIGIN}/mcp/${wrong}` }))).body.error, "invalid_target", wrong);
+  }
+  for (const other of [`https://example.com/mcp/${ticket}`, `${ORIGIN}.example.com/mcp/${ticket}`]) assert.equal((await r.ask(authorize({ resource: other }))).status, 303, other);
+  assert.equal(forAgents("GET", `/authorize/${ticket}`), undefined);
 });
 test("too many sign-ins and a very long address get a page, and lead nowhere", async () => {
   const many = await server({ full: ["SIGN_INS_PER_ADDRESS"] }).ask(s.authorize), long = await server().ask(authorize({ x: "x".repeat(8192) }));

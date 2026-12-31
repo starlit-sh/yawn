@@ -2,7 +2,7 @@
 // Two kinds of MCP are in use. Since 2026-07-28 each request says its version. Before that, a program said hello first
 // ("initialize"). Platforms use both.
 import { KEY } from "./agents.js";
-import { json, SIGN_IN } from "./oauth.js";
+import { ABOUT_TOOL, json, SIGN_IN } from "./oauth.js";
 import { sha256hex, smallBody } from "./protocol.js";
 
 const MAX_BODY = 32_768;
@@ -67,10 +67,10 @@ export async function answer(m, headers, wake) {
   return heard === "unknown" ? null : result(wakeResult(heard));
 }
 
-// The address /mcp. server: { crowded, address } as in oauth.js, wake(id, key) -> what the Mac says }
+// The address /mcp, with or without a ticket (see oauth.js). server: { crowded, address } as in oauth.js, wake(id, key) -> what the Mac says }
 async function tool(request, url, { crowded, wake, address }) {
   const signIn = (error) => json(401, { error: error ?? "unauthorized" },
-    { "WWW-Authenticate": `Bearer ${error ? `error="${error}", ` : ""}resource_metadata="${url.origin}/.well-known/oauth-protected-resource/mcp", scope="wake"` });
+    { "WWW-Authenticate": `Bearer ${error ? `error="${error}", ` : ""}resource_metadata="${url.origin}${ABOUT_TOOL}${url.pathname.slice("/mcp".length)}", scope="wake"` });
   const key = /^Bearer +(\S.*)$/i.exec(request.headers.get("Authorization") ?? "")?.[1], id = KEY.exec(key ?? "")?.[1];
   if (!id) return signIn(key && "invalid_token");
   if (request.method !== "POST") return json(405, { error: "method_not_allowed" }, { Allow: "POST" });
@@ -86,4 +86,7 @@ async function tool(request, url, { crowded, wake, address }) {
 }
 
 // Which function answers this address, or undefined if it has nothing to do with agents.
-export const forAgents = (method, path) => path === "/mcp" ? tool : SIGN_IN[`${method} ${path}`];
+export const forAgents = (method, path) => {
+  const plain = path.replace(/(?<=^(?:\/\.well-known\/oauth-protected-resource)?\/mcp)\/[0-9a-f]{32}$/, "");
+  return plain === "/mcp" ? tool : SIGN_IN[`${method} ${plain}`];
+};
