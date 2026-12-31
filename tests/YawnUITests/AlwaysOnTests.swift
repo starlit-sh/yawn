@@ -182,7 +182,7 @@ import YawnCore
         #expect(flow.waiting == [.grok] && fake.agentClicks == clicks, "only one at a time")
         try await connects(.claude, fake, flow)
         let first = page(flow)
-        #expect(["Duet can wake this Mac", "Open Duet", "Next", "Duet, connected", "Grok Bot, waiting"].allSatisfy(first.contains), "\(first)")
+        #expect(["Duet is connected", "Open Duet", "Next", "Duet, connected", "Grok Bot, waiting"].allSatisfy(first.contains), "\(first)")
         #expect(Accessible.press("Next", in: SetupView(flow: flow, settled: true) {}) && fake.agentClicks.last == "add grok" && flow.page == .alwaysOn)
         try await connects(.grok, fake, flow)
         #expect(flow.waiting.isEmpty)
@@ -200,7 +200,7 @@ import YawnCore
         try await wait("the chat") { flow.sentTo == .chat(.claude) }
         fake.agentAdding = .worked(.claude)
         try await wait("back") { flow.sentTo == nil }
-        #expect(page(flow).contains("Duet woke this Mac"))
+        #expect(page(flow).contains("Duet can wake this Mac"))
         #expect(Accessible.press("Next", in: SetupView(flow: flow, settled: true) {}) && fake.agentClicks.last == "add chatgpt")
         flow.close()
     }
@@ -393,7 +393,7 @@ import YawnCore
     @Test func afterConnectingTheMainButtonTriesIt() {
         let fake = Self.fake(.added(.claude), [.claude]), flow = SetupFlow(controller: fake, page: .alwaysOn), view = SetupView(flow: flow, settled: true) {}
         #expect(read(view).contains(WakeAgentWords.permission(.claude)) && read(view).contains("Next") && Accessible.press("Open Duet", in: view) && fake.agentClicks == ["try"])
-        #expect(read(Self.view(.worked(.claude), [.claude])).contains("Duet woke this Mac") && !read(Self.view(.worked(.claude), [.claude])).contains("Open Duet"))
+        #expect(read(Self.view(.worked(.claude), [.claude])).contains("Duet can wake this Mac") && !read(Self.view(.worked(.claude), [.claude])).contains("Open Duet"))
     }
 
     @Test func theQuestionAndEveryProblemTakeThePlaceOfTheWords() {
@@ -411,7 +411,7 @@ import YawnCore
         fake.agentTrouble = trouble
         let flow = SetupFlow(controller: fake, page: .alwaysOn)
         for said in [read(SetupView(flow: flow, settled: true) {}), read(SettingsView(controller: fake))] {
-            #expect(said.contains("Duet woke this Mac") && said.contains(trouble.agentText) && !said.contains(WakeAgentWords.worked(.claude)), "\(said)")
+            #expect(said.contains("Duet is connected") && said.contains(trouble.agentText) && !said.contains(WakeAgentWords.canWake(.claude)), "\(said)")
         }
     }
 

@@ -143,14 +143,14 @@ import YawnCore
     /// One click sends the user to the agent with the first message, and nobody has to write or copy it.
     @Test(arguments: WakePlatform.allCases) func oneClickOpensTheAgent(agent: WakePlatform) {
         let added = Self.fake(.added(agent)), said = Self.read(added)
-        #expect(said.contains("\(agent.agent) can wake this Mac") && said.contains(WakeAgentWords.permission(agent)) && !said.contains("Copy"))
+        #expect(said.contains("\(agent.agent) is connected") && said.contains(WakeAgentWords.permission(agent)) && !said.contains("Copy"))
         #expect(Accessible.press(["Open Duet", "Open ChatGPT", "Open Grok Bot"][WakePlatform.allCases.firstIndex(of: agent)!], in: SettingsView(controller: added)) && Accessible.press("Not now", in: SettingsView(controller: added)) && added.agentClicks == ["try", "close"])
         let trying = Self.fake(.trying(agent)), then = Self.read(trying)
         #expect(then.contains(WakeAgentWords.goOn(agent)) && WakeAgentWords.numbered(WakeAgentWords.trial(agent)).allSatisfy(then.contains), "\(then)")
         #expect(agent == .chatgpt || then.contains { $0.contains(agent == .claude ? "Click Add rule." : "Always allow") } && then.contains { $0.contains("Yawn copied") }, "or it asks when nobody is there")
         #expect(Accessible.press("Open it again", in: SettingsView(controller: trying)) && Accessible.press("Done", in: SettingsView(controller: trying)) && trying.agentClicks == ["try", "close"])
         let worked = Self.fake(.worked(agent))
-        #expect(Self.read(worked).contains("\(agent.agent) woke this Mac") && Self.read(worked).contains(WakeAgentWords.worked(agent)) && Accessible.press("Done", in: SettingsView(controller: worked)) && worked.agentClicks == ["close"])
+        #expect(Self.read(worked).contains("\(agent.agent) can wake this Mac") && Self.read(worked).contains { $0.contains("Add rule") } == (agent == .claude) && Accessible.press("Done", in: SettingsView(controller: worked)) && worked.agentClicks == ["close"])
     }
 
     @Test func eachProblemHasItsOwnWords() {

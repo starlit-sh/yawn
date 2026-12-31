@@ -85,11 +85,12 @@ enum WakeAgentWords {
         }
         return "\(asks) before it wakes your Mac. Turn that off so it works while you’re away."
     }
-    static func woke(_ agent: WakePlatform) -> String { "\(agent.agent) woke this Mac" }
-    /// The Mac was awake for this. If the network doesn't let anybody wake it from sleep, that matters more.
-    @MainActor static func worked(_ agent: WakePlatform, _ controller: any YawnControlling) -> String { controller.agentTrouble?.agentText ?? worked(agent) }
-    /// Yawn can't see what the user chose there.
-    static func worked(_ agent: WakePlatform) -> String { "It works. If \(agent.agent) asked you, choose to always allow Wake Mac." }
+    static func isConnected(_ agent: WakePlatform) -> String { "\(agent.agent) is connected" }
+    /// After the first message. The Mac was awake for it, so this doesn't say that the agent woke it. If the network doesn't let
+    /// anybody wake it from sleep, that matters more. Duet shows its button only now, when Yawn may be in front of it.
+    @MainActor static func worked(_ agent: WakePlatform, _ controller: any YawnControlling) -> (title: String, text: String?) {
+        controller.agentTrouble.map { (isConnected(agent), $0.agentText) } ?? (canWake(agent), agent == .claude ? "If you haven’t clicked \(always(agent)) in \(agent.agent) yet, do it now." : nil)
+    }
 }
 
 extension AgentProblem {
@@ -217,7 +218,7 @@ struct AddAgentPage: View {
                 .onDisappear { mayAllow = false }
             case .finishing: waiting("Connecting…")
             case .added(let agent):
-                title(WakeAgentWords.canWake(agent))
+                title(WakeAgentWords.isConnected(agent))
                 paragraphs([WakeAgentWords.permission(agent)])
                 buttons {
                     Button(WakeAgentWords.open(agent), action: controller.tryAgent).buttonStyle(FatButton()).keyboardShortcut(.defaultAction)
@@ -231,8 +232,9 @@ struct AddAgentPage: View {
                     Button("Done", action: controller.closeAddAgent).buttonStyle(QuietButton()).keyboardShortcut(.cancelAction)
                 }
             case .worked(let agent):
-                title(WakeAgentWords.woke(agent))
-                paragraphs([WakeAgentWords.worked(agent, controller)])
+                let words = WakeAgentWords.worked(agent, controller)
+                title(words.title)
+                if let text = words.text { paragraphs([text]) }
                 buttons { Button("Done", action: controller.closeAddAgent).buttonStyle(FatButton()).keyboardShortcut(.defaultAction) }
             case .failed(let problem, let agent):
                 title("This didn’t work")

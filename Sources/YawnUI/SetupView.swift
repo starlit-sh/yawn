@@ -337,8 +337,8 @@ struct SetupView: View {
     private var cloudWords: (title: String, text: String?) {
         let agents = flow.controller.offeredAgents
         if let agent = adding.connecting { return (WakeAgentWords.connecting(agent), nil) }
-        if case .worked(let agent) = adding { return (WakeAgentWords.woke(agent), WakeAgentWords.worked(agent, flow.controller)) }
-        if let agent = adding.added { return (WakeAgentWords.canWake(agent), WakeAgentWords.permission(agent)) }
+        if case .worked(let agent) = adding { return WakeAgentWords.worked(agent, flow.controller) }
+        if let agent = adding.added { return (WakeAgentWords.isConnected(agent), WakeAgentWords.permission(agent)) }
         if let agent = flow.stopped { return (WakeAgentWords.stopped(agent), nil) }
         return WakeAgentWords.choose(agents, isDone: agents.allSatisfy(flow.isConnected))
     }

@@ -46,6 +46,10 @@ import YawnCore
         #expect(lines("Yawn isn’t connected to Claude Code yet", 318).contains { $0.contains("Claude Code") })
         #expect(lines("Yawn found Claude Code and Codex", 318).count == 2, "but not if that needs a line more")
         #expect(lines("Add Shortcut", 120) == ["Add", "Shortcut"], "or doesn't fit")
+        for text in WakePlatform.allCases.flatMap(WakeAgentWords.trial) + [WakeAgentWords.worked(.claude, FakeController()).text!] {
+            let lines = Lines.lines(text, .fat(17, 600), NSFont.fatTracking(17), SetupView.column, keepingNames: true)
+            #expect(lines.allSatisfy { !$0.hasSuffix("Add") && !$0.hasSuffix("Always") }, "\(lines)")
+        }
         #expect(lines("Click Add Shortcut", 296).allSatisfy { !$0.contains("\u{A0}") })
     }
 }
