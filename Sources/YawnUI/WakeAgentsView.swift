@@ -38,7 +38,8 @@ enum WakeAgentWords {
     /// The names of the buttons come from the makers' guides. `again`: Yawn has sent the user there before.
     static func steps(_ agent: WakePlatform, again: Bool = false) -> [String] {
         switch agent {
-        // Claude takes each address only once, also after a no here, and it is always the same. Whether the others mind isn't known.
+        // Claude takes each address only once, also after a no here. With an older server, it is always the same. Yawn ignores
+        // the sign-in of an old Wake Mac. Whether the others mind isn't known.
         case .claude: ["Everything is filled in. Confirm it, then click Connect." + (again ? " Already there? Remove Wake Mac in Claude, then open it again." : ""),
                        "Let your browser open Yawn."]
         // The maker's guides don't agree on which plans have that button.

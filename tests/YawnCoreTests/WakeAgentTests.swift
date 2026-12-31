@@ -144,6 +144,22 @@ struct AgentAddingTests {
         }
     }
 
+    /// The question would look the same for a stranger's sign-in.
+    @Test func onlyTheOwnTicketBringsUpTheQuestion() {
+        let own = String(repeating: "0a", count: 16), other = String(repeating: "0b", count: 16), adding = Adding()
+        func with(ticket: String) -> URL { URL(string: link().absoluteString + "&ticket=\(ticket)")! }
+        adding.open(.claude, at: 100)
+        adding.isReady(address: AgentRequest.address(of: "https://wake.example.com", ticket: own))
+        for link in [link(), with(ticket: other), with(ticket: own.uppercased()), with(ticket: own + "&ticket=" + own), with(ticket: ""), with(ticket: own + "0")] {
+            #expect(!adding.opened(link, server: server, at: 101) && adding.page.isGoingOn, "\(link)")
+        }
+        // An old Wake Mac may have sent these. Yawn comes to the front, but asks nothing.
+        for link in [link(), with(ticket: other)] { #expect(adding.answers(link, at: 101) && !adding.answers(link, at: 700)) }
+        #expect(!adding.answers(with(ticket: own), at: 101) && !adding.answers(with(ticket: ""), at: 101))
+        #expect(adding.opened(with(ticket: own), server: server, at: 102))
+        guard case .asking = adding.page else { Issue.record("\(adding.page)"); return }
+    }
+
     @Test func itEndsAfterTenMinutes() {
         var adding = waiting()
         #expect(!adding.opened(link(), server: server, at: 700))

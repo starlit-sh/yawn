@@ -65,10 +65,10 @@ extension PhoneLink: WakeAgentLinking {
         if state.withLock({ $0.agents.book?.agents.count ?? 0 }) >= AgentLimits.mostAgents { throw AgentProblem.tooMany }
         // First, so that nothing is made for a server that can't do this.
         let server = ownServer ?? usual
-        try await Server.takesAgents(server)
+        let ticket = try await Server.takesAgents(server) ? try randomBytes(16).hex : nil
         do { try await makeKeys() } catch { throw Self.problem(error) }
         try await waitForConnection()
-        return AgentRequest.text(of: server) + "/mcp"
+        return AgentRequest.address(of: AgentRequest.text(of: server), ticket: ticket)
     }
 
     /// It starts with the keys, and right after sleep it may be gone for a moment. Whoever calls this has turned it on.

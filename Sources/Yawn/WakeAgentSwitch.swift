@@ -149,7 +149,11 @@ import YawnCore
     /// A link from the page of the server, and the program that sent it. Returns whether Yawn has something to show.
     func opened(_ url: URL, server: URL, from sender: pid_t?) -> Bool {
         // Yawn may be behind the browser. A web page can do this too, so the next click may be meant for that one again.
-        if adding.answers(url, server: server, at: clock.steady) { askedAt = clock.steady; return true }
+        if adding.answers(url, server: server, at: clock.steady) {
+            if case .steps = adding.page { wasOpened = true }       // it may be from an old Wake Mac, and then the page says what to do
+            askedAt = clock.steady
+            return true
+        }
         let before = adding.page
         if adding.opened(url, server: server, at: clock.steady) { (browser, askedAt) = (sender, clock.steady) }
         guard adding.page != before else { return false }

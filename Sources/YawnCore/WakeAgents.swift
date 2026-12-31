@@ -124,9 +124,14 @@ public struct AgentRequest: Equatable, Sendable {
     public enum Fault: Error, Equatable { case ignored, tooNew, otherServer }
 
     public let platform: WakePlatform, server: String, returnAddress: String, client: String, challenge: String, state: String
+    /// The end of the connector's address, if the platform sent the address back.
+    let ticket: String?
 
     /// Without a slash at the end, as it is in the link.
     public static func text(of server: URL) -> String { server.absoluteString.trimmingCharacters(in: ["/"]) }
+
+    /// The connector's address. The ticket is a random number that Yawn makes for each sign-in.
+    public static func address(of server: String, ticket: String?) -> String { "\(server)/mcp\(ticket.map { "/\($0)" } ?? "")" }
 
     /// `server` is the one that this Mac uses, and `picked` the platform that the user chose.
     public static func read(_ link: URL, server: URL, picked: WakePlatform) -> Result<AgentRequest, Fault> {
@@ -138,7 +143,7 @@ public struct AgentRequest: Equatable, Sendable {
         let version = fields.filter { $0[0] == "v" }
         guard version.count == 1, version[0].count == 2 else { return .failure(.ignored) }
         if version[0][1] != "1" { return .failure(version[0][1].wholeMatch(of: /[1-9][0-9]*/) == nil ? .ignored : .tooNew) }
-        guard fields.map({ $0[0] }).sorted() == ["challenge", "client", "return", "server", "state", "v"] else { return .failure(.ignored) }
+        guard [[], ["ticket"]].contains(where: { fields.map { $0[0] }.sorted() == ["challenge", "client", "return", "server", "state"] + $0 + ["v"] }) else { return .failure(.ignored) }
         var values: [String: String] = [:]
         for field in fields {
             guard field.count == 2, let value = field[1].removingPercentEncoding else { return .failure(.ignored) }
@@ -152,12 +157,13 @@ public struct AgentRequest: Equatable, Sendable {
         guard same(values["server"]!, own) else { return .failure(.otherServer) }
         guard isPrintable(client, upTo: 512), isPrintable(state, upTo: 2048), isPrintable(challenge, upTo: 43),
               challenge.wholeMatch(of: /[A-Za-z0-9_\-]{43}/) != nil else { return .failure(.ignored) }
-        return .success(AgentRequest(platform: picked, server: own, returnAddress: returnAddress, client: client, challenge: challenge, state: state))
+        if let ticket = values["ticket"], ticket.wholeMatch(of: /[0-9a-f]{32}/) == nil { return .failure(.ignored) }
+        return .success(AgentRequest(platform: picked, server: own, returnAddress: returnAddress, client: client, challenge: challenge, state: state, ticket: values["ticket"]))
     }
 
-    private init(platform: WakePlatform, server: String, returnAddress: String, client: String, challenge: String, state: String) {
+    private init(platform: WakePlatform, server: String, returnAddress: String, client: String, challenge: String, state: String, ticket: String?) {
         self.platform = platform; self.server = server; self.returnAddress = returnAddress
-        self.client = client; self.challenge = challenge; self.state = state
+        self.client = client; self.challenge = challenge; self.state = state; self.ticket = ticket
     }
 
     public func allowed(code: String) -> URL { answer([("code", code)]) }
@@ -207,11 +213,20 @@ public struct AgentAdding: Equatable, Sendable {
 
     public mutating func isReady(address: String) { if case .preparing(let platform) = page { page = .steps(platform, address: address) } }
 
+    /// Whether this sign-in comes from the connector that Yawn has just handed out. The question looks the same for a stranger's
+    /// one, so that is ignored. Without a ticket in the address, the server is too old for this, and Yawn can only ask.
+    private static func isOwn(_ request: AgentRequest, _ address: String) -> Bool {
+        address == AgentRequest.address(of: request.server, ticket: request.ticket) || address.firstMatch(of: /\/mcp\/[0-9a-f]{32}$/) == nil
+    }
+
     /// True if the question is on the page now. False: ignore the link, or `page` says why not.
     public mutating func opened(_ link: URL, server: URL, at now: Double) -> Bool {
-        guard case .steps(let platform, _) = page, isOpen(at: now) else { return false }
+        guard case .steps(let platform, let address) = page, isOpen(at: now) else { return false }
         switch AgentRequest.read(link, server: server, picked: platform) {
-        case .success(let request): page = .asking(request); return true
+        case .success(let request):
+            guard Self.isOwn(request, address) else { return false }
+            page = .asking(request)
+            return true
         case .failure(.ignored): break
         case .failure(.tooNew): page = .failed(.yawnTooOld, platform)
         case .failure(.otherServer): page = .failed(.otherServer, platform)
@@ -220,11 +235,13 @@ public struct AgentAdding: Equatable, Sendable {
     }
 
     /// Whether Yawn should come to the front for this link, without a new question: the question is still open, the 10 minutes are over,
-    /// or the user has left this agent, perhaps by mistake, and now tries again in the browser. The link that got a no gets nothing more.
+    /// it is from another connector, perhaps an old Wake Mac, or the user has left this agent, perhaps by mistake, and now tries again in
+    /// the browser. The link that got a no gets nothing more.
     /// Whoever took too long may need an hour. Whoever left by mistake is still there, so 10 more minutes are enough. After that, a
     /// link can only be from another web page.
     public func answers(_ link: URL, server: URL, at now: Double) -> Bool {
         switch page {
+        case .steps(let platform, let address) where isOpen(at: now): (try? AgentRequest.read(link, server: server, picked: platform).get()).map { !Self.isOwn($0, address) } ?? false
         case .asking(let request): (try? AgentRequest.read(link, server: server, picked: request.platform).get()) == request
         case .failed(.notFinished, let platform) where now - began < 3600: (try? AgentRequest.read(link, server: server, picked: platform).get()) != nil
         case .closed where now - began < 2 * Self.lasts: left.flatMap { try? AgentRequest.read(link, server: server, picked: $0).get() }.map { $0 != asked } ?? false

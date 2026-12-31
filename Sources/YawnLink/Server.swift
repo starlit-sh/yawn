@@ -30,15 +30,16 @@ enum Server {
               ["mac_not_connected", "stale", "rate_limited"].contains(answer.error) else { throw ServerProblem.noAnswer }
     }
 
-    /// Whether agents in the cloud can sign in at this server. Throws an `AgentProblem` if not.
-    static func takesAgents(_ server: URL, ask: (URLRequest) async throws -> (Data, status: Int) = { try await fetch($0, upTo: 4096) }) async throws {
-        struct Answer: Decodable { let yawn_agents: Int }
+    /// Whether agents in the cloud can sign in at this server. Throws an `AgentProblem` if not. Returns whether it knows tickets.
+    static func takesAgents(_ server: URL, ask: (URLRequest) async throws -> (Data, status: Int) = { try await fetch($0, upTo: 4096) }) async throws -> Bool {
+        struct Answer: Decodable { let yawn_agents: Int, yawn_ticket: Int? }
         var request = URLRequest(url: server.appending(path: ".well-known/oauth-authorization-server"))
         request.setValue("Yawn", forHTTPHeaderField: "User-Agent")
         let data: Data, status: Int
         do { (data, status) = try await ask(request) } catch URLError.notConnectedToInternet { throw AgentProblem.offline } catch { throw AgentProblem.noServer }
         if status >= 500 || status == 429 { throw AgentProblem.noServer }
         guard status == 200, let answer = try? JSONDecoder().decode(Answer.self, from: data), answer.yawn_agents >= 1 else { throw AgentProblem.serverTooOld }
+        return answer.yawn_ticket == 1
     }
 
     private static func ask(_ request: URLRequest) async throws -> Data { try await fetch(request, upTo: 1000).0 }

@@ -2556,7 +2556,7 @@ private func quitClosed(byInstaller: Bool) async throws -> Never {
 private final class Cloud: WakeAgentLinking, @unchecked Sendable {
     private struct State { var agents: [WakeAgent] = [], news: [AsyncStream<[WakeAgent]>.Continuation] = [], wait: CheckedContinuation<Void, any Error>? }
     private let state = OSAllocatedUnfairLock(uncheckedState: State()), phone: Phone
-    var problem: AgentProblem?, prepared = 0, forgotten = 0, mayWake: [Bool] = [], removeFails = false, added: [AgentRequest] = []
+    var problem: AgentProblem?, address = "https://wake.example.com/mcp", prepared = 0, forgotten = 0, mayWake: [Bool] = [], removeFails = false, added: [AgentRequest] = []
     /// What the browser got.
     var opened: [Bool] = []
     init(_ phone: Phone, _ agents: [WakeAgent] = []) { self.phone = phone; state.withLock { $0.agents = agents } }
@@ -2567,7 +2567,7 @@ private final class Cloud: WakeAgentLinking, @unchecked Sendable {
         prepared += 1
         if let problem { throw problem }
         phone.isPaired = true
-        return "https://wake.example.com/mcp"
+        return address
     }
     var isAdding: Bool { state.withLockUnchecked { $0.wait != nil } }
     func add(_ request: AgentRequest, open: @escaping @Sendable (URL) async -> Bool) async throws {
@@ -2838,6 +2838,20 @@ private final class Cloud: WakeAgentLinking, @unchecked Sendable {
         #expect(w.app.agentWasOpened, "Claude may have Wake Mac now")
         #expect(w.app.opened(link(state: "again"), from: 5))
         guard case .asking = w.app.agentAdding else { Issue.record("\(w.app.agentAdding)"); return await w.end() }
+        await w.end()
+    }
+
+    /// Somebody clicks "Connect" on an old Wake Mac in Claude. Yawn asks nothing, but it comes to the front and says what to do.
+    @Test func anOldWakeMacShowsWhatToDo() async {
+        let (w, _, _, cloud, _) = await world()
+        let own = String(repeating: "0a", count: 16), old = String(repeating: "0b", count: 16)
+        cloud.address += "/" + own
+        await steps(w)
+        let page = w.app.agentAdding
+        #expect(!w.app.agentWasOpened)
+        #expect(w.app.opened(URL(string: link().absoluteString + "&ticket=\(old)")!, from: 5) && w.app.agentAdding == page)
+        #expect(w.app.agentWasOpened && cloud.added.isEmpty)
+        #expect(w.app.opened(URL(string: link().absoluteString + "&ticket=\(own)")!, from: 5) && w.app.agentAdding != page)
         await w.end()
     }
 

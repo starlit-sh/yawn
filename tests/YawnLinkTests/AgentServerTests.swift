@@ -86,8 +86,8 @@ private let serverTakesAgents = FileManager.default.fileExists(atPath: URL(fileP
     }
 
     /// What the platform gets when the browser opens its return address.
-    private func signIn(_ platform: WakePlatform) async throws -> (key: String, refresh: String, code: String, request: AgentRequest) {
-        let request = try await request(platform), opened = OSAllocatedUnfairLock<URL?>(initialState: nil), link = link
+    private func signIn(_ platform: WakePlatform, on mac: PhoneLink? = nil) async throws -> (key: String, refresh: String, code: String, request: AgentRequest) {
+        let request = try await request(platform), opened = OSAllocatedUnfairLock<URL?>(initialState: nil), link = mac ?? link
         let adding = Task { try await link.add(request) { url in opened.withLock { $0 = url }; return true } }
         try await until("the browser") { opened.withLock { $0 } != nil }
         let back = try #require(opened.withLock { $0 }), items = try #require(URLComponents(url: back, resolvingAgainstBaseURL: false)?.queryItems)
@@ -121,7 +121,8 @@ private let serverTakesAgents = FileManager.default.fileExists(atPath: URL(fileP
 
     @Test func connectsWakesAndDisconnects() async throws {
         try await start()
-        #expect(try await link.prepareForAgents() == relay.plain.absoluteString + "/mcp", "the real answer to whether agents can sign in")
+        let address = try await link.prepareForAgents()
+        #expect(address.dropLast(32) == relay.plain.absoluteString + "/mcp/", "the real answer to whether agents can sign in, and whether the server knows tickets")
         let agent = try await signIn(.claude)
         #expect(try await call(agent.key) == Self.awake)
         try await until("told") { wakes.withLock { $0 } == [.claude] }
@@ -243,5 +244,55 @@ private let serverTakesAgents = FileManager.default.fileExists(atPath: URL(fileP
         try await until("connected again") { isUp.withLock { $0 } }
         #expect(try await call(agent.key) == Self.no)
         #expect(wakes.withLock { $0.isEmpty })
+    }
+
+    /// Claude keeps one key for each address, so with the same address for both Macs, the first one would lose its agent without a word.
+    @Test func aSecondMacDoesNotTakeTheAgentFromTheFirst() async throws {
+        let other = folder.appending(path: "other")
+        try FileManager.default.createDirectory(at: other, withIntermediateDirectories: true)
+        let second = try PhoneLink(relay: relay.plain, pairingFolder: other, supportFolder: other, store: MemoryStore(), next: MemoryStore(), waits: AgentWaits(saved: 5, added: 5, connected: 5), log: { _ in })
+        try await start()
+        await second.start { _ in
+            var reply = PhoneReply(battery: 50, charging: false, agents: [], lastSleep: nil)
+            reply.awake = true
+            return reply
+        }
+        var claude: [String: String] = [:]
+        for mac in [link, second] {
+            let address = try await mac.prepareForAgents()
+            claude[address] = try await signIn(.claude, on: mac).key
+        }
+        #expect(claude.count == 2)
+        for key in claude.values { #expect(try await call(key) == Self.awake) }
+        await second.stop()
+    }
+
+    /// The link on the sign-in page for a connector with this address. Nil: a stranger's own page left it out.
+    private func link(for connector: String?) async throws -> URL {
+        let page = try await Self.fetch(URL(string: relay.plain.absoluteString + "/authorize?" + Self.form([("response_type", "code"), ("client_id", "x"), ("redirect_uri", WakePlatform.claude.returnAddresses[0]), ("state", "s"),
+            ("code_challenge", String(repeating: "a", count: 43)), ("code_challenge_method", "S256")] + (connector.map { [("resource", $0)] } ?? [])))!)
+        let found = try #require(page.text.firstMatch(of: /href="([^"]+)"/)).1.replacing("&#38;", with: "&")
+        return try #require(URL(string: String(found)))
+    }
+
+    /// Somebody else's connector could pass the sign-in on to this server, and then the platform would give it the code and the proof.
+    @Test func onlyTheConnectorFromYawnBringsUpTheQuestion() async throws {
+        try await start()
+        let own = try await link.prepareForAgents(), before = try await link.prepareForAgents(), old = relay.plain.absoluteString + "/mcp"
+        #expect(own != before)
+        var adding = AgentAdding()
+        adding.open(.claude, at: 0)
+        adding.isReady(address: own)
+        for other in [nil, old, before] {
+            let link = try await link(for: other), asks = adding.opened(link, server: relay.plain, at: 1)
+            #expect(!asks && adding.page == .steps(.claude, address: own), "\(other ?? "none")")
+        }
+        let mine = try await link(for: own), asks = adding.opened(mine, server: relay.plain, at: 2)
+        #expect(asks, "the own one still gets in")
+        // A server from before the tickets.
+        adding.open(.claude, at: 3)
+        adding.isReady(address: old)
+        let without = try await link(for: old), asksAsBefore = adding.opened(without, server: relay.plain, at: 4)
+        #expect(asksAsBefore)
     }
 }
