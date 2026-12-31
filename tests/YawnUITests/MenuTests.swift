@@ -223,7 +223,7 @@ import YawnCore
         #expect(YawnStatus(lastSleep: .agentsDone).menuWords(.init()).title == "No agents are working")
     }
 
-    /// Whoever leaves the closed Mac behind should know before that. Anything else the menu has to say comes first.
+    /// Whoever leaves the closed Mac behind should know before that. It replaces the words that say that nothing is going on, and comes below others.
     @Test(arguments: [(PhoneTrouble.vpnOrCable, "It’s on a VPN or network cable."), (.network, "It doesn’t work on this network."), (.helper, "Yawn’s helper isn’t running."),
                       (.macOS, "macOS doesn’t keep Yawn’s connection during sleep."), (.noServer, "Yawn isn’t connected to its server.")])
     func saysWhatKeepsTheIPhoneFromWakingIt(why: PhoneTrouble, text: String) {
@@ -237,13 +237,22 @@ import YawnCore
         #expect(look(.init(), why) == words && look(.init(mac: .init(lidIsOpen: false)), why) == words && look(.init(lastSleep: .agentsDone), why) == words)
         #expect(look(.init(), why, paired: false) == look(.init(), nil) && look(.init(), nil).title == "No agents are working")
         #expect(look(.init(), .noKey) == look(.init(), nil), "the iPhone may have its key")
-        var asks = YawnStatus()
+        var asks = YawnStatus(), soon = YawnStatus(decision: .hold(.plannedRun)), later = YawnStatus()
         asks.questions = [question(.claude)]
-        for status in [asks, .init(decision: .hold(.agentsWorking), workingAgents: [.claude]), .init(decision: .hold(.phoneInUse)), .init(decision: .hold(.waitingForYou)),
-                       .init(decision: .allowSleep(.turnedOff)), .init(decision: .allowSleep(.batteryFloor)), .init(decision: .allowSleep(.heat)),
-                       .init(lastSleep: .batteryFloor), .init(lastSleep: .heat), .init(lastSleep: .yawnFailed), .init(problem: "Yawn couldn't save your settings.")] {
+        (soon.nextRun, later.nextRun) = (Date() + 300, Date() + 3 * 3600)
+        let works = YawnStatus(decision: .hold(.agentsWorking), workingAgents: [.claude])
+        for status in [asks, soon, later, works, .init(decision: .hold(.waitingForYou)), .init(decision: .hold(.agentEnded)), .init(decision: .allowSleep(.turnedOff)),
+                       .init(decision: .allowSleep(.choseSleep)), .init(lastSleep: .batteryFloor), .init(lastSleep: .heat), .init(lastSleep: .yawnFailed)] {
+            var below = look(status, nil)
+            below.text += "\nYour iPhone can’t wake this Mac. \(text)"
+            #expect(look(status, why) == below && look(status, why, paired: false) == look(status, nil) && look(status, .noKey) == look(status, nil), "\(status)")
+        }
+        // More important, or it has just been woken.
+        for status in [YawnStatus(decision: .hold(.phoneInUse)), .init(decision: .hold(.agentWoke)), .init(decision: .allowSleep(.batteryFloor)), .init(decision: .allowSleep(.heat)),
+                       .init(decision: .hold(.agentsWorking), problem: "Yawn couldn't save your settings.")] {
             #expect(look(status, why) == look(status, nil), "\(status)")
         }
+        #expect(look(works, why) { $0.sleepIsOffElsewhere = true } == look(works, nil) { $0.sleepIsOffElsewhere = true }, "then it never sleeps")
         #expect(look(.init(), why) { $0.sleepIsOffElsewhere = true }.title == "Sleep is turned off on this Mac")
         #expect(look(.init(), why) { $0.steps[.keepAwake] = .needsYou("") } == .password)
     }
@@ -259,7 +268,23 @@ import YawnCore
         #expect(look(phone: .network, agents: .network).title == "Your iPhone can’t wake this Mac")
         #expect(look(agents: nil).title == "No agents are working")
         let working = YawnStatus(decision: .hold(.agentsWorking), workingAgents: [.claude])
-        #expect(look(working, agents: .vpnOrCable) == look(working, agents: nil))
+        #expect(look(working, agents: .vpnOrCable).text == look(working, agents: nil).text + "\nYour agents can’t wake this Mac. It’s on a VPN or network cable.")
+    }
+
+    /// The longest words there are, with a button. The window must have room for them.
+    @Test func theLineAboutWakingHasRoom() {
+        for (decision, sleep) in [(Decision.hold(.waitingForYou), SleepReason?.none), (.hold(.plannedRun), nil), (.allowSleep(.agentsDone), nil), (.allowSleep(.agentsDone), .yawnFailed),
+                                  (.allowSleep(.turnedOff), nil)] {
+            for asks in [[], [question(.claude), question(.codex)]] {
+                var status = YawnStatus(decision: decision, lastSleep: sleep)
+                (status.questions, status.nextRun, status.wait) = (asks, Date() + 5 * 86_400, decision == .hold(.waitingForYou) ? 15 : nil)
+                let fake = controller(status, [.codex: .waiting])
+                (fake.phoneIsPaired, fake.phoneTrouble) = (true, .macOS)
+                let card = MenuCard(fake, enterPassword: {}, openSetup: {}, openSettings: {})
+                #expect(card.words.text.hasSuffix(" macOS doesn’t keep Yawn’s connection during sleep.") && card.main != nil)
+                #expect(card.height < PopUpStage.size.height - 35, "\(card.height) \(card.words)")
+            }
+        }
     }
 
     /// At a desk with an external display the lid is closed and the Mac goes on. Others have no lid.

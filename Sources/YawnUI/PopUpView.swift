@@ -62,7 +62,7 @@ import YawnCore
 
     /// The icon's place in the window, how close the pillow goes to the edge of the screen, and the window with room to swing.
     nonisolated static let home = 440.0, edge = 74.0
-    static let size = CGSize(width: home + 140, height: 340)
+    static let size = CGSize(width: home + 140, height: 365)
     nonisolated static let height = 106.0, pillow = 122.0, onlyPillow = 124.0, seat = 8 + 122 * 0.346, reach = 62.0
 
     /// Slow springs that overshoot a little, because it is soft and heavy.

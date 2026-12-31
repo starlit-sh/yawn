@@ -185,10 +185,22 @@ extension YawnControlling {
         if case .failed(let text) = steps[.keepAwake], !text.isEmpty { text } else { nil }
     }
 
-    /// Says that the iPhone or the agents in the cloud can't wake this Mac, because away from the Mac it would be too late
-    /// to find out. It only replaces the words for when nothing is going on.
+    /// The status in words. If the iPhone or the agents in the cloud can't wake this Mac, that is said too, because away from
+    /// the Mac it would be too late to find out. It replaces the words for when nothing is going on, and comes below others. A
+    /// problem or a limit matters more, so it isn't said with them, and not while the Mac is awake because of a wake.
+    private var usualWords: MenuWords {
+        var words = status.menuWords(settings)
+        guard let cant = wordsWithoutWaking, status.problem == nil, !sleepIsOffElsewhere else { return words }
+        switch status.decision {
+        case .hold(.phoneInUse), .hold(.agentWoke), .allowSleep(.batteryFloor), .allowSleep(.heat): return words
+        default: break
+        }
+        if words == YawnStatus(mac: status.mac).menuWords(settings) { return cant }
+        words.text += "\n\(cant.title). \(cant.text)"
+        return words
+    }
+
     private var wordsWithoutWaking: MenuWords? {
-        guard status.menuWords(settings) == YawnStatus(mac: status.mac).menuWords(settings) else { return nil }
         if phoneIsPaired, let why = steadyPhoneTrouble?.short { return .init(title: "Your iPhone can’t wake this Mac", text: why) }
         return steadyAgentTrouble?.short.map { .init(title: "Your agents can’t wake this Mac", text: $0) }
     }
@@ -196,7 +208,7 @@ extension YawnControlling {
     /// For the menu and for its icon, so they never disagree.
     var menuLook: (face: MenuBarArt.Face, words: MenuWords) {
         if asksAboutSleep { return (status.face, .sleepIsOff(sleepTrouble)) }
-        guard needsPassword else { return (status.face, wordsWhileSleepIsOff ?? wordsWithoutWaking ?? status.menuWords(settings)) }
+        guard needsPassword else { return (status.face, wordsWhileSleepIsOff ?? usualWords) }
         guard oldHelperWorks else { return (.problem, passwordProblem.map { .init(title: MenuWords.password.title, text: $0.curly) } ?? .password) }
         if let passwordProblem { return (status.face, .init(title: MenuWords.update, text: passwordProblem.curly)) }
         var words = wordsWhileSleepIsOff ?? status.menuWords(settings)

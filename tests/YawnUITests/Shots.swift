@@ -101,9 +101,9 @@ import YawnCore
         return AnyView(MenuShot.view(fake))
     }
 
-    static var menuWithoutServer: AnyView {
-        let fake = FakeController(steps: Dictionary(uniqueKeysWithValues: SetupStep.usual.map { ($0, .done) }))
-        (fake.phoneIsPaired, fake.phoneTrouble) = (true, .noServer)
+    static func menuWithoutWake(_ status: YawnStatus, _ why: PhoneTrouble) -> AnyView {
+        let fake = FakeController(status: status, steps: Dictionary(uniqueKeysWithValues: SetupStep.usual.map { ($0, .done) }))
+        (fake.phoneIsPaired, fake.phoneTrouble) = (true, why)
         return AnyView(MenuShot.view(fake))
     }
 
@@ -151,7 +151,9 @@ import YawnCore
             Shot(name: "Menu: planned later", view: menu(planned(.allowSleep(.agentsDone), in: 3 * 3600))),
             Shot(name: "Menu: planned in days", view: menu(planned(.allowSleep(.agentsDone), in: 3 * 86_400))),
             Shot(name: "Menu: can sleep", view: menu(.init(lastSleep: .batteryFloor))),
-            Shot(name: "Menu: no server", view: menuWithoutServer),
+            Shot(name: "Menu: no server", view: menuWithoutWake(.init(), .noServer)),
+            Shot(name: "Menu: working, VPN", view: menuWithoutWake(.init(decision: .hold(.agentsWorking), workingAgents: [.claude]), .vpnOrCable)),
+            Shot(name: "Menu: waiting for you, no server", view: menuWithoutWake(.init(decision: .hold(.waitingForYou)), .noServer)),
             Shot(name: "Menu: problem", view: menu(.init(decision: .hold(.agentsWorking), workingAgents: [.claude],
                                                        problem: "Yawn lost its permission to hold off sleep."), setUp: false)),
             Shot(name: "Menu: stopped", view: menu(.init(decision: .allowSleep(.yawnFailed), workingAgents: [.claude],
