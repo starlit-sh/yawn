@@ -2724,6 +2724,31 @@ private extension World {
         #expect(w.yawn.status.decision == .hold(.plannedRun) && w.blocker.count(.sleep) == 0)
     }
 
+    /// The user sends a prompt and closes the lid at once. macOS is already falling asleep when the hold begins. At its next short
+    /// wake the agent goes on, and Yawn must not take that sleep for one that the user chose.
+    @Test(arguments: [true, false]) func aLidClosedRightAfterThePromptIsNoChosenSleep(newsComesBeforeTheSleep: Bool) async {
+        let w = await World()
+        w.lidReally(closed: true)
+        await w.agent(.working)
+        if newsComesBeforeTheSleep { await w.lid(closed: true) }
+        w.clock.nap(900)
+        await w.settle()
+        if !newsComesBeforeTheSleep { await w.lid(closed: true) }
+        await w.wait(60)
+        #expect(w.yawn.status.decision == .hold(.agentsWorking) && w.blocker.calls.last == .block && w.blocker.count(.sleep) == 0)
+    }
+
+    /// Later the hold is sure to work, so a sleep in the middle of it still counts as chosen.
+    @Test func aLidClosedLaterDoesNotUndoAChosenSleep() async {
+        let w = await World()
+        await w.agent(.working)
+        await w.wait(6)
+        await w.lid(closed: true)
+        w.clock.nap(900)
+        await w.settle()
+        #expect(w.yawn.status.decision == .allowSleep(.choseSleep))
+    }
+
     /// Such a short wake may be over right when Yawn begins to hold the Mac. Nobody chose that sleep, so the run still counts.
     @Test(arguments: [true, false]) func aHoldThatCameTooLateDoesNotLoseTheRun(wakesAgainBefore: Bool) async throws {
         let w = await asleep()

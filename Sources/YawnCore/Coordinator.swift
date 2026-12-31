@@ -216,6 +216,8 @@ public struct SystemClock: TimeKeeping {
     /// When Yawn last began to hold a Mac that nobody was using, in `awake` time. macOS may already have been falling
     /// asleep then. Nil if somebody was using the Mac.
     @ObservationIgnored private var heldAlone: Double?
+    /// When Yawn last began to hold the Mac, in `awake` time.
+    @ObservationIgnored private var heldSince = -Double.infinity
     /// The last check before the Mac slept in the middle of a hold. That sleep ends the hold: a Mac that was put to
     /// sleep must not stay awake in a bag because an agent never finished. Yawn holds it again once the lid is opened,
     /// the screen turns on or the iPhone is used, or for new work after the old work has ended.
@@ -440,6 +442,12 @@ public struct SystemClock: TimeKeeping {
         }
         if (old?.lidClosedSince == nil) != (new.lidClosedSince == nil) || old?.onBattery != new.onBattery
             || old?.screenOnSince != new.screenOnSince { gaveUp = false }
+        // Somebody sent a prompt and closed the lid right after. The hold may have come too late to stop that sleep, and
+        // nobody chose it. This news may also arrive after the next wake, so it takes back what `noticeSleep` noted.
+        if let old, old.lidClosedSince == nil, new.lidClosedSince != nil, awake - heldSince < Self.timeToBeSure {
+            heldAlone = heldAlone ?? heldSince + Self.timeToBeSure - Self.timeToFallAsleep     // only for that long
+            sleptAnyway = nil
+        }
         // The helper can hold the Mac again, and it is no longer true that the battery is too low.
         if let old, old.batteryPercent <= Self.empty, new.batteryPercent > Self.empty { gaveUp = false; problems[.hold] = nil }
         if let old, old.lidClosedSince == nil, new.lidClosedSince != nil, !held {
@@ -763,7 +771,7 @@ public struct SystemClock: TimeKeeping {
     private func hold() async {
         stopSleeper()
         let isNew = !held
-        if isNew { heldAlone = isInUse ? nil : awake }
+        if isNew { heldSince = awake; heldAlone = isInUse ? nil : awake }
         held = true; releaseConfirmed = false
         // Without this, macOS slows down the timers of an app without windows (App Nap),
         // and renewals could come too late.
