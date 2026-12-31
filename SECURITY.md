@@ -38,7 +38,7 @@ If you connect Duet, Dots or Grok Bot in setup or Settings, each gets a key of i
 - You connect Duet at Claude and Dots at ChatGPT, so your other chats there can wake your Mac too.
 - Some agents can also use your Mac through their maker's own app, for example Claude's or ChatGPT's. Such an agent can wake your Mac when nobody is there and then use that access. So can someone who tricks it. Yawn itself only wakes your Mac.
 - Turning off "Let my iPhone wake this Mac" doesn't stop these agents. "Remove" does.
-- Only click "Allow" if you just connected this agent yourself.
+- Only click "Allow" if you just connected Wake Mac yourself, with the address that Yawn opened or copied. Another connector could take the key for itself.
 
 ## What the server sees
 

@@ -207,7 +207,7 @@ struct AddAgentPage: View {
                 }
             case .asking(let request):
                 title("Let \(request.platform.agent) wake this Mac?")
-                paragraphs(["Only allow this if you just connected it in \(request.platform.name)."])
+                paragraphs(["Only allow this if you just connected Wake Mac in \(request.platform.name)."])
                 buttons {
                     Button("Allow") { controller.answerAgent(allow: true) }.buttonStyle(FatButton()).disabled(!mayAllow)
                     Button("Don’t Allow") { controller.answerAgent(allow: false) }.buttonStyle(QuietButton()).keyboardShortcut(.cancelAction)

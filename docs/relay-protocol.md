@@ -218,6 +218,7 @@ With agents, also:
 - With only the pass: pose as the Mac and tell the relay that it has no agents. The platforms then drop their keys, and the agents have to be added again. The pass doesn't give anybody a key.
 - With only the Mac's private name, which is in the one-time code and so in the browser's history, and in the key of an agent that was removed: see whether the Mac is connected now. None of this reaches the Mac.
 - With a website that gets you to click "Allow" while you are adding an agent: the code still only goes to the platform's own address, in your browser. Whether somebody else's account there could get the key depends on the platform checking `state`. We can't see whether it does. So only click "Allow" if you just connected that agent.
+- With a connector of their own that you add at the platform while Yawn waits for that agent: its sign-in can lead to Yawn's question too. The platform then gives the code and the PKCE proof to that connector, and it can swap them here for the key. `state` doesn't help, because it is your own account. Only a platform that compares `iss` with the server it asked (RFC 9207) notices it. So only add Wake Mac with the address that Yawn gives you.
 - By getting an agent to read a trap: make it wake the Mac, within the limits.
 
 ## Test vector
