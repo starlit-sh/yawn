@@ -148,6 +148,8 @@ import YawnCore
     private(set) var stopped: WakePlatform?
     /// The page that adds an agent in the cloud, as it was before the last change.
     @ObservationIgnored private var adding = AgentAdding.Page.closed
+    /// The agents in the cloud that were connected at that time.
+    @ObservationIgnored private var hadAgents: Set<WakePlatform> = []
     /// `controller` waits for a new wake request, although the iPhone step was done before.
     @ObservationIgnored private var phoneIsOpen = false
 
@@ -625,7 +627,7 @@ import YawnCore
         stop()
         self.page = page
         entered = .now
-        adding = .closed
+        (adding, hadAgents) = (.closed, [])
         if page == .finish { controller.finishSetup() }
         if page == .phone {
             (usesCode, phoneBegan, openedAgain, addedAgain, showsList, airDrop) = (false, false, false, false, false, nil)
@@ -781,14 +783,19 @@ import YawnCore
 
     /// The window is small beside the browser while the user is there, and comes back with the question and at the end.
     private func followAdding() {
+        let have = Set(controller.wakeAgents.map(\.platform)), gone = hadAgents.subtracting(have)
+        hadAgents = have
+        // Removed in Settings. Then this page can't go on about it.
+        if let added = controller.agentAdding.added, gone.contains(added) { controller.closeAddAgent() }
+        chosen.subtract(gone)
         let before = adding
         adding = controller.agentAdding
-        if !controller.wakeAgents.isEmpty { stars.insert(.alwaysOn) }
+        if !have.isEmpty { stars.insert(.alwaysOn) } else if !gone.isEmpty { stars.remove(.alwaysOn) }
         guard adding != before else { return }
         if let agent = adding.connecting { (current, stopped) = (agent, nil) }      // Settings can connect one too
         if adding == .closed, let agent = current {
             // The question about what comes next is only for one that isn't connected. Otherwise the list is there again.
-            if isConnected(agent) { chosen.remove(agent) } else if !waiting.isEmpty { stopped = agent }
+            if isConnected(agent) || gone.contains(agent) { chosen.remove(agent) } else if !waiting.isEmpty { stopped = agent }
             if stopped == nil { current = nil }
         }
         if case .trying = before, adding == .closed, !wentBack { endedQuietly = true } else { endedQuietly = false }

@@ -308,6 +308,31 @@ import YawnCore
         flow.close()
     }
 
+    /// In Settings, while setup is still open.
+    @Test func oneThatIsRemovedCanBeConnectedAgain() async throws {
+        let fake = Self.fake(), flow = arrive(fake)
+        fake.wakeAgents = [WakeAgentViewTests.agent(.claude)]
+        fake.agentAdding = .added(.claude)
+        try await wait("connected") { flow.stars.contains(.alwaysOn) }
+        let clicks = fake.agentClicks.count
+        fake.wakeAgents = []
+        try await wait("not any more") { fake.agentClicks.dropFirst(clicks) == ["close"] && !flow.stars.contains(.alwaysOn) }
+        fake.agentAdding = .closed
+        let said = read(SetupView(flow: flow, settled: true) {})
+        #expect(said.contains("Duet, not selected") && said.contains("Not now"), "\(said)")
+        flow.connect(.claude)
+        #expect(fake.agentClicks.last == "add claude")
+        // Another one that goes changes nothing for the one that was just added.
+        fake.wakeAgents = [WakeAgentViewTests.agent(.claude), WakeAgentViewTests.agent(.grok)]
+        fake.agentAdding = .added(.claude)
+        try await wait("connected again") { flow.stars.contains(.alwaysOn) }
+        let then = fake.agentClicks
+        fake.wakeAgents.removeLast()
+        try await Task.sleep(for: .milliseconds(30))
+        #expect(fake.agentClicks == then && flow.isConnected(.claude) && !flow.isConnected(.grok) && flow.stars.contains(.alwaysOn))
+        flow.close()
+    }
+
     @Test func itIsTickedAtOnceWhenItIsAdded() {
         let flow = SetupFlow(controller: Self.fake(.added(.grok)), page: .alwaysOn)
         #expect(flow.isConnected(.grok) && !flow.isConnected(.claude) && read(SetupView(flow: flow, settled: true) {}).contains("Grok Bot, connected"))
