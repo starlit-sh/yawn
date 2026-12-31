@@ -6,9 +6,6 @@ struct SettingsView: View {
     let controller: any YawnControlling
 
     static let counting = "Once a day, Yawn sends its version, so we know how many people use it."
-    /// The helper stops at 10% and at the chosen heat whatever the charger does.
-    static let limits = "The battery limit counts when unplugged. At 10%, or as soon as it gets this hot, your Mac may sleep even on the charger."
-
     /// Only true for a helper before version 6. A test says when this can go.
     static let oldHelper = "\(MenuWords.update). Until then, your Mac sleeps when it gets hot."
 
@@ -202,7 +199,7 @@ struct SettingsView: View {
     private func limitRows(_ spacing: Double) -> some View {
         group("Let it sleep anyway when", spacing) {
             choice("Battery drops to", \.batteryFloor, [10, 15, 20, 30, 40, 50]) { "\($0)%" }
-            with(controller.helperIsOutdated && controller.settings.heatLimit == .critical ? Self.oldHelper : nil, Self.limits) {
+            with(controller.helperIsOutdated && controller.settings.heatLimit == .critical ? Self.oldHelper : nil) {
                 choice("The Mac gets", \.heatLimit, [.serious, .critical]) { $0 == .critical ? "Very hot" : "Hot" }
             }
         }

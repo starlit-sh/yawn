@@ -59,7 +59,7 @@ import YawnCore
     }
 
     private static let agents = ["Agents", "Keep my Mac awake while agents work", "After an agent stops, stay awake for", "Show when an agent needs you"]
-    private static let limits = ["Let it sleep anyway when", "Battery drops to", "The Mac gets", SettingsView.limits]
+    private static let limits = ["Let it sleep anyway when", "Battery drops to", "The Mac gets"]
 
     /// Everything Settings can offer, one group after the other, also where they are below each other.
     @Test(arguments: [CGSize(width: 1430, height: 800), .init(width: 700, height: 2000)]) func voiceOverReadsGroupByGroup(room: CGSize) {
@@ -136,7 +136,7 @@ import YawnCore
             view.room = room
             let scaled = view.environment(\.textScale, scale), size = NSHostingView(rootView: scaled).fittingSize
             #expect(size.width <= room.width && size.height <= room.height, "\(name): \(size)")
-            let long = Self.manyLeft + [SettingsView.limits]
+            let long = Self.manyLeft
             let parts = Accessible.elements(scaled).filter { !$0.label.isEmpty && !long.contains($0.label) }
             #expect(parts.count > 1)
             for part in parts {
@@ -363,7 +363,6 @@ import YawnCore
         #expect(row() == ["Very hot"])
         fake.settings.heatLimit = .serious
         #expect(row() == ["Hot"])
-        #expect(SettingsView.limits.contains("as soon as it gets this hot"))
         func says() -> Bool { Accessible.elements(SettingsView(controller: fake)).contains { $0.label == SettingsView.oldHelper } }
         #expect(!says())
         fake.helperIsOutdated = true
