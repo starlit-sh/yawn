@@ -118,7 +118,7 @@ import YawnCore
         let steps = WakeAgentWords.steps(agent)
         #expect(steps.indices.allSatisfy { said.contains("\($0 + 1). \(steps[$0])") } && steps.last!.contains("browser open Yawn"), "\(said)")
         #expect(!said.contains { $0.contains("https://") }, "nobody has to type or read the address")
-        #expect(steps.contains { $0.contains("paste") } == (agent != .claude))
+        #expect(steps.contains { $0.contains("paste") } == (agent != .claude) && (agent != .grok || steps.contains { $0.contains("Yawn copied") }))
         for button in ["Open it again", "Cancel"] { #expect(Accessible.press(button, in: SettingsView(controller: fake))) }
         #expect(fake.agentClicks == ["open", "close"])
     }

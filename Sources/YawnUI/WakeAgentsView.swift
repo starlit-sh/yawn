@@ -42,7 +42,7 @@ enum WakeAgentWords {
         // The maker's guides don't agree on which plans have that button.
         case .chatgpt: ["Click the plus, then Add custom MCP server. Not there? Your plan can’t do this yet.", "Name it Wake Mac, paste the URL, pick OAuth.",
                         "Create it. Add it with the plus under Personal, connect it and let your browser open Yawn."]
-        case .grok: ["Send the message that’s in the box. If there is none, paste it to your Bot.", "Click the button that connects Wake Mac.", "Let your browser open Yawn."]
+        case .grok: ["Send the message in the box. If there is none, paste the one Yawn copied.", "Click the button that connects Wake Mac.", "Let your browser open Yawn."]
         }
     }
 
