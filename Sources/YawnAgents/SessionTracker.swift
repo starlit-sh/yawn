@@ -215,10 +215,11 @@ struct SessionTracker {
             }
             // Some requests to the model never end. An agent that shows that it is busy takes enough CPU to look like work
             // forever, so Yawn gives the session up after 3 hours without news. While Claude Code asks whether it may use an MCP tool,
-            // it keeps drawing, which can look like work too. The question stays, in case the user still answers it.
-            if running ?? 0 == 0, session.state == .working, min(silent, clock.age(of: last)) > 3 * 3600 {
+            // it keeps drawing, which can look like work too. The question stays, in case the user still answers it. The same
+            // goes for a workflow that ends meanwhile: Claude Code doesn't say so before the question is answered.
+            if running ?? 0 == 0, session.state == .working || session.question != nil && session.runningCommands > 0, min(silent, clock.age(of: last)) > 3 * 3600 {
                 if session.question == nil { continue }
-                session.state = .waitingForUser; session.since = clock.date(of: last)
+                session.state = .waitingForUser; session.since = clock.date(of: last); session.runningCommands = 0
             }
             var patience = item.state.reviewed || item.state.shortens || item.state.unannounced ? 600 : item.state.tools.isEmpty ? patience(session.agent) : 3600     // an MCP tool may be running, and the agent is quiet meanwhile
             // Codex uses a tool that Yawn can't see. It may be `clock.sleep`, with which it waits between two looks at something.

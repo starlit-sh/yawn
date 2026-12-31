@@ -177,6 +177,27 @@ private func command(_ pid: pid_t = 9, at start: Double, cpu: Double = 0, listen
         #expect(tracker.sessions(events: events, processes: [process], hooked: [.claude], clock: clock).first?.question != nil)
     }
 
+    /// The same if a subagent asks after the reply. Claude Code still lists it when another one stops, or when the chat replies.
+    @Test(arguments: [5.0, 15]) mutating func aToolThatNobodyApprovesForASubagentDoesNotCountForever(asked: Double) {
+        share = 0.004
+        let events = [event("UserPromptSubmit", 0, .claude), event("SubagentStart", 2, .claude, by: "one"), event("SubagentStart", 2, .claude, by: "two"),
+                      event("Stop", 10, .claude, shells: 0, tasks: 2), event("ToolRequest", asked, .claude, by: "one"),
+                      event("SubagentStop", 60, .claude, shells: 0, tasks: 1, by: "two")].sorted { $0.awake < $1.awake }
+        #expect(asleep(until: 3 * 3600, events).isEmpty, "it may have been approved and still run")
+        #expect(asleep(until: 4 * 3600, events).count > 1760)
+    }
+
+    /// The workflow ends while the chat asks something. Claude Code still lists it when its last subagent stops, and says nothing
+    /// after that until the question is answered. Seen with 2.1.358.
+    @Test mutating func aWorkflowThatEndsDuringAQuestionDoesNotCountForever() {
+        share = 0.004
+        let events = [event("UserPromptSubmit", 0, .claude), event("SubagentStart", 2, .claude, by: "one"), event("SubagentStart", 2, .claude, by: "two"),
+                      event("PermissionRequest", 30, .claude), event("SubagentStop", 400, .claude, shells: 0, tasks: 1, by: "two"),
+                      event("SubagentStop", 440, .claude, shells: 0, tasks: 1, by: "one")]
+        let slept = asleep(until: 4 * 3600, events).filter { $0 > 440 }
+        #expect(slept.first.map { abs($0 - 440 - 3 * 3600) <= 4 } ?? false && slept.count > 1500)
+    }
+
     /// Its end says nothing new about a chat that has ended or whose request failed.
     @Test(arguments: ["SessionEnd", "ModelRequestFailed", "IdleReminder"]) mutating func aSubagentRevivesNothing(last: String) {
         let events = [event("UserPromptSubmit", 0, .claude), event(last, 10, .claude), event("SubagentStop", 20, .claude, shells: 0, tasks: 0, by: "one")]
