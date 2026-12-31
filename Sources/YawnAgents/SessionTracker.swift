@@ -36,6 +36,8 @@ struct SessionTracker {
     private var outputs: [pid_t: (time: TimeInterval?, seen: TimeInterval)] = [:]
     /// The same for `Command.steps`.
     private var steps: [pid_t: (count: UInt64, seen: TimeInterval)] = [:]
+    /// When each command was last seen with a connection.
+    private var connected: [pid_t: TimeInterval] = [:]
     /// Seconds awake at this look.
     private var now = 0.0
     private var lastBusy: [AgentKind: Moment] = [:]
@@ -527,7 +529,10 @@ struct SessionTracker {
             // quiet. Without hooks, nobody knows whether the agent waits for the command, so this second rule isn't used. If only
             // the events are missing, it was most likely forgotten more than a day ago, and Yawn was opened again since. In case
             // the agent waits for it after all, it gets the 3 hours of such a command.
-            let idle = command.isConnected ? 0 : min(quietTime(command.pid, busyServer), lastOutput, still)
+            // A script that fetches one page after the other has no connection in between, so one from the last 15 minutes counts
+            // too. With an hour, a forgotten program that looks for news now and then would hold the Mac without an end.
+            let isConnecting = connected[command.pid].map { now - $0 < 900 } ?? false
+            let idle = isConnecting ? 0 : min(quietTime(command.pid, busyServer), lastOutput, still)
             if silent == .infinity { return quiet < 3600 && (!isHooked || idle < 3 * 3600) }
             return min(silent, max(quiet, idle)) < 3600
         }
@@ -574,6 +579,7 @@ struct SessionTracker {
         }
         loads = next
         latest = latest.filter { started, _ in processes.contains { $0.started == started } }
+        connected = Dictionary(commands.compactMap { command in (command.isConnected ? now : connected[command.pid]).map { (command.pid, $0) } }, uniquingKeysWith: { $1 })
         outputs = Dictionary(commands.map { command in
             (command.pid, outputs[command.pid].flatMap { $0.time == command.output ? $0 : nil } ?? (command.output, now))
         }, uniquingKeysWith: { $1 })

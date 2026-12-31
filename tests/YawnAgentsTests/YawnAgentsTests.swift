@@ -473,6 +473,22 @@ extension SessionTracker {
         #expect(after(700, listens: true) { UInt64($0 / 30) } == .allowSleep(.agentsDone), "a forgotten server that writes a log")
     }
 
+    /// A script fetches one page after the other for two hours and is without a connection in between. Codex's commands print into a
+    /// pipe, which Yawn can't see.
+    @Test(arguments: AgentKind.main) func aCommandThatConnectsAgainAndAgainKeepsHolding(agent: AgentKind) {
+        let reply = event("Stop", 0, agent, shells: agent == .claude ? 1 : nil)
+        /// `every` is how many seconds after one connection the next one begins. Each lasts for 4 seconds.
+        func after(_ seconds: Double, every: Int) -> Decision {
+            var tracker = SessionTracker()
+            let sessions = tracker.watch([reply], for: seconds) { [process(agent, commands: [command(cpu: $0 * 0.003, isConnected: $0 < 7200 && Int($0) % every < 4)])] }
+            return decision(sessions, after: seconds)
+        }
+        #expect(after(7000, every: 60) == .hold(.agentsWorking), "between two pages")
+        #expect(after(8000, every: 60) == .hold(.agentsWorking), "less than 15 minutes from the last page")
+        #expect(after(8100, every: 60) == .allowSleep(.agentsDone))
+        #expect(after(5000, every: 3600) == .allowSleep(.agentsDone), "a forgotten program that looks for news once an hour")
+    }
+
     /// A subagent fails while the chat works on a message that was written ahead. Its events are left out then, and the chat isn't an older one.
     @Test func whatASubagentLeavesDoesNotMakeItsChatOld() {
         var tracker = SessionTracker(), stop = event("Stop", 0, tasks: 2), step = event("PostToolBatch", -100)
