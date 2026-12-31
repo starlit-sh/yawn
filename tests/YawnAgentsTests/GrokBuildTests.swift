@@ -412,6 +412,36 @@ private struct Box {
         #expect(box.states == [.working])
     }
 
+    /// `/deep-research` and other workflows go on without a turn. Stop doesn't list them, only their subagents say something.
+    @Test(arguments: [false, true]) func aWorkflowAfterTheReply(isInAFreshWindow: Bool) throws {
+        let box = try Box.connected(); defer { box.remove() }
+        let sub = #""subagentType": "explore""#
+        func step(_ chat: String = "sub") throws { try box.fire("PreToolUse", Self.tool + "," + sub, chat: chat, turn: "s") }
+        if !isInAFreshWindow { try box.fire("UserPromptSubmit"); try box.fire("Stop", Self.stop()); try box.pass(60) }
+        try step(); try step("sub-2")
+        #expect(box.states == [.working])
+        try box.pass(600); try step("sub-3"); try box.pass(600)
+        #expect(box.states == [.working], "20 minutes, with a step in the middle")
+        try box.pass(400)
+        #expect(box.states == [.waitingForUser], "15 minutes without a step")
+        #expect(box.look(runs: true).map(\.state) == [.working], "one of them runs a long command")
+        try step()
+        #expect(box.states == [.working])
+        // The result may bring a turn of its own.
+        try box.fire("UserPromptSubmit", turn: "2"); try box.fire("Stop", Self.stop(), turn: "2")
+        #expect(box.look().map(\.state) == [.waitingForUser] && box.waited < 10)
+    }
+
+    /// The subagents of one chat don't hold another one that is done, and nothing holds when both are.
+    @Test func subagentsOfTheOtherChat() throws {
+        let box = try Box.connected(); defer { box.remove() }
+        try box.fire("UserPromptSubmit", chat: "a"); try box.fire("UserPromptSubmit", chat: "b"); try box.fire("Stop", Self.stop(), chat: "b"); try box.pass(60)
+        try box.fire("PreToolUse", Self.tool + #", "subagentType": "explore""#, chat: "sub", turn: "s")
+        #expect(box.states == [.working, .waitingForUser])
+        try box.fire("Stop", Self.stop(), chat: "a")
+        #expect(box.states == [.waitingForUser, .waitingForUser])
+    }
+
     @Test func severalChatsAtOnce() throws {
         let box = try Box.connected(); defer { box.remove() }
         for chat in ["a", "b", "c"] { try box.fire("UserPromptSubmit", chat: chat) }

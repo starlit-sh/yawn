@@ -108,6 +108,8 @@ public struct GrokBuild: GrokPart {
     /// of its own that doesn't say whose it is. So its news counts for every chat of the same process that is at work, and it is
     /// never listed itself. `AgentLimits` end a turn whose end never comes. A minute after the end, Grok Build also says that it
     /// is idle. The app says less: neither that it asks something, nor what still runs, nor that it is idle.
+    /// A workflow such as `/deep-research` runs without a turn, and Stop doesn't list it (the guide inside Grok Build 2.0.31). Only
+    /// the steps of its subagents show it. So those that come after all turns count for the chat that ended last, or by themselves.
     static func sessions(_ events: [AgentEvent], _ clock: Clock, isRunning: (pid_t, TimeInterval) -> Bool = ProcessSnapshot.isRunning,
                          runsCommand: (_ pid: pid_t, _ since: TimeInterval, _ hard: Bool) -> Bool = { ProcessSnapshot.runsCommand($0, since: $1, hard: $2) }) -> [AgentSession] {
         let known = events.filter { $0.agent == .grok && $0.boot == clock.boot && clock.age(of: $0.moment) > -60 }
@@ -118,15 +120,24 @@ public struct GrokBuild: GrokPart {
                 $0.app == true && $0.prompted == true && $0.pid == one.pid && $0.started == one.started && ($0.event == "Works" || $0.awake > one.awake)
             }
         }
-        return known.filter { $0.by == nil && ["Works", "Asks", "Waits", "Ended"].contains($0.event) && !isHelper($0) }.compactMap { last in
-            let id = "grok-\(last.session)", isGone = last.pid.map { !isRunning($0, last.started ?? 0) } ?? false
-            let news = known.filter { ($0.by != nil || last.app == true && $0.event == "Works" && isHelper($0)) && $0.app == last.app && $0.pid == last.pid && $0.started == last.started }.map(\.awake).reduce(last.awake, max)
+        func isSameProgram(_ one: AgentEvent, _ other: AgentEvent) -> Bool { one.app == other.app && one.pid == other.pid && one.started == other.started }
+        let chats = known.filter { $0.by == nil && ["Works", "Asks", "Waits", "Ended"].contains($0.event) && !isHelper($0) }
+        let alone = known.filter { one in
+            one.by != nil && !chats.contains { isSameProgram($0, one) } && !known.contains { $0.by != nil && isSameProgram($0, one) && ($0.awake, $0.session) > (one.awake, one.session) }
+        }
+        return (chats + alone).compactMap { last in
+            let id = "grok-\(last.by == nil ? last.session : "\(last.pid ?? 0)")", isGone = last.pid.map { !isRunning($0, last.started ?? 0) } ?? false
+            let news = known.filter { ($0.by != nil || last.app == true && $0.event == "Works" && isHelper($0)) && isSameProgram($0, last) }.map(\.awake).reduce(last.awake, max)
             let age = clock.now.awake - news, goesOn = last.event == "Waits" && last.goesOn == true
+            // How a tool of the turn went may be told some seconds after its end. And another chat may have the subagents.
+            let hasWorkflow = last.event == "Waits" && !goesOn && news > last.awake + 10
+                && !chats.contains { isSameProgram($0, last) && ($0.awake > last.awake || ["Works", "Asks"].contains($0.event) || $0.goesOn == true) }
             func runs(since: TimeInterval) -> Bool { last.pid.map { runsCommand($0, since, age >= AgentLimits.longest) } ?? false }
             let works = switch last.event {
             case _ where isGone: false
             // What still runs after a reply. Grok Build doesn't say what it is, and it may have begun long ago.
             case "Waits" where goesOn: age < AgentLimits.longest || runs(since: 0)
+            case "Waits" where hasWorkflow: age < AgentLimits.patience || runs(since: last.awake)
             case "Works": age < AgentLimits.patience || runs(since: last.began ?? last.awake)
             // Nothing says that the user has allowed a command, but then it runs. Or a subagent goes on meanwhile.
             case "Asks": news > last.awake && age < AgentLimits.patience || runs(since: last.began ?? last.awake)
