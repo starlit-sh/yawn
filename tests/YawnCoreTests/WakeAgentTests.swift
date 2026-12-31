@@ -217,6 +217,7 @@ struct AgentAddingTests {
     }
 
     @Test func theFirstMessageFitsIntoALink() {
+        #expect(WakePlatform.chatgpt.chat.absoluteString == "https://chatgpt.com/dots", "a usual chat is not the Dot")
         #expect(WakePlatform.allCases.allSatisfy { ["https", "grokbot"].contains($0.chat.scheme) } && WakePlatform.trial.count < 1000)
         #expect(URLComponents(url: WakePlatform.grok.chat, resolvingAgainstBaseURL: false)?.queryItems == [URLQueryItem(name: "text", value: WakePlatform.trial)])
     }

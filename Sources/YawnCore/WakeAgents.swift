@@ -69,7 +69,7 @@ public enum WakePlatform: String, Codable, CaseIterable, Sendable {
     public var chat: URL {
         let text = switch self {
         case .claude: "https://claude.ai/duet"
-        case .chatgpt: "https://chatgpt.com/"
+        case .chatgpt: "https://chatgpt.com/dots"
         case .grok: "grokbot://app/v1/prompt?text=\(AgentRequest.encoded(Self.trial))"
         }
         return URL(string: text)!

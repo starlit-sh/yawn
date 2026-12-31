@@ -62,7 +62,8 @@ enum WakeAgentWords {
     static func trial(_ agent: WakePlatform) -> [String] {
         switch agent {
         case .claude: ["Paste the message Yawn copied and send it.", "Click \(always(agent))."]
-        case .chatgpt: ["Paste the message to your Dot and send it.", "If it asks, open Plugins in ChatGPT’s settings, then Wake Mac, and allow low-risk tools."]
+        // Not every account has that button.
+        case .chatgpt: ["Paste the message Yawn copied and send it.", "If it asks, choose \(always(agent)). Not there? In ChatGPT’s settings, open Plugins, then Wake Mac, and allow all tools."]
         case .grok: ["Send the message in the box. If there is none, paste the one Yawn copied.", "If it asks, choose \(always(agent))."]
         }
     }
