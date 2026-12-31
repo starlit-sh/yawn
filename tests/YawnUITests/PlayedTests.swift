@@ -173,6 +173,23 @@ import YawnCore
         play.window.close()
     }
 
+    /// Ten minutes weren't enough in the browser. The user may be typing there, or be in another app by now.
+    @Test(arguments: [false, true]) func aSignInThatTookTooLongTakesNothingAway(isInYawn: Bool) async throws {
+        let fake = AlwaysOnTests.fake(), play = Play(fake, quick)
+        play.host.front.isActive = { isInYawn }
+        play.host.front.screen = { [ScreenWindow(number: 7, pid: 1, frame: .zero)] }
+        play.flow.start(at: .alwaysOn)
+        try await settles(play)
+        fake.agentAdding = .steps(.chatgpt, address: "https://wake.example.com/mcp")
+        try await wait("small", play) { play.window.level == .floating && play.window.frame.width == SmallSetup.width }
+        let came = play.window.came
+        fake.agentAdding = .failed(.notFinished, .chatgpt)
+        try await wait("big again", play) { play.isBig }
+        try await settles(play)
+        #expect((play.window.came > came) == isInYawn && play.window.isBehind != isInYawn)
+        play.window.close()
+    }
+
     /// Yawn may not be the active app yet when the button does its work.
     @Test func backFromTheFirstMessageStaysInFront() async throws {
         let fake = AlwaysOnTests.fake(.added(.claude), [.claude]), play = Play(fake, quick)

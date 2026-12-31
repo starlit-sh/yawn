@@ -101,7 +101,8 @@ import YawnCore
         case airDrop
     }
     private(set) var sentTo: Elsewhere?
-    /// The user never sent the first message, and nobody waits for it any more. Yawn has nothing to say then.
+    /// The user never sent the first message, or took too long to connect in the browser. They may be in another app by now, so that
+    /// one stays in front. "Open Yawn" in the browser and the menu still bring Yawn back.
     @ObservationIgnored private(set) var endedQuietly = false
     @ObservationIgnored private var wentBack = false
     /// Told about changes that VoiceOver should read out.
@@ -798,7 +799,11 @@ import YawnCore
             if isConnected(agent) || gone.contains(agent) { chosen.remove(agent) } else if !waiting.isEmpty { stopped = agent }
             if stopped == nil { current = nil }
         }
-        if case .trying = before, adding == .closed, !wentBack { endedQuietly = true } else { endedQuietly = false }
+        endedQuietly = switch (before, adding) {
+        case (.trying, .closed): !wentBack
+        case (.steps, .failed(.notFinished, _)): true
+        default: false
+        }
         wentBack = false
         sentTo = switch adding {
         case .steps(let agent, _): .cloud(agent)
