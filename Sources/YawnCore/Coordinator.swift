@@ -494,6 +494,8 @@ public struct SystemClock: TimeKeeping {
             // After a release, a new wake may start a new hold, even if a safety limit caused the release.
             sleptAnyway = nil
             if !held { stopped = nil; gaveUp = false }
+        } else if last?.at == date, !held {
+            stopped = nil       // the news that the limit is over may have come after the first event
         }
         sleepIfRefused()
         act()

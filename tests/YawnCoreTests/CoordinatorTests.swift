@@ -3138,6 +3138,21 @@ private extension World {
         #expect(await wake(w, agent()) == false && w.blocker.count(.block) == 0)
     }
 
+    /// While the Mac slept, it cooled down or was charged. The news of that may come after the wake.
+    @Test(arguments: [true, false]) func aLimitThatEndedInSleepDoesNotRefuseTheWake(hot: Bool) async {
+        let w = await world()
+        await w.agent(.working)
+        w.change { $0.onBattery = true; if hot { $0.heat = .critical } else { $0.batteryPercent = 5 } }
+        await w.wait(60)
+        #expect(w.yawn.status.decision == .allowSleep(hot ? .heat : .batteryFloor) && w.blocker.count(.sleep) == 1)
+        await w.agent(nil)
+        w.clock.nap(3600)
+        let now = MacState(lidClosedSince: w.mac.lidClosedSince, onBattery: true, batteryPercent: 80, heat: .normal)
+        w.sensors.fresh.withLock { $0 = now }
+        #expect(await wake(w, agent()) == true)
+        #expect(w.yawn.status.decision == .hold(.agentWoke))
+    }
+
     /// Setup must not take an agent for the iPhone, and the iPhone must not miss a notice because of one.
     @Test func changesNothingAboutTheIPhone() async throws {
         let w = await world()
