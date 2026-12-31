@@ -213,7 +213,8 @@ public struct SystemClock: TimeKeeping {
     /// sleep must not stay awake in a bag because an agent never finished. Yawn holds it again once the lid is opened,
     /// the screen turns on or the iPhone is used, or for new work after the old work has ended.
     @ObservationIgnored private var sleptAnyway: Double?
-    /// When Yawn last asked macOS to sleep, and how long the Mac had slept until then. Nil again once a hold works.
+    /// When Yawn or the closing lid last asked macOS to sleep, and how long the Mac had slept until then. Nil again once
+    /// a hold works.
     @ObservationIgnored private var askedToSleep: (at: Double, asleep: Double)?
     /// Before this, the Mac may still fall asleep although it is held awake.
     @ObservationIgnored private var sureAt = -Double.infinity
@@ -434,11 +435,14 @@ public struct SystemClock: TimeKeeping {
             || old?.screenOnSince != new.screenOnSince { gaveUp = false }
         // The helper can hold the Mac again, and it is no longer true that the battery is too low.
         if let old, old.batteryPercent <= Self.empty, new.batteryPercent > Self.empty { gaveUp = false; problems[.hold] = nil }
-        if let old, old.lidClosedSince == nil, new.lidClosedSince != nil, !held, case .allowSleep(let reason) = refresh() {
+        if let old, old.lidClosedSince == nil, new.lidClosedSince != nil, !held {
             // macOS puts the Mac to sleep by itself when the lid closes. If the lid closed just before
             // the hold ended, Yawn has to ask for it.
-            sleeps(because: reason, at: clock.now)
-            if let releasedAt, clock.steady - releasedAt < 5 { fallAsleep() }
+            askedToSleep = (clock.steady, clock.timeAsleep)
+            if case .allowSleep(let reason) = refresh() {
+                sleeps(because: reason, at: clock.now)
+                if let releasedAt, clock.steady - releasedAt < 5 { fallAsleep() }
+            }
         }
         act()
     }
@@ -577,7 +581,7 @@ public struct SystemClock: TimeKeeping {
                 // the hold, so nobody chose that sleep.
                 if let limit = whyHoldingFailed() { sleeps(because: limit, at: clock.now + lastCheck - clock.steady, asleep: asleepAtLastCheck) }
                 // If the hold may have come too late to stop this sleep, nobody chose the sleep, and the hold goes on.
-                else if heldAlone.map({ awake - $0 >= Self.timeToBeSure }) ?? true { sleptAnyway = lastCheck }
+                else if heldAlone.map({ awake - $0 >= Self.timeToFallAsleep }) ?? true { sleptAnyway = lastCheck }
                 midHold = false
             }
             // With the lid open, nothing else notes this sleep. The menu would still show

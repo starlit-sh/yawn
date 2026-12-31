@@ -727,7 +727,7 @@ private struct FakeSensors: MacSensing {
     @Test func withoutSetupEveryPressSaysThatTheMacIsAwake() async throws {
         let w = await World(), ask = try #require(w.phone.ask)
         w.yawn.madeWakeMac()
-        await w.lid(closed: true)
+        await w.lid(closed: true); await w.wait(60)
         for waits in [false, false, true, true] {
             w.yawn.setupWaitsForPress = { waits }
             await w.wait(1)
@@ -925,7 +925,47 @@ private struct FakeSensors: MacSensing {
         #expect(w.yawn.status.decision == .hold(.agentsWorking) && w.blocker.calls.last == .block)
     }
 
-    /// Only a press right after Yawn sent the Mac to sleep waits. No time passes in any of these.
+    /// The lid sends the Mac to sleep too, without Yawn. Somebody closes it and taps Wake Mac or opens Claude right after.
+    @Test(arguments: [0, 10, 30], [false, true]) func aPressRightAfterTheLidWasClosed(after seconds: Int, tooLate: Bool) async {
+        let w = await World()
+        await w.lid(closed: true)
+        if seconds > 0 { await w.wait(seconds) }
+        let press = await Press(w)
+        #expect(w.blocker.calls == [.block] && press.reply == nil, "it holds at once, but nobody can say yet whether that was in time")
+        if tooLate {
+            await w.wait(2)
+            #expect(press.reply == nil)
+            w.blocker.calls = []
+            w.clock.nap(300); await w.settle()
+            #expect(press.reply?.awake == true && w.blocker.calls.last == .block, "awake again, and only now it says so")
+        } else {
+            await w.wait(5)
+            #expect(press.reply?.awake == true && w.blocker.count(.sleep) == 0)
+        }
+    }
+
+    /// macOS waits for slow apps, so the sleep can begin long after a hold that came too late. macOS refuses a Sleep that is chosen
+    /// during a hold, so nobody chose this one, and the hold goes on at the next wake.
+    @Test(arguments: [2, 7, 17, 35], ["lid", "asked", "agent"]) func aSleepThatBeginsLongAfterTheHold(after seconds: Int, why: String) async {
+        let w = await World()
+        if why != "lid" {
+            w.blocker.ignoresSleep = true
+            await w.workWithLidClosed()
+            await w.agent(nil); await w.wait(5)
+        } else { await w.lid(closed: true) }
+        await w.wait(3)
+        if why == "agent" { await w.agent(.working) } else { await w.pressWake() }
+        #expect(w.blocker.calls.last == .block)
+        await w.wait(seconds)
+        w.clock.nap(400)
+        w.change { $0.batteryPercent -= 1 }
+        await w.settle()
+        #expect(w.yawn.status.decision == .hold(why == "agent" ? .agentsWorking : .phoneInUse) && w.blocker.calls.last == .block)
+        await w.wait(100)
+        #expect(w.blocker.count(.sleep) == (why == "lid" ? 0 : 1))
+    }
+
+    /// Only a press right after Yawn or the lid sent the Mac to sleep waits. No time passes in any of these.
     @Test(arguments: ["asleep", "agent works", "agent works, lid open", "lid open", "never asked", "long ago", "lid opened"])
     func everyOtherPressIsAnsweredAtOnce(when: String) async {
         let w = await World()
@@ -933,7 +973,7 @@ private struct FakeSensors: MacSensing {
         case "asleep": await w.workWithLidClosed(); await w.agent(nil); await w.wait(5)
         case "agent works": await w.workWithLidClosed()
         case "agent works, lid open": await w.agent(.working)
-        case "never asked": await w.lid(closed: true)
+        case "never asked": await w.lid(closed: true); await w.wait(60)
         case "long ago", "lid opened":
             w.blocker.ignoresSleep = true
             await w.workWithLidClosed()
@@ -3026,7 +3066,7 @@ private extension World {
         let w = await World()
         w.yawn.settings.wakesFromPhone = phone
         w.yawn.hasWakeAgents = true
-        if closed { await w.lid(closed: true) }
+        if closed { await w.lid(closed: true); await w.wait(60) }
         return w
     }
     private func wake(_ w: World, _ agent: WakeAgent, at date: Date? = nil) async -> Bool? {
