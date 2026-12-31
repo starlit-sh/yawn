@@ -68,13 +68,13 @@ private let serverTakesAgents = FileManager.default.fileExists(atPath: URL(fileP
     private static func form(_ fields: [(String, String)]) -> String { fields.map { "\($0)=\(AgentRequest.encoded($1))" }.joined(separator: "&") }
 
     /// Up to the click on "Open Yawn".
-    private func request(_ platform: WakePlatform) async throws -> AgentRequest {
-        let back = platform.returnAddresses[0]
+    private func request(_ platform: WakePlatform, back: String? = nil, connector: String? = nil) async throws -> AgentRequest {
+        let back = back ?? platform.returnAddresses[0]
         let registered = try await Self.fetch(relay.plain.appending(path: "register"), #"{"redirect_uris":["\#(back)"]}"#, ["Content-Type": "application/json"])
         #expect(registered.status == 201)
         let challenge = Data(SHA256.hash(data: Data(verifier.utf8))).base64EncodedString().replacing("+", with: "-").replacing("/", with: "_").replacing("=", with: "")
         let query = Self.form([("response_type", "code"), ("client_id", try #require(registered.json["client_id"] as? String)), ("redirect_uri", back), ("state", "a b&c"),
-                               ("code_challenge", challenge), ("code_challenge_method", "S256"), ("resource", relay.plain.absoluteString + "/mcp")])
+                               ("code_challenge", challenge), ("code_challenge_method", "S256"), ("resource", connector ?? relay.plain.absoluteString + "/mcp")])
         let page = try await Self.fetch(URL(string: relay.plain.absoluteString + "/authorize?" + query)!)
         let found = try #require(page.text.firstMatch(of: /href="([^"]+)"/)).1.replacing("&#38;", with: "&")
         return try AgentRequest.read(#require(URL(string: String(found))), server: relay.plain, picked: platform).get()
@@ -86,11 +86,12 @@ private let serverTakesAgents = FileManager.default.fileExists(atPath: URL(fileP
     }
 
     /// What the platform gets when the browser opens its return address.
-    private func signIn(_ platform: WakePlatform, on mac: PhoneLink? = nil) async throws -> (key: String, refresh: String, code: String, request: AgentRequest) {
-        let request = try await request(platform), opened = OSAllocatedUnfairLock<URL?>(initialState: nil), link = mac ?? link
+    private func signIn(_ platform: WakePlatform, on mac: PhoneLink? = nil, back: String? = nil, connector: String? = nil) async throws -> (key: String, refresh: String, code: String, request: AgentRequest) {
+        let request = try await request(platform, back: back, connector: connector), opened = OSAllocatedUnfairLock<URL?>(initialState: nil), link = mac ?? link
         let adding = Task { try await link.add(request) { url in opened.withLock { $0 = url }; return true } }
         try await until("the browser") { opened.withLock { $0 } != nil }
         let back = try #require(opened.withLock { $0 }), items = try #require(URLComponents(url: back, resolvingAgainstBaseURL: false)?.queryItems)
+        #expect(back.absoluteString.hasPrefix(request.returnAddress + "?code="))
         #expect(items.first { $0.name == "state" }?.value == "a b&c" && items.first { $0.name == "iss" }?.value == relay.plain.absoluteString)
         let code = try #require(items.first { $0.name == "code" }?.value)
         // A code that Yawn never gave out does no harm.
@@ -140,6 +141,18 @@ private let serverTakesAgents = FileManager.default.fileExists(atPath: URL(fileP
         #expect(try await renew(agent.refresh).json["error"] as? String == "invalid_grant")
         #expect(wakes.withLock { $0.count } == 2)
         #expect(try await relay.send("wake", #require(store.saved)).status == 200)
+    }
+
+    /// ChatGPT has two return addresses.
+    @Test(arguments: ["https://chatgpt.com/connector_platform_oauth_redirect", "https://chatgpt.com/connector/oauth/KN_DKHFAYhYX"]) func chatGPTConnectsWakesAndRenews(back: String) async throws {
+        try await start()
+        let address = try await link.prepareForAgents(), agent = try await signIn(.chatgpt, back: back, connector: address)
+        #expect(agent.request.returnAddress == back)
+        #expect(try await call(agent.key) == Self.awake)
+        let renewed = try await renew(agent.refresh)
+        #expect(renewed.status == 200)
+        #expect(try await call(#require(renewed.json["access_token"] as? String)) == Self.awake)
+        try await until("told") { wakes.withLock { $0 } == [.chatgpt, .chatgpt] }
     }
 
     @Test func aUsedOrWrongCodeGivesNoKey() async throws {

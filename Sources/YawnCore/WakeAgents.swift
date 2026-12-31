@@ -79,7 +79,7 @@ public enum WakePlatform: String, Codable, CaseIterable, Sendable {
         "Add this custom MCP server by URL and name it Wake Mac: \(address) It uses OAuth, so show me the button to connect it. \(hint)"
     }
 
-    /// The only addresses that ever get a code. The server has the same list, but this one is what protects the Mac.
+    /// The only addresses that ever get a code, together with `isReturn`. The server has the same rules, but these are the ones that protect the Mac.
     public var returnAddresses: [String] {
         switch self {
         case .claude: ["https://claude.ai/api/mcp/auth_callback"]
@@ -87,6 +87,17 @@ public enum WakePlatform: String, Codable, CaseIterable, Sendable {
         case .grok: ["https://www.cursor.com/agents/mcp/oauth/callback", "https://www.cursor.com/bot/mcp/oauth/callback",
                      "https://grok.com/connectors-oauth-exchange-code/"]
         }
+    }
+
+    /// Whether a code may go to this address. ChatGPT has a second one, with an ID for each connector. By its guide, it uses that
+    /// one only for servers that don't put `iss` into each answer, but one maker whose server does so got it too.
+    ///
+    /// Byte by byte, because for Swift two texts can be the same with different bytes.
+    public func isReturn(_ address: String) -> Bool {
+        if returnAddresses.contains(where: { $0.utf8.elementsEqual(address.utf8) }) { return true }
+        let start = "https://chatgpt.com/connector/oauth/".utf8, id = address.utf8.dropFirst(start.count)
+        let letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-".utf8
+        return self == .chatgpt && address.utf8.starts(with: start) && (1...64).contains(id.count) && id.allSatisfy(letters.contains)
     }
 }
 
@@ -152,7 +163,8 @@ public struct AgentRequest: Equatable, Sendable {
         // Byte by byte, because for Swift two texts can be the same with different bytes.
         func same(_ a: String, _ b: String) -> Bool { a.utf8.elementsEqual(b.utf8) }
         func isPrintable(_ text: String, upTo most: Int) -> Bool { (1...most).contains(text.utf8.count) && text.utf8.allSatisfy { (0x20...0x7E).contains($0) } }
-        guard let returnAddress = picked.returnAddresses.first(where: { same($0, values["return"]!) }) else { return .failure(.ignored) }
+        let returnAddress = values["return"]!
+        guard picked.isReturn(returnAddress) else { return .failure(.ignored) }
         let own = Self.text(of: server), client = values["client"]!, state = values["state"]!, challenge = values["challenge"]!
         guard same(values["server"]!, own) else { return .failure(.otherServer) }
         guard isPrintable(client, upTo: 512), isPrintable(state, upTo: 2048), isPrintable(challenge, upTo: 43),

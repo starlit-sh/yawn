@@ -80,6 +80,26 @@ struct AgentLinkCheckTests {
         }
     }
 
+    /// The same addresses as in the server's tests.
+    @Test func chatGPTMayNameItsConnectorInTheAddress() throws {
+        let all = try #require(vectors["chatgptReturns"] as? [String: [String]]), right = try #require(all["right"]), wrong = try #require(all["wrong"])
+        #expect(right.count >= 5 && wrong.count >= 25)
+        for address in right {
+            let request = try AgentRequest.read(with("return", AgentRequest.encoded(address)), server: server, picked: .chatgpt).get()
+            #expect(request.returnAddress == address)
+            #expect(request.allowed(code: "yawn1c.x").absoluteString == address + "?code=yawn1c.x&state=b&iss=https%3A%2F%2Fwake.example.com", "the code goes there and nowhere else")
+            #expect(request.refused.absoluteString.hasPrefix(address + "?error=access_denied&"))
+            #expect([WakePlatform.claude, .grok].allSatisfy { fault(with("return", AgentRequest.encoded(address)), $0) == .ignored })
+        }
+        for address in wrong {
+            let encoded = address.utf8.map { String(format: "%%%02X", $0) }.joined()
+            for agent in WakePlatform.allCases {
+                #expect(!agent.isReturn(address), "\(address.debugDescription)")
+                #expect(fault(with("return", encoded), agent) == .ignored, "\(address.debugDescription)")
+            }
+        }
+    }
+
     /// Nobody wants to type all of this.
     @Test func bringsEverythingToTheAgentsPage() {
         let address = "https://wake.example.com/mcp"
