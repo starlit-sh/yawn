@@ -59,4 +59,6 @@ It never gets your chats, code or passwords. The details are in [docs/relay-prot
 
 ## Your chats
 
+Your agents tell Yawn what they're doing by running [a small program of Yawn's](Sources/YawnHook/main.swift). What they hand it can contain prompts, commands and answers. It saves none of that text and sends nothing. On your Mac it saves what happened and when, with IDs and process numbers. If Claude Code uses subagents, it also saves the path of the chat's folder, and the name of your project is in that path.
+
 Yawn doesn't open Claude Code's chat files. Of a chat, it only opens the small status file of each subagent, to see whether that subagent was stopped, is finished, or works in the background.
