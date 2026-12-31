@@ -25,7 +25,7 @@ public struct AgentFinder: Sendable {
 
     /// Where installers and package managers put commands. A menu bar app doesn't get the Terminal's PATH.
     private static let places = [
-        "~/.local/bin", "~/bin", "~/.claude/local",                                  // the agents' own installers, and an older one of Claude Code
+        "~/.local/bin", "~/bin", "~/.claude/local", "~/.gemini/bin",                 // the agents' own installers, an older one of Claude Code, Antigravity's extension
         "/opt/homebrew/bin", "/usr/local/bin", "/opt/local/bin",                     // Homebrew, npm, MacPorts
         "~/.npm-global/bin", "~/.npm-packages/bin", "~/.npm/bin", "~/n/bin",         // npm, if the user gave it a folder of its own
         "~/.bun/bin", "~/.cache/.bun/bin", "~/Library/pnpm", "~/Library/pnpm/bin", "~/.local/share/pnpm",

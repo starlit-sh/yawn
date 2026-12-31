@@ -250,7 +250,8 @@ extension Process {
         #expect(AgentKind.main == [.claude, .codex], "setup and the pop-ups only know these")
     }
 
-    @Test func isOnlyFoundWhereItIs() throws {
+    /// Its extension for VS Code puts `agy` into a folder of its own (antigravity.google/docs/ide/extensions/vscode).
+    @Test(arguments: [".local/bin/agy", ".gemini/bin/agy"]) func isOnlyFoundWhereItIs(place: String) throws {
         let box = try Box(); defer { box.remove() }
         let app = box.root.appending(path: "Applications/Antigravity.app")
         func finder(_ id: String? = nil) -> AgentFinder {
@@ -260,7 +261,7 @@ extension Process {
         try FileManager.default.createDirectory(at: app, withIntermediateDirectories: true)
         #expect(finder("com.google.antigravity").hasAntigravity && finder("com.google.antigravity-ide").hasAntigravity)
         #expect(!finder("com.google.chrome").hasAntigravity)
-        let command = box.root.appending(path: ".local/bin/agy")
+        let command = box.root.appending(path: place)
         try FileManager.default.createDirectory(at: command.deletingLastPathComponent(), withIntermediateDirectories: true)
         #expect(FileManager.default.createFile(atPath: command.path, contents: Data(), attributes: [.posixPermissions: 0o755]))
         #expect(finder().hasAntigravity && finder().installed().isEmpty)
