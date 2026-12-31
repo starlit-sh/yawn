@@ -93,6 +93,10 @@ test("search engines and shared links get the page's own words", async () => {
   assert.deepEqual([file.readUInt32BE(16), file.readUInt32BE(20)], [1200, 630]);
   assert.ok(file.length < 1_000_000);
 });
+test("the page names the chip that the install script asks for", async () => {
+  assert.match(fs.readFileSync(path.join(site, "public/install"), "utf8"), /It needs a Mac with Apple silicon \(M1 or newer\)/);
+  assert.match(await page(), /M1 chip or newer/);
+});
 test("an agent has a sticker, a logo and a name, or none of them", async () => {
   const html = await page(), list = works(html), names = Object.fromEntries(list);
   for (const id of ["claude", "codex", "grokbuild", "antigravity"]) assert.ok(names[id], id);
