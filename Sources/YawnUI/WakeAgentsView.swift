@@ -54,12 +54,16 @@ enum WakeAgentWords {
     static func open(_ agent: WakePlatform) -> String { "Open \(home(agent))" }
     static func goOn(_ agent: WakePlatform) -> String { "Go on in \(home(agent))" }
 
+    /// The button there that lets the agent wake the Mac without asking each time. Duet shows it after the first wake,
+    /// the others ask before it.
+    static func always(_ agent: WakePlatform) -> String { agent == .claude ? "Add rule" : "Always allow" }
+
     /// The first message.
     static func trial(_ agent: WakePlatform) -> [String] {
         switch agent {
-        case .claude: ["Paste the message to Duet and send it.", "If it asks, always allow Wake Mac."]
+        case .claude: ["Paste the message Yawn copied and send it.", "Click \(always(agent))."]
         case .chatgpt: ["Paste the message to your Dot and send it.", "If it asks, open Plugins in ChatGPT’s settings, then Wake Mac, and allow low-risk tools."]
-        case .grok: ["Send the message that’s in the box. If there is none, paste it to your Bot.", "If it asks, choose Always allow."]
+        case .grok: ["Send the message in the box. If there is none, paste the one Yawn copied.", "If it asks, choose \(always(agent))."]
         }
     }
 
@@ -74,7 +78,12 @@ enum WakeAgentWords {
     static func canWake(_ agent: WakePlatform) -> String { "\(agent.agent) can wake this Mac" }
     /// Otherwise the question may come at night, when nobody can answer it.
     static func permission(_ agent: WakePlatform) -> String {
-        "\(agent.agent) may ask for permission the first time. Allow it now, so that it also works while you’re away."
+        let asks = switch agent {
+        case .claude: "Duet still asks"
+        case .chatgpt: "Your Dot may ask"
+        case .grok: "Grok Bot may ask"
+        }
+        return "\(asks) before it wakes your Mac. Turn that off so it works while you’re away."
     }
     static func woke(_ agent: WakePlatform) -> String { "\(agent.agent) woke this Mac" }
     /// The Mac was awake for this. If the network doesn't let anybody wake it from sleep, that matters more.

@@ -212,7 +212,7 @@ struct Lines: View {
         return fits && better.count == usual.count ? better.map { $0.replacing("\u{A0}", with: " ") } : usual
     }
 
-    private static let names = ["Claude Code", "Wake Mac", "Add Shortcut", "Always Allow"]
+    private static let names = ["Claude Code", "Wake Mac", "Add Shortcut", "Always Allow", "Always allow", "Add rule"]
 
     private static func broken(_ text: String, _ font: NSFont, _ tracking: Double, _ width: Double) -> [String] {
         let words = text.split(separator: " ").map(String.init)
