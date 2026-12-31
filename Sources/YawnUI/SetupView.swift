@@ -549,6 +549,7 @@ struct SetupView: View {
         case .claude: "https://claude.com/product/claude-code"
         case .codex: "https://openai.com/codex"
         case .grok: "https://grok.com/product/download#build"
+        case .grokBot: "https://grok.com/product/bot"
         case .antigravity: "https://antigravity.google/download"
         case .opencode: "https://opencode.ai/download"
         }

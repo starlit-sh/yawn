@@ -350,6 +350,13 @@ private struct FakeSensors: MacSensing {
         await w.settle()
         #expect(w.yawn.status.workingAgents == [.claude, .opencode])
         #expect(await told() == [.claude])
+        // No Wake Mac has a sentence for Grok Bot.
+        for others in [[], [AgentKind.grok, .opencode], [.codex]] {
+            w.agents.input.yield((others + [.grokBot]).map { AgentSession(id: "\($0)", agent: $0, state: .working, since: w.clock.now) })
+            await w.settle()
+            #expect(w.yawn.status.workingAgents == others + [.grokBot])
+            #expect(await told() == (others.isEmpty ? [.grokBot] : others))
+        }
     }
 
     /// Wake Mac finds its sentence by the names in exactly this order.

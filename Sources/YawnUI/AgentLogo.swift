@@ -77,6 +77,7 @@ enum AgentLogo {
         case .claude: fill(claude, orange, size * 1.04)
         case .codex: fill(chatGPT, .black, size)
         case .grok: fill(grokBuild, .black, size * 0.98)
+        case .grokBot: draw(Cloud.grokBot, in: c, size: size)
         case .antigravity:
             guard let antigravity else { return }
             let height = size * antigravity.size.height / antigravity.size.width

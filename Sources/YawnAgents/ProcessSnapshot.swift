@@ -41,7 +41,7 @@ struct AgentProcess: Equatable {
     /// - `doorman` doesn't work itself. `claude remote-control` waits for the user's phone and starts a program of its own for
     ///   each chat. So does `claude daemon`, which keeps running after `claude --bg`. `claude agents` only shows a list of those
     ///   chats. All three keep asking for news, which takes enough CPU to look like work.
-    /// - `hand` runs commands for ChatGPT while it works in the cloud. No events come from that.
+    /// - `hand` runs commands for ChatGPT or Grok Bot while they work in the cloud. No events come from that.
     /// Other programs of the agents may also stay open without a chat: MCP servers, sign-in, lists of old chats, Codex's servers.
     /// They only wait, and stay below `busyAgent` even on slow cores.
     enum Role { case worker, server, window, doorman, hand }
@@ -66,6 +66,9 @@ enum ProcessSnapshot {
                 agents.append(AgentProcess(agent: agent, pid: pid, parent: parent, started: started, cpu: cpu(of: pid),
                                            drew: agent == .claude ? drew(pid) : nil, role: agent == .codex ? codexRole(pid) : claudeRole(pid),
                                            hasOwnSettings: withArguments(of: pid) { hasOwnSettings(path, in: $0) } ?? false))
+            } else if isGrokBot(path) {
+                // The app's windows are busy without any work, so its CPU seconds stay out of this.
+                agents.append(AgentProcess(agent: .grokBot, pid: pid, parent: parent, started: started, role: .hand))
             }
         }
         let known = Set(agents.map(\.pid)), now = Clock.read().now.awake
@@ -83,9 +86,10 @@ enum ProcessSnapshot {
                 // agent's session. A child that is less than a second old is most likely a hook, not a command.
                 guard getsid(child) == child, !known.contains(child), let started = started(child), now - started > 1,
                       // Claude Code keeps Git's file watcher running, which looks just like a command.
-                      !hasArgument("fsmonitor--daemon", child) else { continue }
+                      !hasArgument("fsmonitor--daemon", child),
+                      agents[i].agent != .grokBot || isGrokBotCommand(path(of: child), child) else { continue }
                 var command = command(child, started)
-                if agents[i].role == .hand, isPart(path(of: child), ofAppWith: path(of: agents[i].pid)) {
+                if agents[i].agent == .codex, agents[i].role == .hand, isPart(path(of: child), ofAppWith: path(of: agents[i].pid)) {
                     command.isHelper = true
                     command.steps &+= ended(agents[i].pid)
                 }
@@ -189,6 +193,16 @@ enum ProcessSnapshot {
 
     /// Its app, which updates may leave with the old name, and the program that works on this Mac for a chat in the cloud.
     static func isGrokApp(_ path: String) -> Bool { ["/Grok Build.app/", "/Cursor.app/", "/cursor-agent/"].contains(where: path.contains) }
+
+    /// Any part of Grok Bot's app. Which one runs the commands has changed before.
+    static func isGrokBot(_ path: String) -> Bool { path.contains("/Grok Bot.app/") && !path.hasSuffix("/cursorsandbox") }
+
+    /// Whether what Grok Bot's app started is a command. Each gets a shell of its own, which ends with it. The app starts its helper and
+    /// the user's MCP servers in the same way, but those only wait. It has a program that keeps a shell in a sandbox, and MCP servers too.
+    /// `COMMAND_EXIT_CODE` is in the script that the app gives to every shell for a command.
+    static func isGrokBotCommand(_ path: String, _ pid: pid_t) -> Bool {
+        ["/zsh", "/bash", "/sh"].contains(where: path.hasSuffix) || path.hasSuffix("/cursorsandbox") && hasArgument("COMMAND_EXIT_CODE", pid)
+    }
 
     private static func path(of pid: pid_t) -> String {
         var buffer = [UInt8](repeating: 0, count: 4 * Int(MAXPATHLEN))

@@ -85,7 +85,7 @@ import YawnCore
     }
 
     /// Every sign can be read and drawn, also the picture that make-app.sh copies.
-    @Test(arguments: AgentKind.allCases) func everyAgentHasItsSign(agent: AgentKind) throws {
+    @Test(arguments: AgentKind.allCases + [.grokBot]) func everyAgentHasItsSign(agent: AgentKind) throws {
         let view = Canvas { context, _ in AgentLogo.draw(agent, in: context.at(60, 60), size: 90) }.frame(width: 120, height: 120).background(.white)
         let image = NSBitmapImageRep(cgImage: try #require(ImageRenderer(content: view).cgImage))
         let inked = (0..<120).flatMap { x in (0..<120).map { (x, $0) } }.filter { x, y in

@@ -32,6 +32,8 @@ import YawnCore
         #expect(AgentKind.allCases.names() == "Claude Code, Codex, Grok Build, Antigravity and OpenCode")
     }
 
+    @Test func grokBotIsNotConnected() { #expect(!(AgentKind.allCases + AgentKind.offered).contains(.grokBot)) }
+
     /// Setup finds an agent's step by its name.
     @Test func everyAgentHasAStep() {
         #expect(AgentKind.allCases.allSatisfy { SetupStep($0).agent == $0 } && SetupStep.keepAwake.agent == nil && SetupStep.phone.agent == nil)

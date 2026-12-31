@@ -182,7 +182,7 @@ struct SetupScene: View {
         switch agent {
         case .claude: (.claudeX, .claudeY, .claudeCord)
         case .codex: (.codexX, .codexY, .codexCord)
-        case .grok: (.grokX, .grokY, .grokCord)
+        case .grok, .grokBot: (.grokX, .grokY, .grokCord)
         case .antigravity: (.antigravityX, .antigravityY, .antigravityCord)
         case .opencode: (.opencodeX, .opencodeY, .opencodeCord)
         }

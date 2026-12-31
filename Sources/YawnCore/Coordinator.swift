@@ -571,10 +571,10 @@ public struct SystemClock: TimeKeeping {
         let decision = refresh()
         // An older Wake Mac has no words for the newer agents, so it only hears of one if nothing else works. It then says nothing about
         // agents, rather than that none is working.
-        // It knows each sentence by the names in the order of the alphabet.
-        let named = status.workingAgents.filter(AgentKind.main.contains)
+        // No Wake Mac has a word for Grok Bot. It knows each sentence by the names in the order of the alphabet.
+        let named = status.workingAgents.filter(AgentKind.main.contains), newer = status.workingAgents.filter(AgentKind.newer.contains)
         var reply = PhoneReply(battery: status.mac.batteryPercent, charging: !status.mac.onBattery,
-                               agents: (named.isEmpty ? status.workingAgents : named).sorted { $0.rawValue < $1.rawValue }, lastSleep: saved.lastSleep)
+                               agents: (!named.isEmpty ? named : !newer.isEmpty ? newer : status.workingAgents).sorted { $0.rawValue < $1.rawValue }, lastSleep: saved.lastSleep)
         // A wake request may wake an open Mac for only a few seconds. If somebody is using
         // the Mac, it stays awake by itself.
         reply.awake = isInUse || (decision.isHold && held && failingSince == nil)
@@ -666,7 +666,7 @@ public struct SystemClock: TimeKeeping {
             }
         }
         let shown = nobodyHasToReply ? .hold(.plannedRun) : decision
-        let working = AgentKind.allCases.filter { kind in
+        let working = (AgentKind.allCases + [.grokBot]).filter { kind in
             sessions.contains { $0.agent == kind && $0.isBusy }
         }
         var new = YawnStatus(decision: shown, workingAgents: working, mac: mac ?? status.mac, lastSleep: saved.lastSleep,
@@ -1003,7 +1003,7 @@ public struct SystemClock: TimeKeeping {
     /// words from Yawn's code and numbers: no chat, no folder, no name.
     private func note() {
         guard !quitting, mac != nil || status.problem != nil else { return }
-        let agents = AgentKind.allCases.compactMap { kind -> String? in
+        let agents = (AgentKind.allCases + [.grokBot]).compactMap { kind -> String? in
             let busy = sessions.filter { $0.agent == kind && $0.isBusy }
             if busy.isEmpty { return nil }
             // Only the strongest sign that the agent is busy goes into the log.

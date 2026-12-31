@@ -4,11 +4,15 @@ import Foundation
 
 public enum AgentKind: String, Codable, CaseIterable, Sendable {
     case claude, codex, grok, antigravity, opencode
+    /// Works in the cloud and only runs commands on this Mac. Yawn finds those by itself, so there is nothing to connect.
+    case grokBot
 
     /// The two that Yawn began with. Most of what watches them is only about these.
     public static let main: [AgentKind] = [.claude, .codex]
     /// Each of these has a type of its own that connects it, see `AgentConnecting`.
     public static let newer: [AgentKind] = [.grok, .antigravity, .opencode]
+    /// All that can be connected, so not Grok Bot.
+    public static let allCases = main + newer
     /// The agents that Yawn connects, in the order setup shows them. Without its line, an agent isn't connected and appears nowhere.
     public static let offered: [AgentKind] = [
         .claude,
@@ -26,6 +30,7 @@ public enum AgentKind: String, Codable, CaseIterable, Sendable {
         case .antigravity: "Antigravity"
         case .grok: "Grok Build"
         case .opencode: "OpenCode"
+        case .grokBot: "Grok Bot"
         }
     }
 }

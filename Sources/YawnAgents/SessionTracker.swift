@@ -245,7 +245,7 @@ struct SessionTracker {
             sessions.append(session)
         }
         isUnsure = false
-        for agent in AgentKind.main {
+        for agent in AgentKind.main + [.grokBot] {
             // These count even if the hooks are installed, because hooks may be blocked and the agent may use another settings
             // folder. A `doorman` never works itself, but asking for news every 2 seconds is enough to look like it.
             let unknown = processes.filter { $0.agent == agent && $0.role != .doorman && !covered.contains($0.pid) && !covered.contains($0.parent) }
@@ -253,7 +253,7 @@ struct SessionTracker {
             // from before Yawn was connected still counts, because its chat may send no events.
             let told = processes.contains { $0.agent == agent && $0.role == .server && covered.contains($0.pid) }
             let drawing = unknown.filter { told && $0.role == .window && $0.started > expected[agent] ?? .infinity }.map(\.pid)
-            if let guess = guess(agent, unknown, isHooked: hooked.contains(agent), drawing: Set(drawing), clock) { sessions.append(guess) }
+            if let guess = guess(agent, unknown, isHooked: hooked.contains(agent) || agent == .grokBot, drawing: Set(drawing), clock) { sessions.append(guess) }
             lookForSilentWork(agent, unknown.filter { one in one.role != .hand && !processes.contains { $0.pid == one.parent } })
         }
         return (sessions + finished).sorted { $0.id < $1.id }
@@ -474,7 +474,9 @@ struct SessionTracker {
         let working = last == clock.now
         return AgentSession(id: AgentSession.guess(agent), agent: agent, state: working ? .working : .waitingForUser,
                             // Working has no known start, and a changing one would look like news every time.
-                            since: working ? Date(timeIntervalSince1970: processes[0].started) : clock.date(of: last), runningCommands: commands)
+                            since: working ? Date(timeIntervalSince1970: processes[0].started) : clock.date(of: last), runningCommands: commands,
+                            // Nobody waits at this Mac for a reply to Grok Bot, whose chat is elsewhere.
+                            hasEnded: agent == .grokBot && !working)
     }
 
     /// Finds agents that work although their events don't arrive. An agent that is busy itself and runs commands is in the middle
