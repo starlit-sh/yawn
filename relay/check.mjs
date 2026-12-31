@@ -57,6 +57,15 @@ export async function check(server) {
       if (!wake.headers.get("WWW-Authenticate")?.includes(`"${origin}/.well-known/oauth-protected-resource${path}"`)) throw new Error("it doesn't say where to sign in");
     }
   });
+  await step("ChatGPT can sign in with both of its return addresses, and nobody with a similar one", async () => {
+    const own = `https://chatgpt.com/connector/oauth/${random(6)}`, register = (back) => ask("/register", { body: JSON.stringify({ redirect_uris: [back] }), authorization: null });
+    for (const back of ["https://chatgpt.com/connector_platform_oauth_redirect", own]) {
+      const answer = await register(back);
+      expect(answer, 201, undefined);
+      if (answer.json?.client_id !== "yawn-chatgpt" || String(answer.json.redirect_uris) !== back) throw new Error("it takes it for somebody else's");
+    }
+    for (const back of [`${own}/x`, `${own}?x`, own.replace("chatgpt.com", "chatgpt.com.example.com")]) expect(await register(back), 400, "invalid_redirect_uri");
+  });
   await step("It says so when the Mac isn't connected", async () => expect((await press())[1], 503, "mac_not_connected"));
   await step("A press reaches the Mac, and the answer the iPhone", async () => {
     const url = new URL("/mac?lane=main", server);

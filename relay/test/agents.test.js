@@ -343,6 +343,42 @@ async function pair({ mf, url } = usual, pass = (++count).toString(16).padStart(
   p.up = async (answers) => p.sends(await p.connect(answers), list([p.h]));
   return p;
 }
+// The way ChatGPT goes, by its guide: each step only uses what the step before said.
+async function asChatGPT(p, back, client) {
+  const post = (path, body, headers = {}) => p.ask(path, { method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json, text/event-stream", ...headers }, body: JSON.stringify(body) });
+  const hello = { jsonrpc: "2.0", id: 0, method: "initialize", params: { protocolVersion: "2025-11-25", capabilities: {}, clientInfo: { name: "openai-mcp", version: "1.0.0" } } };
+  const connector = `${v.server}/mcp/${"0123456789abcdef".repeat(2)}`, first = await post(connector, hello);
+  assert.equal(first.status, 401);
+  const about = await (await p.ask(/resource_metadata="([^"]+)"/.exec(first.headers.get("WWW-Authenticate"))[1])).json();
+  assert.equal(about.resource, connector);
+  const [issuer] = about.authorization_servers, all = await (await p.ask(`${issuer}/.well-known/oauth-authorization-server`)).json();
+  assert.deepEqual([all.issuer, all.authorization_response_iss_parameter_supported, all.code_challenge_methods_supported, all.client_id_metadata_document_supported], [issuer, true, ["S256"], true]);
+  assert.ok(all.token_endpoint_auth_methods_supported.includes("none") && all.scopes_supported.includes("offline_access") && all.grant_types_supported.includes("refresh_token"));
+  if (!client) {
+    const made = await post(all.registration_endpoint, { client_name: "ChatGPT", redirect_uris: [back], grant_types: ["authorization_code", "refresh_token"], response_types: ["code"], token_endpoint_auth_method: "none" }), body = await made.json();
+    assert.deepEqual([made.status, body.redirect_uris], [201, [back]]);
+    client = body.client_id;
+  }
+  const query = new URLSearchParams({ response_type: "code", client_id: client, redirect_uri: back, scope: "wake offline_access", state: s.state, code_challenge: s.challenge, code_challenge_method: "S256", resource: about.resource });
+  const page = await p.ask(`${all.authorization_endpoint}?${query}`), link = /<a href="([^"]*)">Open Yawn/.exec(await page.text())?.[1].replaceAll("&#38;", "&");
+  assert.equal(page.status, 200);
+  const asked = Object.fromEntries(new URL(link).searchParams);
+  assert.deepEqual([asked.return, asked.client, asked.state, asked.challenge, asked.ticket], [back, client, s.state, s.challenge, connector.slice(-32)]);
+  // What Yawn does after "Allow", with what the link says and nothing else.
+  const code = `yawn1c.${p.id}.${s.codeRandom}`, h = await sha256hex("yawn-agent-code\n" + code);
+  const allow = { h, salt: s.salt, challenge: asked.challenge, client: await sha256hex("yawn-agent-client\n" + asked.client), return: await sha256hex("yawn-agent-return\n" + asked.return), left: 120 };
+  const key = `yawn1.${p.id}.${await sha256hex(`yawn-agent-key\n${code}\n${s.salt}`)}`;
+  const swap = async (more = {}) => { const { status, body } = await p.token(new URLSearchParams({ grant_type: "authorization_code", code, client_id: client, redirect_uri: back, code_verifier: s.verifier, resource: about.resource, ...more })); return [status, body]; };
+  const use = async (access) => {
+    const said = async (body, version) => { const a = await post(connector, body, { Authorization: `Bearer ${access}`, ...(version && { "MCP-Protocol-Version": version }) }); return [a.status, a.status === 202 ? "" : (await a.json()).result]; };
+    assert.equal((await said(hello))[1].protocolVersion, "2025-11-25");
+    assert.equal((await said({ jsonrpc: "2.0", method: "notifications/initialized" }, "2025-11-25"))[0], 202);
+    assert.deepEqual((await said({ jsonrpc: "2.0", id: 1, method: "tools/list" }, "2025-11-25"))[1].tools.map((t) => [t.name, t.annotations.readOnlyHint, t.annotations.destructiveHint, t.annotations.openWorldHint]), [["wake_mac", false, false, false]]);
+    return (await said({ jsonrpc: "2.0", id: 2, method: "tools/call", params: { name: "wake_mac", arguments: {} } }, "2025-11-25"))[1].content[0].text;
+  };
+  const renew = (refresh_token) => p.token(new URLSearchParams({ grant_type: "refresh_token", refresh_token, client_id: client, resource: about.resource }));
+  return { allow, key, swap, use, renew };
+}
 const NO = "The Mac couldn't be woken.", MANY = "Too many wakes. Try again later.", AWAKE = "The Mac is awake.", LATE = "The Mac hasn't answered yet. Wait a minute, then try again.";
 
 test("one whole sign-in, a renewal, a wake and a wrong key, with the fixed numbers", async () => {
@@ -375,6 +411,30 @@ test("one whole sign-in, a renewal, a wake and a wrong key, with the fixed numbe
   assert.deepEqual(await answer, { status: 200, body: v.wake.answer });
   assert.equal(await p.wake(v.wrong.otherKey), 401);
   assert.equal(line.got.length, 3);
+});
+test("ChatGPT signs in, wakes the Mac and renews, with each address and each way to name itself", async () => {
+  const fixed = "https://chatgpt.com/connector_platform_oauth_redirect", own = "https://chatgpt.com/connector/oauth/KN_DKHFAYhYX", { mf, url } = await start();
+  for (const [back, client] of [[fixed, "https://chatgpt.com/oauth/client.json"], [fixed], [own, "https://chatgpt.com/oauth/KN_DKHFAYhYX/client.json"], [own]]) {
+    const p = await pair({ mf, url }), g = await asChatGPT(p, back, client), line = await p.connect("awake"), sent = list([await sha256hex("yawn-agent\n" + g.key)], { code: g.allow });
+    await p.sends(line, sent);
+    const [status, body] = await g.swap();
+    assert.deepEqual([status, body.access_token, body.token_type], [200, g.key, "Bearer"], back);
+    assert.equal(await g.use(body.access_token), AWAKE);
+    const renewed = await g.renew(body.refresh_token);
+    assert.equal(renewed.status, 200);
+    assert.equal(await g.use(renewed.body.access_token), AWAKE);
+    assert.deepEqual(line.got.map((m) => m.t), ["agents-ok", "agent-added", "agent-wake", "agent-wake"]);
+    assert.equal((await g.swap())[0], 400, "a code works once");
+  }
+});
+test("a code for one of ChatGPT's connectors gives another one no key", async () => {
+  const fixed = "https://chatgpt.com/connector_platform_oauth_redirect", own = "https://chatgpt.com/connector/oauth/KN_DKHFAYhYX";
+  for (const [back, other] of [[own, own + "a"], [own, own.toLowerCase()], [own, fixed], [fixed, own]]) {
+    const p = await pair(), g = await asChatGPT(p, back), line = await p.sends(await p.connect(), list([p.h], { code: g.allow }));
+    assert.deepEqual(await g.swap({ redirect_uri: other }), [400, { error: "invalid_grant" }], other);
+    assert.deepEqual(await g.swap(), [400, { error: "invalid_grant" }], "somebody else has the code, so it is over");
+    assert.deepEqual(line.got.map((m) => m.t), ["agents-ok"]);
+  }
 });
 test("whatever an agent sends, the Mac gets one kind of message with a key and a number", async () => {
   const p = await pair(), line = await p.up("awake");

@@ -9,7 +9,7 @@ const { signIn: s, server: ORIGIN } = v;
 const LOCAL = ["http://localhost:8787/callback", "http://127.0.0.1:8787/callback"];
 const RETURNS = {
   claude: ["https://claude.ai/api/mcp/auth_callback"],
-  chatgpt: ["https://chatgpt.com/connector_platform_oauth_redirect"],
+  chatgpt: ["https://chatgpt.com/connector_platform_oauth_redirect", "https://chatgpt.com/connector/oauth/KN_DKHFAYhYX"],
   grok: ["https://www.cursor.com/agents/mcp/oauth/callback", "https://www.cursor.com/bot/mcp/oauth/callback", "https://grok.com/connectors-oauth-exchange-code/"],
 };
 
@@ -114,6 +114,29 @@ test("the name on the page belongs to the return address, whatever the request c
     assert.ok(text.includes("If somebody sent you this page, close it."));
     assert.doesNotMatch(text.replace(/<(a |meta http-equiv=)[^>]*>/g, ""), /Bank|evil/);
   }
+});
+test("ChatGPT may name its connector in the return address, and nothing like it gets through", async () => {
+  const { right, wrong } = v.chatgptReturns;
+  assert.ok(right.length >= 5 && wrong.length >= 25);
+  for (const redirect_uri of right) {
+    const { status, body } = await server().register({ redirect_uris: [redirect_uri] }), page = await server().ask(authorize({ redirect_uri }));
+    assert.deepEqual([status, body.client_id, body.redirect_uris], [201, "yawn-chatgpt", [redirect_uri]]);
+    assert.deepEqual([page.status, new URL(linkOf(page.text)).searchParams.get("return")], [200, redirect_uri]);
+    // Also an error goes to this address and no other, and says who answers.
+    const to = (await server().ask(authorize({ redirect_uri, response_type: "token" }))).headers.get("Location");
+    assert.equal(to, `${redirect_uri}?error=unsupported_response_type&state=${encodeURIComponent(s.state)}&iss=${encodeURIComponent(ORIGIN)}`);
+  }
+  for (const redirect_uri of wrong) {
+    const { status, body } = await server().register({ redirect_uris: [redirect_uri] });
+    assert.deepEqual([status, body.error], [400, "invalid_redirect_uri"], redirect_uri);
+    assert.deepEqual((await server().register({ redirect_uris: [redirect_uri, right[1]] })).body.redirect_uris, [right[1]], redirect_uri);
+    for (const more of [{}, { response_type: "token" }]) {
+      const page = await server().ask(authorize({ redirect_uri, ...more }));
+      assert.deepEqual([page.status, page.headers.get("Location"), linkOf(page.text)], [400, null, undefined], redirect_uri);
+    }
+  }
+  // Two at once are none.
+  assert.equal((await server().ask(authorize({ redirect_uri: right[1] }, { redirect_uri: right[1] }))).status, 400);
 });
 test("nothing from the request can become part of the page", async () => {
   const nasty = `"'><script>alert(1)</script>&amp;&#39;`;

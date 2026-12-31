@@ -167,10 +167,10 @@ The address of the connector may end with a ticket, 32 random hex characters: `h
 2. Yawn asks on the Mac. The question would look the same for a stranger's connector, so a link without the ticket that Yawn made for this sign-in only brings Yawn to the front, without a question. If the relay doesn't know tickets, Yawn asks for each link. It only does so for 10 minutes after a click on "Connect" next to an agent in Settings, or on "Connect" or "Next" in setup, and only for that agent. "Open it again" gives another 10 minutes. For 20 minutes after the click, a new link for an agent that the user left only brings Yawn to the front, without a question. If the 10 minutes ran out, that goes on for an hour. After "Allow" it sends the relay the hashes of the new key and the code, and opens the platform's return address with the code.
 3. The platform swaps the code for the key at `POST /token`. The code works once, for 2 minutes. A wrong PKCE proof, client or return address ends it. The platform may leave the return address out here, as OAuth 2.1 does.
 
-`return` has to be exactly one of these. The relay and Yawn both check it. The relay never opens an address from a request.
+`return` has to be exactly one of these, letter by letter. The relay and Yawn both check it. The relay never opens an address from a request.
 
 - Claude: `https://claude.ai/api/mcp/auth_callback`
-- ChatGPT: `https://chatgpt.com/connector_platform_oauth_redirect`
+- ChatGPT: `https://chatgpt.com/connector_platform_oauth_redirect`, or `https://chatgpt.com/connector/oauth/<id>`. The id is different for each connector: 1 to 64 letters, digits, `_` and `-`. ChatGPT's guide says that it uses the first one for a relay like this one, which names itself in each answer (`iss`), but one maker of such a server got the second one.
 - Grok Bot: `https://www.cursor.com/agents/mcp/oauth/callback`, `https://www.cursor.com/bot/mcp/oauth/callback`, `https://grok.com/connectors-oauth-exchange-code/`. Cursor's other agents use the same ones, so Yawn can't tell them apart. Its two addresses on the computer itself are refused, because any program on the Mac could wait there.
 
 `POST /register` is for platforms that introduce themselves first. It saves nothing and always gives the same three names. The key has no end date, but the answer says 30 days, because platforms expect to renew. `POST /token` then gives the same key again, unless the Mac's list is there without it.

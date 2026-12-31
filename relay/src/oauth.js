@@ -9,15 +9,17 @@ import { sha256hex, smallBody } from "./protocol.js";
 const MOST = { register: 16_384, address: 8192, token: 8192 };
 const LASTS = 30 * 86_400;
 const SCOPE = "wake offline_access";
-// Only these get a code, and only with exactly this text. Yawn has the same list, and its list is the one that protects.
+// Only these get a code, and only with exactly this text. Yawn has the same rules, and its rules are the ones that protect.
 const PLATFORMS = {
   claude: { name: "Claude", returns: ["https://claude.ai/api/mcp/auth_callback"] },
-  chatgpt: { name: "ChatGPT", returns: ["https://chatgpt.com/connector_platform_oauth_redirect"] },
+  // ChatGPT's guide says that it uses the first address for servers that put `iss` into each answer, as this one does. The
+  // second one is for the others, with an id for each connector. One maker reports getting it although their server sends `iss`.
+  chatgpt: { name: "ChatGPT", returns: ["https://chatgpt.com/connector_platform_oauth_redirect"], also: /^https:\/\/chatgpt\.com\/connector\/oauth\/[A-Za-z0-9_-]{1,64}$/ },
   // Its document also names two addresses on the computer itself. They are left out on purpose: any program on the Mac
   // could wait there for the code.
   grok: { name: "Grok Bot", returns: ["https://www.cursor.com/agents/mcp/oauth/callback", "https://www.cursor.com/bot/mcp/oauth/callback", "https://grok.com/connectors-oauth-exchange-code/"] },
 };
-const platformOf = (address) => Object.keys(PLATFORMS).find((p) => PLATFORMS[p].returns.includes(address));
+const platformOf = (address) => Object.keys(PLATFORMS).find((p) => PLATFORMS[p].returns.includes(address) || PLATFORMS[p].also?.test(address));
 
 export const ABOUT_TOOL = "/.well-known/oauth-protected-resource/mcp";
 const HEADERS = { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" };
