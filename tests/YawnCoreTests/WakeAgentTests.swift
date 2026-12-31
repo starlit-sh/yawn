@@ -107,6 +107,7 @@ private final class Adding {
     func allowed() { value.allowed() }
     func goOn(at now: Double) { value.goOn(at: now) }
     func ended(_ problem: AgentProblem?) { value.ended(problem) }
+    func close() { value.close() }
     func tick(at now: Double) { value.tick(at: now) }
     func tries(at now: Double) -> WakePlatform? { value.tries(at: now) }
     func woke(_ platforms: Set<WakePlatform>) { value.woke(platforms) }
@@ -165,6 +166,18 @@ struct AgentAddingTests {
         #expect(adding.answers(link(), at: 3699) && !adding.answers(link(), at: 3700))
         adding.ended(.noServer)
         #expect(!adding.answers(link(), at: 701))
+    }
+
+    /// After a wrong click the user tries again in the browser. A web page can't bring Yawn to the front much later.
+    @Test func whoLeftByMistakeIsShownYawnForAWhile() {
+        for refuses in [true, false] {
+            let adding = waiting(), again = with("state", "other")
+            #expect(adding.opened(link(), server: server, at: 101))
+            if refuses { #expect(adding.answer(at: 102) != nil); adding.ended(nil) } else { adding.close() }
+            #expect(adding.page == .closed && adding.answers(again, at: 1299) && !adding.answers(again, at: 1300))
+            #expect(adding.answers(link(), at: 103) == !refuses, "that link got its no")
+            #expect(!adding.opened(again, server: server, at: 103) && adding.page == .closed, "and nothing is asked")
+        }
     }
 
     /// The page in the browser may be closed, and opened again from Yawn.

@@ -77,7 +77,7 @@ func outsideMainQueue(_ work: @escaping @MainActor () -> Void) {
         NSAppleEventManager.shared().setEventHandler(self, andSelector: #selector(opened(_:reply:)), forEventClass: AEEventClass(kInternetEventClass), andEventID: AEEventID(kAEGetURL))
     }
 
-    /// Any web page can open such a link, so nothing happens unless the user is adding an agent now, or just took too long for it.
+    /// Any web page can open such a link, so nothing happens unless the user is adding an agent now, took too long for it or has just left it.
     @objc func opened(_ event: NSAppleEventDescriptor, reply: NSAppleEventDescriptor) {
         guard started else { openedByLink = true; return }
         guard let link = Self.link(event), controller.opened(link, from: Self.sender(event)) else { return }

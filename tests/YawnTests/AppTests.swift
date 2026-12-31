@@ -2822,6 +2822,24 @@ private final class Cloud: WakeAgentLinking, @unchecked Sendable {
         await w.end()
     }
 
+    /// After a wrong click on Don’t Allow or "Back", many go on where they are: with "Connect" in Claude. Yawn asks nothing then, but it
+    /// comes to the front, where that agent can be connected.
+    @Test(arguments: [true, false]) func connectingAgainInTheBrowserShowsYawn(refused: Bool) async {
+        let (w, _, _, cloud, _) = await world()
+        await steps(w)
+        if refused {
+            #expect(w.app.opened(link(), from: 5))
+            w.app.answerAgent(allow: false)
+        } else { w.app.closeAddAgent() }
+        #expect(await w.until { w.app.agentAdding == .closed })
+        #expect(w.app.opened(link(state: "again"), from: 5) && w.app.agentAdding == .closed && cloud.added.isEmpty)
+        #expect(!w.app.opened(link(.chatgpt, state: "again"), from: 5) && !w.app.opened(URL(string: "sh.starlit.yawn://sleep")!, from: 5))
+        await steps(w)
+        #expect(w.app.opened(link(state: "again"), from: 5))
+        guard case .asking = w.app.agentAdding else { Issue.record("\(w.app.agentAdding)"); return await w.end() }
+        await w.end()
+    }
+
     @Test func aProblemLeavesNoKeys() async {
         let (w, phone, _, cloud, _) = await world()
         cloud.problem = .serverTooOld

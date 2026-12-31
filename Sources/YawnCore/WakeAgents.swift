@@ -191,11 +191,14 @@ public struct AgentAdding: Equatable, Sendable {
     public static let lasts = 600.0
     public private(set) var page = Page.closed
     private var began = -Double.infinity
+    /// The agent that the user left without connecting it, and the last request that Yawn has asked about.
+    private var left: WakePlatform?, asked: AgentRequest?
 
     public init() {}
 
     public mutating func open(_ platform: WakePlatform, at now: Double) {
         began = now
+        (left, asked) = (nil, nil)
         page = .preparing(platform)
     }
 
@@ -216,12 +219,15 @@ public struct AgentAdding: Equatable, Sendable {
         return false
     }
 
-    /// Whether the page already has the answer to this link: its question is still open, or its 10 minutes are over. After an hour
-    /// the user has given up, and a link can only be from another web page.
+    /// Whether Yawn should come to the front for this link, without a new question: the question is still open, the 10 minutes are over,
+    /// or the user has left this agent, perhaps by mistake, and now tries again in the browser. The link that got a no gets nothing more.
+    /// Whoever took too long may need an hour. Whoever left by mistake is still there, so 10 more minutes are enough. After that, a
+    /// link can only be from another web page.
     public func answers(_ link: URL, server: URL, at now: Double) -> Bool {
         switch page {
         case .asking(let request): (try? AgentRequest.read(link, server: server, picked: request.platform).get()) == request
         case .failed(.notFinished, let platform) where now - began < 3600: (try? AgentRequest.read(link, server: server, picked: platform).get()) != nil
+        case .closed where now - began < 2 * Self.lasts: left.flatMap { try? AgentRequest.read(link, server: server, picked: $0).get() }.map { $0 != asked } ?? false
         default: false
         }
     }
@@ -231,6 +237,7 @@ public struct AgentAdding: Equatable, Sendable {
         tick(at: now)
         guard case .asking(let request) = page else { return nil }
         page = .finishing(request.platform)
+        asked = request
         return request
     }
 
@@ -257,11 +264,14 @@ public struct AgentAdding: Equatable, Sendable {
 
     /// Nil: there is nothing to say, because the user chose that.
     public mutating func ended(_ problem: AgentProblem?) {
-        guard let problem, let platform else { return page = .closed }
+        guard let problem, let platform else { return close() }
         page = .failed(problem, platform)
     }
 
-    public mutating func close() { page = .closed }
+    public mutating func close() {
+        if page.added == nil, let platform { left = platform }
+        page = .closed
+    }
 
     /// Ends what waits for the user after 10 minutes.
     public mutating func tick(at now: Double) {
