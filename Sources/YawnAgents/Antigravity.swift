@@ -165,9 +165,9 @@ public struct Antigravity: AgentConnecting {
     // MARK: What it does
 
     /// Google's guide has an event for a turn that the user stopped, but people report that it doesn't come. So `AgentLimits` end it.
-    /// Antigravity wakes a chat with something in the background only every 30 minutes, and until then that is no news.
-    static let untilWoken: TimeInterval = 2100
-
+    /// What runs in the background after a reply may be no news until it is done: Antigravity used to wake such a chat every 30
+    /// minutes, and since 1.5.26 it is said to do that only if somebody asks for it.
+    ///
     /// Each chat, by its last event. A subagent is a chat of its own. `runsCommand` says whether a command runs that the process
     /// started since then, and with `hard`, whether it is hard at work.
     static func sessions(_ events: [AgentEvent], _ clock: Clock, isRunning: (pid_t, TimeInterval) -> Bool = ProcessSnapshot.isRunning,
@@ -188,7 +188,7 @@ public struct Antigravity: AgentConnecting {
             let works: Bool, over: Moment
             if last.goesOn == true {
                 let began = last.goesOnSince ?? last.awake
-                works = age < untilWoken && (clock.now.awake - began < AgentLimits.longest || runs(since: 0, hard: true))
+                works = clock.now.awake - began < AgentLimits.longest || runs(since: 0, hard: true)
                     || last.event != "Stop" && runs(since: last.awake, hard: age >= AgentLimits.longest)
                 // Later events only say that the same thing still runs. The wait for the user must not begin again with each.
                 let late = max(0, last.awake - (began + AgentLimits.longest))

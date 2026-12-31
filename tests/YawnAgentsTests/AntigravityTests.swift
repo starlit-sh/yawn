@@ -398,7 +398,7 @@ extension Process {
     }
 
     /// In a bag for a night, after the worst that can happen: nothing ever says that the work is over, and the program stays open.
-    @Test(arguments: [0.0, 5, 10, 15, 30], [("PreInvocation", 15.0), ("PostInvocation", 15), ("Stop", 35)]) func aNightInABag(grace: Double, last: (event: String, minutes: Double)) {
+    @Test(arguments: [0.0, 5, 10, 15, 30], [("PreInvocation", 15.0), ("PostInvocation", 15), ("Stop", 60)]) func aNightInABag(grace: Double, last: (event: String, minutes: Double)) {
         let clock = Clock.read(), settings = { var settings = YawnSettings(); settings.graceMinutes = grace; return settings }()
         var held = 0.0
         for passed in stride(from: 0.0, through: 10 * 3600, by: 20) {
@@ -516,8 +516,8 @@ extension Process {
         try pass(box, 20); _ = try fire(box, Self.before); #expect(isHeld())
         try pass(box, 10); _ = try fire(box, Self.after); #expect(isHeld())
         _ = try fire(box, Self.ends); #expect(isHeld())
-        try pass(box, 34); #expect(isHeld())
-        try pass(box, 2); #expect(!isHeld(), "Antigravity would have woken it by now")
+        try pass(box, 59); #expect(isHeld())
+        try pass(box, 2); #expect(!isHeld(), "an hour is over, also if Antigravity never wakes it")
         _ = try fire(box, Self.before); _ = try fire(box, Self.stop("\"fullyIdle\": true,")); #expect(!isHeld())
     }
 
@@ -558,6 +558,23 @@ extension Process {
             return Antigravity.sessions([last], clock, isRunning: { _, _ in true }, runsCommand: { _, _, isHard in isHard && hard }).map(\.state) == [.working]
         }
         #expect(works(50, hard: false) && !works(70, hard: false) && works(70, hard: true))
+    }
+
+    /// Since 1.5.26 Antigravity no longer wakes such a chat every half hour, so nothing is heard until the build is done.
+    @Test func aBuildInTheBackgroundCountsWithoutNews() throws {
+        let box = try connected(); defer { box.remove() }
+        _ = try fire(box, Self.ends)
+        var last = try #require(AgentEvent.read(from: box.paths.events).first?.event)
+        last.pid = 7; last.started = 5
+        func works(_ minutes: Double, hard: Bool, isRunning: Bool = true) -> Bool {
+            var later = Clock.read()
+            later.now.awake += minutes * 60; later.now.total += minutes * 60; later.now.time += minutes * 60
+            return Antigravity.sessions([last], later, isRunning: { _, _ in isRunning }, runsCommand: { _, _, isHard in isHard && hard }).contains { $0.state == .working }
+        }
+        #expect(works(34, hard: false) && works(36, hard: false) && works(59, hard: false))
+        #expect(!works(61, hard: false) && !works(600, hard: false), "a forgotten server")
+        #expect(works(36, hard: true) && works(61, hard: true) && works(300, hard: true), "a long build")
+        #expect(!works(36, hard: true, isRunning: false))
     }
 
     /// `agy` ends with its window, and the usual wait goes on. Nobody can answer it any more.
