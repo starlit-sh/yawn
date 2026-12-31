@@ -220,7 +220,10 @@ struct SessionTracker {
                 if session.question == nil { continue }
                 session.state = .waitingForUser; session.since = clock.date(of: last)
             }
-            let patience = item.state.reviewed || item.state.shortens || item.state.unannounced ? 600 : item.state.tools.isEmpty ? patience(session.agent) : 3600     // an MCP tool may be running, and the agent is quiet meanwhile
+            var patience = item.state.reviewed || item.state.shortens || item.state.unannounced ? 600 : item.state.tools.isEmpty ? patience(session.agent) : 3600     // an MCP tool may be running, and the agent is quiet meanwhile
+            // Codex uses a tool that Yawn can't see. It may be `clock.sleep`, with which it waits between two looks at something.
+            // That gets as long as a silent command, except if the user has yet to answer a question.
+            if item.state.usesTool, item.state.later == nil, item.state.tools.isEmpty, item.process != nil { patience = 3 * 3600 }
             // In a shared process, CPU use only counts for the session with the newest event, even if that one has been closed.
             // Otherwise it would keep a forgotten turn of another session. The session is compared too, because its own newest
             // event may have been taken out, see `withoutStopped`.
@@ -228,7 +231,7 @@ struct SessionTracker {
                 latest[process.started].map { $0.session != session.id && item.last.awake < $0.awake } ?? false || quietTime(process.pid, busyAgent) > patience }) ?? true {
                 // A question is kept for a day while its agent runs. Otherwise Yawn would notice the answer late, and a closed
                 // Mac might be asleep by then.
-                if min(silent, clock.age(of: last)) > (session.question == nil || item.process == nil ? 2 : 24) * 3600,
+                if min(silent, clock.age(of: last)) > (session.question == nil || item.process == nil ? max(2 * 3600, patience) : 24 * 3600),
                    session.runs.isEmpty || item.process == nil { continue }     // a planned run may be days away
                 // No event said that the turn ended. In some cases Claude Code has none, and hooks can fail.
                 if silent > patience {
@@ -272,6 +275,8 @@ struct SessionTracker {
         var unsure: Set<String> = []
         /// Codex's reviewer got an answer, which may have been its last. If not, a command follows, or the next request.
         var reviewed = false
+        /// The model has answered, but Codex's turn isn't over and nothing else came since.
+        var usesTool = false
         /// No event said that this turn began. Yawn only knows it from the end of the turn before, see `AgentEvent.begins`.
         var unannounced = false
         /// The user asked Claude Code to shorten the chat (`/compact`). No event says if that fails or is stopped.
@@ -437,6 +442,7 @@ struct SessionTracker {
                 set(nil, e); hasEnded = true; now.later = nil; now.questions = [:]; now.tools = []; now.steps = [:]
             default: break
             }
+            if e.by == nil { now.usesTool = e.event == "ModelRequestDone" && !turnOver }
         }
         guard let working else { return nil }
         now.working = working; now.over = turnOver && !working

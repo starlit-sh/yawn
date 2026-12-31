@@ -149,6 +149,46 @@ private struct Mac {
         #expect(reopened.asleep.isEmpty)
     }
 
+    /// In Persistent mode, which `/goal` turns on, Codex waits with `clock.sleep` between two looks at something, up to 12 hours.
+    @Test func aRestInAGoalKeepsTheMacAwake() {
+        let end = 110 + 2.9 * 3600, rest = before + next, goesOn = [event("PreModelRequest", end, turn: "2")]
+        var mac = Mac(), beside = Mac(), helped = Mac()
+        mac.run(until: end, rest + goesOn)
+        #expect(mac.asleep.isEmpty)
+        beside.run(until: end, rest + goesOn + [event("UserPromptSubmit", 200, chat: "b"), event("Stop", 210, chat: "b")])
+        #expect(beside.asleep.isEmpty, "another chat in the same app is done")
+        helped.run(until: end, rest + goesOn + [event("PreModelRequest", 200, turn: "s", by: "s"), event("SubagentStop", 300, turn: "s", by: "s")])
+        #expect(helped.asleep.isEmpty)
+    }
+
+    /// The same events are left if the end of the turn got lost.
+    @Test func aForgottenGoalLetsTheMacSleep() throws {
+        var mac = Mac(), reopened = Mac()
+        mac.run(until: 20_000, before + next)
+        #expect(mac.asleep.first == 10_912 && mac.asleep.last == 20_000)
+        reopened.now = 9000     // Yawn is opened again
+        reopened.run(until: 20_000, before + next)
+        #expect(try #require(reopened.asleep.first) <= 10_912 && reopened.asleep.last == 20_000)
+    }
+
+    /// It waits for the user, or for a request that will never end.
+    @Test func anHourIsEnoughForAnythingElse() {
+        var asked = Mac(), hangs = Mac()
+        asked.run(until: 5000, before + [event("OpenQuestion", 90, turn: "2")] + next)
+        #expect(asked.asleep.first == 3712)
+        hangs.run(until: 5000, before + next + [event("PreModelRequest", 120, turn: "2")])
+        #expect(hangs.asleep.first == 3722)
+    }
+
+    /// A question stays at an hour, also if a subagent asks it, or if it comes a moment before the end of the answer.
+    @Test func aQuestionIsNoRest() throws {
+        var helper = Mac(), early = Mac()
+        helper.run(until: 13_000, before + next + [event("PreModelRequest", 112, turn: "s", by: "s"), event("PermissionRequest", 130, turn: "s", by: "s")])
+        #expect(try #require(helper.asleep.first) <= 3732)
+        early.run(until: 13_000, before + next.dropLast() + [event("PermissionRequest", 109, turn: "2")] + next.suffix(1))
+        #expect(try #require(early.asleep.first) <= 3712)
+    }
+
     @Test func theMacSleepsAfterTheGoal() {
         var mac = Mac()
         mac.run(until: 1000, before + next + [event("Stop", 200, turn: "2")])
