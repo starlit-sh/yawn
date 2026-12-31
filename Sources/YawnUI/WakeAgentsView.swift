@@ -42,9 +42,9 @@ enum WakeAgentWords {
         // the sign-in of an old Wake Mac. Whether the others mind isn't known.
         case .claude: ["Everything is filled in. Confirm it, then click Connect." + (again ? " Already there? Remove Wake Mac in Claude, then open it again." : ""),
                        "Let your browser open Yawn."]
-        // The maker's guides don't agree on which plans have that button.
-        case .chatgpt: ["Yawn copied a URL. Click the plus, then Add custom MCP server. Not every plan has it.", "Name it Wake Mac, paste the URL, pick OAuth.",
-                        "Tick the box, click Create as a plugin, then install and connect it. Let your browser open Yawn."]
+        // Yawn copies both texts, see `DotsGuide`. OAuth is chosen already. The maker's guides don't agree on which plans have that button.
+        case .chatgpt: ["Click Add, then Add custom MCP server. Not every plan has it.", "Paste into Name, then into Connection.", "Tick the box, then click Create as a plugin.",
+                        "Click Continue, then let your browser open Yawn."]
         case .grok: ["Send the message in the box. If there is none, paste the one Yawn copied.", "Click the button that connects Wake Mac.", "Let your browser open Yawn."]
         }
     }
@@ -87,7 +87,7 @@ enum WakeAgentWords {
         case .chatgpt: "Your Dot may ask"
         case .grok: "Grok Bot may ask"
         }
-        return "\(asks) before it wakes your Mac. Turn that off so it works while you’re away."
+        return "\(asks) before it wakes your Mac. \(agent == .chatgpt ? "Choose \(always(agent))" : "Turn that off") so it works while you’re away."
     }
     static func isConnected(_ agent: WakePlatform) -> String { "\(agent.agent) is connected" }
     /// After the first message. The Mac was awake for it, so this doesn't say that the agent woke it. If the network doesn't let

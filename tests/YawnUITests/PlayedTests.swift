@@ -190,6 +190,17 @@ import YawnCore
         play.window.close()
     }
 
+    /// The guide for Dots is at the left edge, where it doesn't cover ChatGPT's form. The others stay at the right one.
+    @Test(arguments: WakePlatform.allCases) func whereItWaitsForTheBrowser(agent: WakePlatform) async throws {
+        let fake = AlwaysOnTests.fake(), play = Play(fake, quick)
+        play.flow.start(at: .alwaysOn)
+        try await settles(play)
+        fake.agentAdding = .steps(agent, address: "https://wake.example.com/mcp")
+        try await wait("small", play) { play.window.level == .floating && play.window.frame.width == SmallSetup.width }
+        #expect(DotsGuideTests.isAtTheLeft(play.window) == (agent == .chatgpt), "\(play.window.frame)")
+        play.window.close()
+    }
+
     /// Yawn may not be the active app yet when the button does its work.
     @Test func backFromTheFirstMessageStaysInFront() async throws {
         let fake = AlwaysOnTests.fake(.added(.claude), [.claude]), play = Play(fake, quick)

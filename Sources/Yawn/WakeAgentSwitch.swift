@@ -8,6 +8,7 @@ import YawnCore
     private(set) var adding = AgentAdding()
     /// Whether the user was sent to the place of this agent before.
     private(set) var wasOpened = false
+    private(set) var guide = DotsGuide()
     /// The last one whose removal couldn't be saved.
     private(set) var cameBack: WakePlatform?
     let offered: [WakePlatform]
@@ -15,6 +16,9 @@ import YawnCore
     @ObservationIgnored private let clock: any TimeKeeping
     @ObservationIgnored private let openPage: @MainActor (URL, pid_t?) async -> Bool
     @ObservationIgnored private let copy: @MainActor (String) -> Void
+    @ObservationIgnored private let copyInTurn: @MainActor (String, @escaping @MainActor (Clipboard.News) -> String?) -> Task<Void, Never>
+    /// Hears what is pasted for Dots.
+    @ObservationIgnored private var hearing: Task<Void, Never>?
     /// Runs after every change. `first` has the saved agents, once.
     @ObservationIgnored var changed: (_ first: [WakeAgent]?) -> Void = { _ in }
     /// Runs before this Mac may get keys because of an agent.
@@ -31,8 +35,9 @@ import YawnCore
     static let tooSoon = 1.0
 
     init(_ link: any WakeAgentLinking, offered: [WakePlatform], clock: any TimeKeeping,
-         openPage: @escaping @MainActor (URL, pid_t?) async -> Bool, copy: @escaping @MainActor (String) -> Void) {
-        self.link = link; self.offered = offered; self.clock = clock; self.openPage = openPage; self.copy = copy
+         openPage: @escaping @MainActor (URL, pid_t?) async -> Bool, copy: @escaping @MainActor (String) -> Void,
+         copyInTurn: @escaping @MainActor (String, @escaping @MainActor (Clipboard.News) -> String?) -> Task<Void, Never>) {
+        self.link = link; self.offered = offered; self.clock = clock; self.openPage = openPage; self.copy = copy; self.copyInTurn = copyInTurn
     }
 
     /// Whether the connection to the server is needed, and with it this Mac's keys.
@@ -91,7 +96,7 @@ import YawnCore
     /// Opens the place where the user connects the agent, with everything that can be brought along.
     private func goThere(_ platform: WakePlatform, _ address: String) {
         wasOpened = !isFirst(platform)
-        if let text = platform.pasted(for: address) { copy(text) }
+        if platform == .chatgpt { startGuide(address) } else if let text = platform.pasted(for: address) { copy(text) }
         open(platform.place(for: address), of: platform)
     }
 
@@ -99,6 +104,33 @@ import YawnCore
         Task { [openPage] in
             if await !openPage(place, nil), let page = platform.download { _ = await openPage(page, nil) }
         }
+    }
+
+    // MARK: The guide for Dots
+
+    /// From its first page, because the form in the browser is empty too.
+    private func startGuide(_ address: String) {
+        guide = DotsGuide()
+        guide.copies(.name, at: clock.steady)
+        hearing?.cancel()
+        hearing = copyInTurn(DotsGuide.Field.name.text(for: address)) { [weak self] news in
+            guard let self, adding.page == .steps(.chatgpt, address: address) else { return nil }
+            switch news {
+            case .taken: return guide.wasTaken(at: clock.steady)?.text(for: address)
+            case .replaced:
+                guide.wasReplaced()
+                return nil
+            }
+        }
+    }
+
+    func turnGuide(to page: Int) { guide.turn(to: page) }
+
+    func copyForDots(_ field: DotsGuide.Field) {
+        guard case .steps(.chatgpt, let address) = adding.page else { return }
+        hearing?.cancel()
+        guide.copies(field, at: clock.steady)
+        copy(field.text(for: address))
     }
 
     /// Someone who closed the page in the browser goes on from here.
@@ -118,6 +150,7 @@ import YawnCore
     }
 
     private func tick() {
+        hearing?.cancel()
         adding.tick(at: clock.steady)
         changed(nil)
     }
@@ -137,6 +170,7 @@ import YawnCore
     func close() {
         guard adding.page != .closed else { return }
         limit?.cancel()
+        hearing?.cancel()
         adding.close()
         // The connection is needed until the sign-in has cleaned up.
         work?.cancel()
@@ -165,6 +199,7 @@ import YawnCore
         guard case .asking = adding.page, !allow || clock.steady - askedAt >= Self.tooSoon else { return }
         guard let request = adding.answer(at: clock.steady) else { return changed(nil) }
         limit?.cancel()
+        hearing?.cancel()
         let open: @MainActor @Sendable (URL) async -> Bool = { [openPage, browser] in await openPage($0, browser) }
         guard allow else {
             adding.ended(nil)

@@ -437,6 +437,11 @@ public enum PhoneTrouble: Sendable {
     func addAgent(_ platform: WakePlatform)
     /// Opens that place once more.
     func openAgentPage()
+    /// Where the user is on the way to connect Dots.
+    var dotsGuide: DotsGuide { get }
+    func turnDotsGuide(to page: Int)
+    /// The user copies one of the two texts with its button.
+    func copyForDots(_ field: DotsGuide.Field)
     /// Opens the chat of the agent that was just added and copies a first message for it, also once more.
     func tryAgent()
     func answerAgent(allow: Bool)

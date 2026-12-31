@@ -22,6 +22,8 @@ struct Pieces {
     /// Opens a page in the program with this ID if that is a browser, otherwise in the default one. Returns whether that worked.
     var openInBrowser: @MainActor (URL, pid_t?) async -> Bool = { _, _ in false }
     var copy: @MainActor (String) -> Void = { _ in }
+    /// Copies a text and says when it was pasted, see `Clipboard`.
+    var copyInTurn: @MainActor (String, @escaping @MainActor (Clipboard.News) -> String?) -> Task<Void, Never> = { _, _ in Task {} }
     /// Makes a Wake Mac shortcut with the keys inside. If nil, the iPhone gets the shared Wake Mac through the QR code.
     var ownShortcut: (any ShortcutMaking)?
     /// Sends a file with AirDrop, and waits until macOS's window for that is closed.
@@ -300,7 +302,7 @@ struct NoPhone: PhoneLinking {
 
     init(_ pieces: Pieces) {
         self.pieces = pieces
-        agentSwitch = pieces.wakeAgents.map { WakeAgentSwitch($0, offered: pieces.offeredAgents, clock: pieces.clock, openPage: pieces.openInBrowser, copy: pieces.copy) }
+        agentSwitch = pieces.wakeAgents.map { WakeAgentSwitch($0, offered: pieces.offeredAgents, clock: pieces.clock, openPage: pieces.openInBrowser, copy: pieces.copy, copyInTurn: pieces.copyInTurn) }
         popUps = pieces.surroundings.map { PopUpKeeper(mac: $0, clock: pieces.clock) }
         steps = Dictionary(uniqueKeysWithValues: SetupStep.allCases.map { ($0, .waiting) })
         accountCannotUpdate = pieces.updates?.canInstall == false
@@ -1168,6 +1170,9 @@ struct NoPhone: PhoneLinking {
     var agentThatStays: WakePlatform? { agentSwitch?.cameBack }
     func addAgent(_ platform: WakePlatform) { if removal == .no { agentSwitch?.add(platform) } }
     func openAgentPage() { agentSwitch?.goThereAgain() }
+    var dotsGuide: DotsGuide { agentSwitch?.guide ?? DotsGuide() }
+    func turnDotsGuide(to page: Int) { agentSwitch?.turnGuide(to: page) }
+    func copyForDots(_ field: DotsGuide.Field) { agentSwitch?.copyForDots(field) }
     func tryAgent() { agentSwitch?.tryIt() }
     func answerAgent(allow: Bool) { agentSwitch?.answer(allow: allow) }
     func closeAddAgent() { agentSwitch?.close() }

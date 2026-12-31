@@ -32,7 +32,7 @@ extension Pieces {
                 }
             }
         }
-        let airDrop = AirDrop(), place = OwnPlace()
+        let airDrop = AirDrop(), place = OwnPlace(), clipboard = Clipboard(.general)
         let hooks = HookInstaller(program: Bundle.main.bundleURL.appending(path: "Contents/MacOS/YawnHook"))
         // Setup asks about each agent, one right after the other. The answer stays the same that long.
         var found: [AgentKind: AgentForm] = [:], looked = -1.0
@@ -51,7 +51,7 @@ extension Pieces {
             phone: phone.map { ($0.link, $0.shortcut) },
             server: Config.relay, servers: phone?.link,
             wakeAgents: phone?.link, openInBrowser: { await openInBrowser($0, from: $1) },
-            copy: { NSPasteboard.general.clearContents(); NSPasteboard.general.setString($0, forType: .string) },
+            copy: clipboard.copy, copyInTurn: clipboard.copyInTurn,
             ownShortcut: phone.flatMap { phone in
                 Bundle.main.url(forResource: "Wake Mac", withExtension: "xml").map { OwnShortcut(phone.link, template: $0, open: openInShortcuts) }
             },

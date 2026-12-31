@@ -47,6 +47,7 @@ public struct YawnKeys: Scene {
     private static weak var flow: SetupFlow?
     private static var settings: HostWindow?
     private static var mover: BesideMover?
+    private static var guide: DotsGuideWindow?
 
     /// Call this right before macOS asks for the password, and what it returns right after.
     public static func aroundPassword() -> () -> Void { AroundPassword.begin([setup, settings].compactMap { $0 }) }
@@ -149,6 +150,10 @@ public struct YawnKeys: Scene {
         guard followed == nil else { return }
         followed = controller
         let before = controller.agentAdding
+        // Settings is behind the browser now. Setup shows this guide in its own window.
+        if case .steps(.chatgpt, _) = before, guide == nil, setup == nil || flow?.page != .alwaysOn {
+            guide = DotsGuideWindow(controller, back: { showSettings(controller) }) { guide = nil }
+        }
         withObservationTracking { _ = controller.agentAdding } onChange: {
             Task { @MainActor in
                 guard let controller = followed else { return }

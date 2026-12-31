@@ -372,7 +372,8 @@ import YawnCore
         #expect(all.contains { $0.label == "Not now" && $0.isOn })
     }
 
-    @Test(arguments: WakePlatform.allCases) func theSmallWindowSaysWhatToDo(agent: WakePlatform) {
+    /// Dots has a guide with pictures instead, see `DotsGuideTests`.
+    @Test(arguments: [WakePlatform.claude, .grok]) func theSmallWindowSaysWhatToDo(agent: WakePlatform) {
         let fake = Self.fake(.steps(agent, address: Self.address)), flow = SetupFlow(controller: fake, page: .alwaysOn)
         flow.showForPicture(sentTo: .cloud(agent))
         let said = read(SmallSetup(flow: flow, settled: true))

@@ -16,11 +16,14 @@ import YawnCore
     var steadyAgentTrouble: PhoneTrouble? { agentTrouble }
     var agentAdding = AgentAdding.Page.closed
     var agentWasOpened = false
+    var dotsGuide = DotsGuide()
     var agentThatStays: WakePlatform?
     /// What the buttons about agents did, one after another.
     private(set) var agentClicks: [String] = []
     func addAgent(_ platform: WakePlatform) { agentClicks.append("add \(platform.rawValue)") }
     func openAgentPage() { agentClicks.append("open") }
+    func turnDotsGuide(to page: Int) { dotsGuide.turn(to: page) }
+    func copyForDots(_ field: DotsGuide.Field) { agentClicks.append("copy \(field)"); dotsGuide.copies(field, at: 0) }
     func tryAgent() { agentClicks.append("try") }
     func answerAgent(allow: Bool) { agentClicks.append(allow ? "allow" : "refuse") }
     func closeAddAgent() { agentClicks.append("close") }

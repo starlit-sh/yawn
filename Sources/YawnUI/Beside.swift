@@ -18,17 +18,22 @@ enum Beside {
 
     static let gap = 12.0, edge = 12.0
 
-    /// Before the other window is there: at the right edge, where it covers the least of what will open.
-    static func waiting(_ size: CGSize, in room: CGRect) -> CGRect {
-        inside(room, .init(x: room.maxX - edge - size.width, y: room.midY - size.height / 2, width: size.width, height: size.height))
+    /// Before the other window is there: at the right edge, where it covers the least of what will open. Or at the left one.
+    static func waiting(_ size: CGSize, in room: CGRect, onLeft: Bool = false) -> CGRect {
+        inside(room, .init(x: onLeft ? room.minX + edge : room.maxX - edge - size.width, y: room.midY - size.height / 2, width: size.width, height: size.height))
     }
 
     /// Beside `window` and level with it. It stays on the side where it is, if there is room. Without room on either side,
     /// it goes to the corner where it covers the least. That is never the middle, where apps have their buttons.
-    static func place(_ size: CGSize, beside window: CGRect, from now: CGRect, on screens: [Screen]) -> CGRect? {
+    /// With `onLeft`, it goes to the left edge of the screen, or to the right of `window` if only there it covers nothing.
+    static func place(_ size: CGSize, beside window: CGRect, from now: CGRect, on screens: [Screen], onLeft: Bool = false) -> CGRect? {
         guard let screen = screens.max(by: { covered($0.frame, window) < covered($1.frame, window) }), covered(screen.frame, window) > 0 else { return nil }
         let room = screen.room, y = window.midY - size.height / 2
         let right = CGRect(x: window.maxX + gap, y: y, width: size.width, height: size.height)
+        if onLeft {
+            let atEdge = waiting(size, in: room, onLeft: true)
+            return covered(atEdge, window) > 0 && right.maxX <= room.maxX ? inside(room, right) : atEdge
+        }
         let left = CGRect(x: window.minX - gap - size.width, y: y, width: size.width, height: size.height)
         let isLeft = screen.frame.contains(CGPoint(x: now.midX, y: now.midY)) && now.midX < window.midX
         for (side, fits) in isLeft ? [(left, left.minX >= room.minX), (right, right.maxX <= room.maxX)]
@@ -58,10 +63,23 @@ enum Beside {
     }
 }
 
+/// Whoever sends the user to another app.
+@MainActor protocol SendsElsewhere: AnyObject {
+    var sentTo: SetupFlow.Elsewhere? { get }
+    var endedQuietly: Bool { get }
+}
+
+extension SetupFlow: SendsElsewhere {}
+
+extension SetupFlow.Elsewhere {
+    /// ChatGPT has its list of chats on the left. The button and the form that the guide for Dots shows are in the middle and on the right.
+    var isOnLeft: Bool { self == .cloud(.chatgpt) }
+}
+
 /// Moves setup's window between the middle and the other app. It never touches the other app's window.
 @MainActor final class BesideMover: NSObject {
     private let host: HostWindow
-    private let flow: SetupFlow
+    private let flow: any SendsElsewhere
     private var size = CGSize.zero
     private var app: pid_t?
     /// The windows that were there before macOS's one for AirDrop.
@@ -80,7 +98,7 @@ enum Beside {
     /// no clock ticks for it.
     var isCalm = { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
 
-    init(_ host: HostWindow, _ flow: SetupFlow) {
+    init(_ host: HostWindow, _ flow: any SendsElsewhere) {
         self.host = host; self.flow = flow
         super.init()
         watch()
@@ -169,13 +187,13 @@ enum Beside {
         let window = host.window
         if isMovedByUser { return }
         if flow.sentTo == .shortcuts { app = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.shortcuts").first?.processIdentifier }
-        let now = put ?? window.frame
+        let now = put ?? window.frame, onLeft = flow.sentTo?.isOnLeft == true
         let other = flow.sentTo == .airDrop ? ScreenWindow.airDrop(in: ScreenWindow.all(), except: old) : app.flatMap { ScreenWindow.front(of: $0, in: ScreenWindow.all()) }
         if let other,
-           let new = Beside.place(size, beside: other, from: now, on: NSScreen.screens.map(Beside.Screen.init)) {
+           let new = Beside.place(size, beside: other, from: now, on: NSScreen.screens.map(Beside.Screen.init), onLeft: onLeft) {
             go(to: new)
         } else if put == nil || put?.size != size, let room = (window.screen ?? NSScreen.main)?.visibleFrame {
-            go(to: Beside.waiting(size, in: room))
+            go(to: Beside.waiting(size, in: room, onLeft: onLeft))
         }
     }
 
@@ -226,6 +244,8 @@ struct SetupWindow: View {
         ZStack {
             if flow.sentTo == nil {
                 SetupView(flow: flow, onClose: onClose).transition(.opacity)
+            } else if flow.sentTo == .cloud(.chatgpt) {
+                DotsGuideView(controller: flow.controller, stop: flow.stopAdding).onGeometryChange(for: CGSize.self) { $0.size } action: { fit($0) }.transition(.opacity)
             } else {
                 SmallSetup(flow: flow).onGeometryChange(for: CGSize.self) { $0.size } action: { fit($0) }.transition(.opacity)
             }

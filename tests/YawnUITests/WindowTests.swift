@@ -75,6 +75,32 @@ import YawnCore
         for screen in Self.all { #expect(screen.room.contains(Beside.waiting(Self.small, in: screen.room))) }
     }
 
+    /// The guide for Dots: at the left edge, wherever it was. Only if it would cover the browser there, and the right has room, it goes there.
+    @Test func onTheLeft() throws {
+        for screen in Self.all + [Self.second] {
+            let room = screen.room, atEdge = Beside.waiting(Self.small, in: room, onLeft: true)
+            #expect(room.contains(atEdge) && atEdge.minX == room.minX + Beside.edge)
+            for width in stride(from: 300.0, through: room.width, by: 90) {
+                for x in stride(from: room.minX, through: room.maxX - width, by: 70) {
+                    let window = CGRect(x: x, y: room.minY, width: width, height: room.height)
+                    for start in [room.minX, room.maxX - 300] {
+                        let new = try #require(Beside.place(Self.small, beside: window, from: .init(origin: .init(x: start, y: 200), size: Self.small), on: [screen], onLeft: true))
+                        let hasRoomAtRight = room.maxX - window.maxX >= Self.small.width + Beside.gap
+                        #expect(new == atEdge || hasRoomAtRight && overlap(atEdge, window) > 0 && overlap(new, window) == 0 && room.contains(new))
+                        #expect(overlap(new, window) == 0 || !hasRoomAtRight)
+                    }
+                }
+            }
+        }
+        let onSecond = CGRect(x: -1500, y: 400, width: 1400, height: 900), now = CGRect(x: 12, y: 300, width: 300, height: 400)
+        #expect(Beside.place(Self.small, beside: onSecond, from: now, on: [Self.laptop, Self.second], onLeft: true) == Beside.waiting(Self.small, in: Self.second.room, onLeft: true))
+    }
+
+    /// Only for that guide.
+    @Test func theOthersGoToTheRight() {
+        for (name, flow) in Self.elsewhere() { #expect(flow.sentTo?.isOnLeft == (name == "cloud-chatgpt"), "\(name)") }
+    }
+
     /// It has to fit on the smallest screen, at the largest text too.
     @Test(arguments: [1, 1.15, 1.3]) func theSmallWindowFits(scale: Double) {
         for (_, flow) in Self.elsewhere() {

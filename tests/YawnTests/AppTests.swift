@@ -226,7 +226,8 @@ private final class StoppedClock: TimeKeeping, @unchecked Sendable {
         agents: Still(), hooks: hooks, installedAgents: { self.installed }, sensors: Still(), blocker: realBlocker ?? blocker,
         phone: (realPhone ?? phone).map { ($0, hasLink ? URL(filePath: "/") : nil) }, server: URL(string: "https://wake.example.com"), wakeAgents: cloud, offeredAgents: offered,
         openInBrowser: { [outside] page, sender in outside?.pages.append(page); outside?.senders.append(sender); return outside?.works ?? false },
-        copy: { [outside] in outside?.copied.append($0) }, ownShortcut: own, airDrop: airDrop, login: login, macOS: macOS, thisMac: thisMac, clock: clock, folder: folder,
+        copy: { [outside] in outside?.copied.append($0) },
+        copyInTurn: { [outside] text, heard in outside?.copied.append(text); outside?.heard = heard; return Task {} }, ownShortcut: own, airDrop: airDrop, login: login, macOS: macOS, thisMac: thisMac, clock: clock, folder: folder,
         sleepIsOff: { self.off }, open: { _ in }, forgetPreferences: { self.forgot = true },
         trashYawn: { if self.trashFails { throw Failure() }; self.trashed += 1 }, quit: { self.quits += 1 },
         keepPhoneReachable: { [phoneNews] tell in for await news in phoneNews.stream { await tell(news) } }, isOnline: { self.online }))
@@ -2598,16 +2599,18 @@ private final class Cloud: WakeAgentLinking, @unchecked Sendable {
 /// Another program is never started, and the clipboard stays as it is.
 @MainActor private final class Outside {
     var pages: [URL] = [], senders: [pid_t?] = [], copied: [String] = [], works = true
+    var heard: (Clipboard.News) -> String? = { _ in nil }
 }
 
 @MainActor struct WakeAgentAppTests {
     private let claude = WakeAgent(id: "old", platform: .claude, added: Date())
     private static let server = URL(string: "https://wake.example.com")!
 
-    private func world(_ agents: [WakeAgent] = [], offered: [WakePlatform] = WakePlatform.allCases, folder: URL? = nil) async -> (World, Phone, Own, Cloud, Outside) {
+    private func world(_ agents: [WakeAgent] = [], offered: [WakePlatform] = WakePlatform.allCases, folder: URL? = nil, clock: (any TimeKeeping)? = nil) async -> (World, Phone, Own, Cloud, Outside) {
         let (w, phone, own) = World.own(folder), cloud = Cloud(phone, agents), outside = Outside()
         phone.isPaired = !agents.isEmpty
         (w.cloud, w.offered, w.outside) = (cloud, offered, outside)
+        if let clock { w.clock = clock }
         await w.app.start()
         #expect(await w.until { w.app.wakeAgents == agents })
         return (w, phone, own, cloud, outside)
@@ -2652,7 +2655,7 @@ private final class Cloud: WakeAgentLinking, @unchecked Sendable {
             #expect(outside.copied.isEmpty)
             await steps(w, platform)
             #expect(await w.until { outside.pages.count == 1 } && !w.app.agentWasOpened, "nobody can have Wake Mac there yet")
-            #expect(outside.pages == [platform.place(for: address)] && outside.copied == [platform.pasted(for: address)].compactMap { $0 })
+            #expect(outside.pages == [platform.place(for: address)] && outside.copied == [platform == .chatgpt ? "Wake Mac" : platform.pasted(for: address)].compactMap { $0 })
             w.app.openAgentPage()
             #expect(await w.until { outside.pages.count == 2 } && w.app.agentWasOpened)
             w.app.closeAddAgent()
@@ -2660,6 +2663,28 @@ private final class Cloud: WakeAgentLinking, @unchecked Sendable {
             #expect(w.app.agentAdding == .closed && outside.copied.count == (platform == .claude ? 0 : 2))
             await w.end()
         }
+    }
+
+    /// ChatGPT's form gets its two texts one after the other, and the address is the one of this sign-in.
+    @Test func dotsGetsBothTextsInTurn() async {
+        let clock = PatientClock(step: 0.001), (w, _, _, _, outside) = await world(clock: clock)
+        await steps(w, .chatgpt)
+        guard case .steps(_, let address) = w.app.agentAdding else { return }
+        #expect(await w.until { outside.pages.count == 1 } && outside.copied == ["Wake Mac"] && w.app.dotsGuide.copied == .name)
+        clock.nap(5)
+        #expect(outside.heard(.taken) == address && w.app.dotsGuide.filled == [.name] && w.app.dotsGuide.page == 0)
+        #expect(outside.heard(.taken) == nil && w.app.dotsGuide.page == 1)
+        // The form is empty again, so everything begins again.
+        w.app.openAgentPage()
+        #expect(w.app.dotsGuide.page == 0 && w.app.dotsGuide.filled.isEmpty && outside.copied == ["Wake Mac", "Wake Mac"])
+        #expect(outside.heard(.replaced) == nil && w.app.dotsGuide.isByHand)
+        w.app.copyForDots(.address)
+        #expect(outside.copied.last == address && w.app.dotsGuide.copied == .address)
+        // Afterwards nothing is copied any more.
+        w.app.closeAddAgent()
+        w.app.copyForDots(.name)
+        #expect(outside.heard(.taken) == nil && outside.copied.count == 3)
+        await w.end()
     }
 
     /// Without its app there is a page that has it. The message is copied already.

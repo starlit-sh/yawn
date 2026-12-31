@@ -49,11 +49,11 @@ public enum WakePlatform: String, Codable, CaseIterable, Sendable {
     /// Where to get the app, if `place` needs one that isn't there.
     public var download: URL? { self == .grok ? URL(string: "https://grok.com/product/bot") : nil }
 
-    /// What the user has to paste there, or nil if that is nothing. Grok Bot leaves its box alone if something is in it.
+    /// What the user has to paste there, or nil if that is nothing. Grok Bot leaves its box alone if something is in it. ChatGPT needs
+    /// two texts, see `DotsGuide`.
     public func pasted(for address: String) -> String? {
         switch self {
-        case .claude: nil
-        case .chatgpt: address
+        case .claude, .chatgpt: nil
         case .grok: Self.message(for: address)
         }
     }

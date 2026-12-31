@@ -106,7 +106,7 @@ struct AgentLinkCheckTests {
         #expect(WakePlatform.claude.place(for: address).absoluteString
             == "https://claude.ai/customize/connectors?modal=add-custom-connector&connectorName=Wake%20Mac&connectorUrl=https%3A%2F%2Fwake.example.com%2Fmcp")
         #expect(WakePlatform.claude.pasted(for: address) == nil, "the clipboard stays as it is")
-        #expect(WakePlatform.chatgpt.place(for: address).absoluteString == "https://chatgpt.com/plugins" && WakePlatform.chatgpt.pasted(for: address) == address)
+        #expect(WakePlatform.chatgpt.place(for: address).absoluteString == "https://chatgpt.com/plugins" && WakePlatform.chatgpt.pasted(for: address) == nil)
         let message = WakePlatform.grok.pasted(for: address) ?? "", link = WakePlatform.grok.place(for: address)
         #expect(link.scheme == "grokbot" && link.host() == "app" && link.path() == "/v1/prompt")
         #expect(URLComponents(url: link, resolvingAgainstBaseURL: false)?.queryItems == [URLQueryItem(name: "text", value: message)])
