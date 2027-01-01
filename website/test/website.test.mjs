@@ -140,11 +140,11 @@ test("on a phone the words come first, then the MacBook and its sentence, everyt
 });
 test("without its script the page says everything and has no button that does nothing", async () => {
   const html = await page(), without = /<noscript><style>([^]*?)<\/style><\/noscript>/.exec(html)[1];
-  assert.match(without, /\.copy, \.play \{ display: none \}/);
+  assert.match(without, /\.copy, \.dots \{ display: none \}/);
   assert.match(without, /\.said li \{ grid-area: auto; opacity: 1 \}/);
   const body = html.replace(/<script>[^]*<\/script>/, "");
-  assert.match(body, /<li><h2>Wake it up from your iPhone<\/h2>/);
-  for (const text of ["Open Claude or ChatGPT, or press the Wake&nbsp;Mac shortcut.", "It stays awake while your agents are working", "Even with the lid closed.", "It goes back to sleep when your agents are done"])
+  assert.match(body, /<li><h2>Open Claude or ChatGPT on your iPhone to wake it up<\/h2>/);
+  for (const text of ["It stays awake while your agents are working, even with the lid closed", "It goes back to sleep when your agents are done"])
     assert.ok(body.includes(`>${text}<`), text);
 });
 test("keyboard and screen reader", async () => {
@@ -155,7 +155,7 @@ test("keyboard and screen reader", async () => {
   const steps = [...html.matchAll(/<li><h2>([^<]*)<\/h2>/g)].map(([, text]) => text);
   assert.deepEqual([...html.matchAll(/<button type="button"(?: aria-current="true")? aria-label="([^"]*)"><\/button>/g)].map(([, text]) => text), steps);
   assert.match(html, /<svg class="scene"[^>]* role="img" aria-label="[^"]{40,}">/);
-  for (const [tag] of html.matchAll(/<svg [^>]*>/g)) assert.ok(/aria-hidden="true"|role="img"/.test(tag) || /class="pause"[^>]*>\s*$/.test(html.slice(0, html.indexOf(tag))), tag);
+  for (const [tag] of html.matchAll(/<svg [^>]*>/g)) assert.ok(/aria-hidden="true"|role="img"/.test(tag), tag);
   assert.match(html, /:focus-visible \{ outline: 3px solid var\(--ink\)/);
   assert.match(html, /\.install :focus-visible \{ outline-color: #fff/);     // black on black otherwise
   assert.doesNotMatch(html, /outline: (none|0)|user-scalable|maximum-scale|tabindex/);
@@ -205,13 +205,14 @@ function browser(html, { calm = false, mayCopy = true, share, touch = false } = 
     if (!closed && !empty.test(tag)) here = e;
   }
   const document = { querySelector: (w) => root.querySelector(w), querySelectorAll: (w) => root.querySelectorAll(w), documentElement: root };
-  const media = (rule) => ({ matches: /reduce/.test(rule) ? calm : touch, addEventListener() {} });
+  const less = { matches: calm, addEventListener(_, job) { less.changed = job; } }, media = (rule) => /reduce/.test(rule) ? less : { matches: touch };
   Function("document", "navigator", "getSelection", "setTimeout", "clearTimeout", "requestAnimationFrame", "matchMedia", "IntersectionObserver", "window", script)(
     document, { share, clipboard: { writeText: async (text) => { if (!mayCopy) throw new Error(); result.copied = text; } } }, () => ({ selectAllChildren: (e) => { result.marked = e; } }),
     (job) => timers.push(job), () => {}, (job) => { frames.set(++id, job); return id; }, media,
     class { constructor(job) { watch = job; } observe() {} }, undefined);
   return {
     $: (w) => root.querySelector(w), $$: (w) => root.querySelectorAll(w), root, result, wrong, timers, seen: (on) => watch([{ isIntersecting: on }]),
+    lessMotion: (on) => { less.matches = on; less.changed(); },
     /** Lets it play. Gives back whether it still wants to. */
     play(seconds, each) { for (let i = 0; i < seconds * 50; i++) { time += 20; const now = [...frames.values()]; frames.clear(); for (const job of now) job(time); each?.(); } return frames.size > 0; },
   };
@@ -229,7 +230,6 @@ test("Copy copies the install line, or marks it", async () => {
 test("the story plays all of its scenes, again and again", async () => {
   const b = browser(await page()), texts = b.$$(".said li"), dots = b.$$(".dots button"), dark = b.$(".dark"), shown = [];
   assert.equal(texts.length, dots.length);
-  assert.equal(b.$(".pause").at["aria-label"], "Pause");
   b.play(41, () => {
     const full = texts.findIndex((t) => Number(t.style.opacity) > .95);
     if (full >= 0 && shown.at(-1)?.scene !== full) shown.push({ scene: full, lid: [] });
@@ -244,36 +244,35 @@ test("the story plays all of its scenes, again and again", async () => {
   }
   assert.deepEqual(b.wrong, []);
 });
-test("it stops when it isn't seen, when it's paused, and for people who want less motion", async () => {
+test("it stops when it isn't seen and for people who want less motion", async () => {
   const html = await page(), b = browser(html), dots = b.$$(".dots button"), now = () => dots.findIndex((d) => d.at["aria-current"]);
   assert.ok(b.play(2));
   b.seen(false);
   assert.ok(!b.play(1), "it plays although nobody sees it");
   b.seen(true);
   assert.ok(b.play(1));
-  b.$(".pause").click();
+  b.lessMotion(true);
   assert.ok(!b.play(4));
-  assert.equal(b.$(".pause").at["aria-label"], "Play");
   for (const [i, dot] of dots.entries()) {        // the buttons still show each scene
     dot.click();
     assert.ok(!b.play(4));
     assert.equal(now(), i);
     assert.equal(b.$$(".said li")[i].style.opacity, "1");
   }
-  b.$(".pause").click();
+  b.lessMotion(false);
   assert.ok(b.play(1));
 
   const calm = browser(html, { calm: true });
   assert.ok(!calm.play(1));
-  assert.deepEqual([calm.$(".pause").at["aria-label"], calm.root.classes.includes("still"), calm.$(".said li").style.opacity, calm.$(".dark").style.opacity], ["Play", true, "1", "0"]);
+  assert.deepEqual([calm.$(".said li").style.opacity, calm.$(".dark").style.opacity], ["1", "0"]);
   assert.deepEqual([...b.wrong, ...calm.wrong], []);
 });
-test("paused between two sentences, one can still be read", async () => {
+test("stopped between two sentences, one can still be read", async () => {
   const html = await page();
   for (let at = .5; at < 20; at += .1) {
     const b = browser(html);
-    b.play(at); b.$(".pause").click(); b.play(3);
-    assert.ok(b.$$(".said li").some((t) => Number(t.style.opacity) > .9), `paused after ${at.toFixed(1)} s`);
+    b.play(at); b.lessMotion(true); b.play(3);
+    assert.ok(b.$$(".said li").some((t) => Number(t.style.opacity) > .9), `stopped after ${at.toFixed(1)} s`);
   }
 });
 test("a phone that can share sends the address to the Mac, everything else doesn't show the button", async () => {
@@ -314,6 +313,16 @@ test("opening an app on the iPhone wakes the MacBook", async () => {
   const b = browser(await page());
   assert.match(await page(), /\n\.finger, \.open, \.lock \{ pointer-events: none \}/, "something invisible lies on top of the apps");
   for (const app of b.$$(".app")) { b.play(.3); app.click(); b.play(1.6); assert.equal(b.$(".dark").style.opacity, "0"); }
+});
+test("the sticker that works belongs to the app that was opened, and then only agents on the Mac work", async () => {
+  const b = browser(await page()), busy = () => b.$$(".sticker").filter((s) => Number(s.querySelector(".ring")?.style.opacity) > .5).map((s) => s.dataset.name), seen = [];
+  b.play(40, () => { const now = busy().sort().join(); if (now !== seen.at(-1)) seen.push(now); });
+  const both = ["grokbuild", "claude,grokbuild", "claude,codex,grokbuild", "claude,codex", "codex"];
+  assert.deepEqual(seen, ["", "claude", "", ...both, "", "codex", "", ...both, ""]);
+  for (const [i, sticker] of ["claude", "codex", "claude"].entries()) {
+    const one = browser(await page()); one.play(.3); one.$$(".app")[i].click(); one.play(3.3);
+    assert.equal(Number(one.$$(".sticker").find((s) => s.dataset.name === sticker).querySelector(".ring").style.opacity), 1, `app ${i + 1}`);
+  }
 });
 test("the install line gets the whole script, with and without -L", () => {
   for (const flags of ["-fsSL", "-fsS"]) {

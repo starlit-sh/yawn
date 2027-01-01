@@ -148,15 +148,7 @@ rect.edge, rect.shade { stroke: none }
 .said li:first-child { opacity: 1 }
 .said li { align-self: end }
 .said h2 { font-size: clamp(16px, min(1.42vw, 2.28svh), 25px); line-height: 1.12; text-wrap: balance }
-.said p {
-  margin-top: 4px;
-  font-size: clamp(13px, min(1.04vw, 1.67svh), 18px);
-  line-height: 1.3;
-  text-wrap: balance;
-  color: var(--soft);
-}
-.play { flex: none; width: 85px; display: flex; flex-direction: column; align-items: flex-end; gap: 4px }
-.dots { display: flex; margin: 0 -4px -10px 0 }
+.dots { flex: none; display: flex; margin: 0 -4px -10px 0 }
 .dots button { padding: 10px 4px; display: block }
 .dots button::before {
   content: "";
@@ -168,18 +160,13 @@ rect.edge, rect.shade { stroke: none }
 }
 .dots button:first-child { --on: 1 }
 .dots [aria-current]::before { background: var(--pink) }
-.pause { width: 38px; height: 38px; border-radius: 50%; background: var(--box); color: #fff; display: grid; place-items: center }
 /* More room for a finger than one sees */
-.pause, .dots button { position: relative }
-.pause::after, .dots button::after { content: ""; position: absolute; inset: -6px -3px 0 }
-.dots button::after { inset: 0 -4px -16px; z-index: 1 }
+.dots button { position: relative }
+.dots button::after { content: ""; position: absolute; inset: 0 -4px -16px; z-index: 1 }
 .dots button:first-child::after, .dots [aria-current] + button::after { inset: 0 4px -16px -12px; z-index: 0 }
 .dots button:last-child::after, .dots button:has(+ [aria-current])::after { inset: 0 -12px -16px 4px; z-index: 0 }
 .dots [aria-current] { position: static }
 .dots [aria-current]::after { content: none !important }
-.pause svg { width: 13px }
-.pause .go, .still .pause .hold { display: none }
-.still .pause .go { display: inline }
 .face, .star, .eye, .press, .tick, .body, .under { transform-box: view-box }
 /* The sheet with the stickers */
 .sheet {
@@ -229,8 +216,7 @@ footer p { max-width: 48em }
   }
   .said li { align-self: start }
   .said h2 { font-size: 17px }
-  .said p { font-size: 15px; margin-top: 3px }
-  .play { margin-top: -18px }
+  .dots { margin-top: -5px }
   .words { width: auto; margin: 0; padding: 64px 20px 0 }
   h1 { font-size: clamp(30px, 9.3vw, 64px); text-wrap: balance }
   .words p { margin: 12px 0 16px; font-size: 17px; line-height: 1.36 }
@@ -303,7 +289,7 @@ footer p { max-width: 48em }
 /* A small iPhone: the texts need more lines, or there is little height */
 @media (max-width: 380px) { .said h2 { font-size: clamp(15px, 4.25vw, 17px) } }
 @media (max-width: 372px) { .first { --more: 23px } }
-@media (max-width: 344px) { .first { --more: 40px } .said p { font-size: 13px } }
+@media (max-width: 344px) { .first { --more: 40px } }
 @media (max-width: 600px) and (max-height: 600px) {
   .first { --words: calc(1.88 * clamp(30px, 9.3vw, 64px) + var(--more, 0px) + 278px) }
   .words { padding-top: 58px }
@@ -334,7 +320,7 @@ footer p { max-width: 48em }
 </style>
 <!-- Without the script nothing plays, so all four sentences stand there and no button that does nothing. -->
 <noscript><style>
-.copy, .play { display: none }
+.copy, .dots { display: none }
 .said li { grid-area: auto; opacity: 1 }
 .said ol { gap: 20px }
 .install { padding-right: 18px }
@@ -456,6 +442,8 @@ footer p { max-width: 48em }
           <g class="body"><g transform="rotate(9)">
             <rect class="edge" x="-54" y="-54" width="108" height="108" rx="29.2"/>
             <use href="#grokbuild" x="-46" y="-46" width="92" height="92"/>
+            <rect class="ring" x="-50" y="-50" width="100" height="100" rx="25.2" pathLength="100"/>
+            <g transform="translate(44 -44)"><g class="tick"><use href="#tick"/></g></g>
           </g></g>
         </g>
         <g class="sticker" data-name="dots" data-x="236" data-y="200" transform="translate(236 200)">
@@ -470,8 +458,6 @@ footer p { max-width: 48em }
           <g class="body"><g transform="rotate(-6)">
             <rect class="edge" x="-73" y="-73" width="146" height="146" rx="37.9"/>
             <use href="#grokbot" x="-65" y="-65" width="130" height="130"/>
-            <rect class="ring" x="-69" y="-69" width="138" height="138" rx="33.9" pathLength="100"/>
-            <g transform="translate(63 -63)"><g class="tick"><use href="#tick"/></g></g>
           </g></g>
         </g>
         <g class="sticker" data-name="t3code" data-x="96" data-y="228" transform="translate(96 228)">
@@ -607,21 +593,16 @@ footer p { max-width: 48em }
   </svg>
   <div class="said">
     <ol>
-      <li><h2>Wake it up from your iPhone</h2><p>Open Claude or ChatGPT, or press the Wake&nbsp;Mac shortcut.</p></li>
+      <li><h2>Open Claude or ChatGPT on your iPhone to wake it up</h2></li>
       <li><h2>Your agents can wake it up too</h2></li>
-      <li><h2>It stays awake while your agents are working</h2><p>Even with the lid closed.</p></li>
+      <li><h2>It stays awake while your agents are working, even with the lid closed</h2></li>
       <li><h2>It goes back to sleep when your agents are done</h2></li>
     </ol>
-    <div class="play">
-      <button class="pause" type="button" aria-label="Pause">
-        <svg viewBox="0 0 12 12" fill="currentColor"><path class="hold" d="M1.5 1h3v10h-3zM7.5 1h3v10h-3z"/><path class="go" d="M2.5 .8L11 6L2.5 11.2Z"/></svg>
-      </button>
-      <div class="dots">
-        <button type="button" aria-current="true" aria-label="Wake it up from your iPhone"></button>
-        <button type="button" aria-label="Your agents can wake it up too"></button>
-        <button type="button" aria-label="It stays awake while your agents are working"></button>
-        <button type="button" aria-label="It goes back to sleep when your agents are done"></button>
-      </div>
+    <div class="dots">
+      <button type="button" aria-current="true" aria-label="Open Claude or ChatGPT on your iPhone to wake it up"></button>
+      <button type="button" aria-label="Your agents can wake it up too"></button>
+      <button type="button" aria-label="It stays awake while your agents are working, even with the lid closed"></button>
+      <button type="button" aria-label="It goes back to sleep when your agents are done"></button>
     </div>
   </div>
 </section>
@@ -675,19 +656,21 @@ const spring = ([r, z], t) => {
   return 1 - Math.exp(-z * w * t) * (Math.cos(d * t) + z * w / d * Math.sin(d * t));
 };
 
-// The story, one loop. 1: somebody opens Claude (the next time ChatGPT) on the iPhone, the Mac wakes up, Claude does its work, the Mac sleeps again.
-// 2: an agent bumps into Yawn and wakes it up. 3: three agents work, the Mac stays awake. 4: they're done, it sleeps.
+// The story, one loop. 1: somebody opens Claude (the next time ChatGPT) on the iPhone, the Mac wakes up, that app's agent does its work, the Mac sleeps again.
+// 2: an agent bumps into Yawn and wakes it up. 3: three agents on the Mac work, it stays awake. 4: they're done, it sleeps.
 const WAKER = "grokbot";  // the agent in 2
 const LOOP = 20, WAKE = [1.75, 9.35], SLEEP = [7.2, 15.8], START = [.9, 8, 11, 15.3], REST = [6.4, 10.4, 12.6, 18];
 const TEXT = [[-.5, 7.65], [7.9, 10.75], [11, 15.1], [15.35, 19.25]];
-const WORK = { [WAKER]: [[11.1, 12.9]], claude: [[3.6, 5.2], [11.3, 13.9]], codex: [[11.5, 14.8]] };
+const WORK = { grokbuild: [[11.1, 12.9]], claude: [[11.3, 13.9]], codex: [[11.5, 14.8]] };
+// Which sticker works in 1, for each app on the iPhone: Claude, ChatGPT, Wake Mac
+const stories = ["claude", "codex", "claude"].map(first => {
 const story = {
   awake: [[WAKE[0], 1, MOVE], [SLEEP[0], 0, SOFT], [WAKE[1], 1, MOVE], [SLEEP[1], 0, SOFT]],
   eyes: [[WAKE[0] + .06, 1, EYE], [SLEEP[0], 0, EYE], [WAKE[1] + .04, 1, EYE], [SLEEP[1], 0, EYE]],
   tall: WAKE.flatMap(w => [[w - .06, .84, [.16, .9]], [w + .06, 1.13, [.24, .6]], [w + .22, 1, [.42, .4]]]).concat(SLEEP.map(s => [s, .95, [.5, .6]])),
   star: WAKE.flatMap(w => [[w, -6, [.2, .8]], [w + .16, 0, [.44, .3]]]).concat(SLEEP.map(s => [s + .05, 4, [.5, .5]])),
-  lookX: [[WAKE[0], -1, MOVE], [3.8, -.9, MOVE], [5.4, -1, MOVE], [WAKE[1], 1, MOVE], [11.3, -.9, MOVE], [12.7, 1, MOVE], [13.7, -1, MOVE], [14.6, -.4, MOVE], [15.3, 0, MOVE], [19, -1, MOVE]],
-  lookY: [[WAKE[0], .6, MOVE], [3.8, -.8, MOVE], [5.4, .6, MOVE], [WAKE[1], .1, MOVE], [11.3, -.7, MOVE], [12.7, 0, MOVE], [13.7, -.7, MOVE], [14.6, -1, MOVE], [15.3, .3, MOVE], [19, .6, MOVE]],
+  lookX: [[WAKE[0], -1, MOVE], [3.8, first === "codex" ? -.4 : -.9, MOVE], [5.4, -1, MOVE], [WAKE[1], 1, MOVE], [11.3, -.9, MOVE], [12.7, -.4, MOVE], [13.7, -1, MOVE], [14.6, -.4, MOVE], [15.3, 0, MOVE], [19, -1, MOVE]],
+  lookY: [[WAKE[0], .6, MOVE], [3.8, first === "codex" ? -1 : -.8, MOVE], [5.4, .6, MOVE], [WAKE[1], .1, MOVE], [11.3, -.7, MOVE], [12.7, 1, MOVE], [13.7, -.7, MOVE], [14.6, -1, MOVE], [15.3, .3, MOVE], [19, .6, MOVE]],
   nudge: [[WAKE[1] - .02, 1, [.18, .8]], [WAKE[1] + .16, 0, [.5, .45]]],
   finger: [[.75, 1, OUT], [1.55, 0, OUT]], press: [[1.15, 1, [.2, 1]], [1.36, 0, MOVE]],
   open: [[1.4, 1, [.44, .9]], [7.7, 0, OUT]], mine: [[2.4, 1, MOVE], [7.7, 0, OUT]], reply: [[3, 1, MOVE], [7.7, 0, OUT]],
@@ -697,7 +680,7 @@ const story = {
   // the agent: up, a step back, against Yawn, home again
   ["lift " + WAKER]: [[8.2, 1, MOVE], [10.1, 0, POP]], ram: [[8.6, -.34, MOVE], [9.2, 1, RAM], [9.6, 0, [.6, .8]]],
 };
-for (const [n, times] of Object.entries(WORK)) for (const [from, to] of times) {
+for (const [n, times] of Object.entries({ ...WORK, [first]: [[3.6, 5.2], ...WORK[first]] })) for (const [from, to] of times) {
   const add = (name, ...steps) => (story[name + " " + n] ??= []).push(...steps);
   add("ring", [from, 1, OUT], [to, 0, OUT]);
   add("tick", [to, 1, POP], [(to < 8 ? SLEEP[0] : SLEEP[1]) + .3, 0, OUT]);
@@ -705,9 +688,11 @@ for (const [n, times] of Object.entries(WORK)) for (const [from, to] of times) {
 }
 TEXT.forEach(([from, to], i) => story["text" + i] = [[(from + LOOP) % LOOP, 1, MOVE], [to, 0, OUT]]);
 for (const steps of Object.values(story)) steps.sort((a, b) => a[0] - b[0]);
+return story;
+});
 let now = REST[0], clock = 0, jumped = -9, left = {}, app = 0;
 const told = (name, t) => {
-  const steps = story[name], last = steps.at(-1)[1];
+  const steps = stories[app][name], last = steps.at(-1)[1];
   let v = last;
   for (const loop of [-LOOP, 0]) {
     let from = last;
@@ -764,7 +749,7 @@ function draw() {
     }
     const h = clock - s.hop;
     if (h > 0 && h < 1.4) { const b = Math.exp(-6 * h) * Math.sin(12 * h); lift += Math.max(0, b) * 1.4; turn += b * 9 }
-    if (story["lift " + s.name]) lift += value("lift " + s.name);
+    if (stories[app]["lift " + s.name]) lift += value("lift " + s.name);
     if (s === waker) { const r = value("ram"); x += r * -76; turn += r * -10 }
     if (s === yawn) { const p = value("nudge"); x -= p * 15; turn -= p * 4 }
     if (WORK[s.name]) {
@@ -825,7 +810,13 @@ function draw() {
 // Playing
 const calm = matchMedia("(prefers-reduced-motion: reduce)");
 let going = !calm.matches, seen = true, last = 0, turn = 0, busy = false;
-const jump = to => { for (const k in story) left[k] = value(k) - told(k, to); now = to; jumped = clock };
+const jump = (to, next = app) => {
+  for (const k in stories[app]) left[k] = value(k);
+  app = next;
+  for (const k in left) left[k] -= told(k, to);
+  now = to;
+  jumped = clock
+};
 const frame = ms => {
   const d = Math.min(.05, (ms - last) / 1000);
   last = ms;
@@ -839,22 +830,19 @@ const run = () => { if (frame.off === false) return; frame.off = false; requestA
 frame.off = true;
 const show = on => {
   going = on;
-  // paused between two sentences: back to the one that just left, so there is something to read
+  // stopped between two sentences: back to the one that just left, so there is something to read
   if (!on && !el.texts.some((t, i) => value("text" + i) > .9)) jump(REST[el.dots.at]);
-  document.documentElement.classList.toggle("still", !on);
-  $(".pause").setAttribute("aria-label", on ? "Pause" : "Play");
   run()
 };
 if (going) now = 0;
 draw();
 show(going);
-$(".pause").addEventListener("click", () => show(!going));
 calm.addEventListener("change", () => show(!calm.matches));
 new IntersectionObserver(([e]) => { seen = e.isIntersecting; if (seen) run() }).observe($(".scene"));
 
 // Tap an app on the iPhone: the Mac wakes up
-el.apps.forEach((a, i) => a.addEventListener("click", () => { app = i; jump(going ? 1.12 : REST[0]); run() }));
-el.dots.forEach((d, i) => d.addEventListener("click", () => { app = 0; jump(going ? START[i] : REST[i]); run() }));
+el.apps.forEach((a, i) => a.addEventListener("click", () => { jump(going ? 1.12 : REST[0], i); run() }));
+el.dots.forEach((d, i) => d.addEventListener("click", () => { jump(going ? START[i] : REST[i], 0); run() }));
 // The stickers can be moved with the mouse. A tap only makes them hop, so that a finger can still scroll.
 for (const s of stickers) s.g.addEventListener("pointerdown", e => {
   const back = s.g.parentNode.getScreenCTM().inverse(), x = e.clientX, y = e.clientY, dx = s.dx, dy = s.dy;
