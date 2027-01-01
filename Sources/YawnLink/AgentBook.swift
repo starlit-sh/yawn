@@ -82,6 +82,13 @@ struct AgentBook: Equatable {
         return .wake(agents[index], at: now, isNew: true)
     }
 
+    /// The last wake, if this call is the same one in case the Mac is still held awake. Changes nothing.
+    func lastWake(_ key: String, now: Date) -> (agent: WakeAgent, at: Date)? {
+        guard let index = index(of: key), let last = agents[index].wakes.max() else { return nil }
+        let age = now.timeIntervalSince(last)
+        return age >= AgentLimits.sameWake && age < AgentLimits.sameWakeIfAwake ? (agents[index], last) : nil
+    }
+
     /// If the clock was set back, wakes from the future count as now. Changed here, so that they grow old from now on.
     /// Otherwise a clock that was wrong once could keep an agent out for years.
     mutating func settle(now: Date) {

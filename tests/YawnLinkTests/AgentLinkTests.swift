@@ -234,31 +234,55 @@ import YawnCore
         try await pair()
         let key = try await add()
         for i in 0..<4 {
-            if i > 0 { later.withLock { $0 += 100 } }
+            if i > 0 { later.withLock { $0 += 310 } }
             #expect(try await answer(wake(key)) == "awake", "\(i)")
         }
-        later.withLock { $0 += 100 }
+        later.withLock { $0 += 310 }
         for _ in 0...Connection.junkPerHour { wake(key) }
         try await until("left") { lines.withLock { $0.contains("not connected: noisy") } }
         #expect(wakes.count == 4)
+    }
+
+    /// An agent that asks once a minute until its own connection is back keeps its other wakes for later.
+    @Test func askingAgainWhileTheMacIsAwakeIsTheSameWake() async throws {
+        try await pair()
+        let key = try await add()
+        for minute in 0..<5 {
+            if minute > 0 { later.withLock { $0 += 60 } }
+            #expect(try await answer(wake(key)) == "awake", "\(minute)")
+        }
+        try await until("one wake") { agents.first?.wakes.count == 1 }
+        #expect(wakes.count == 1)
+        // The 15 minutes don't get longer, so after a while a call has to count.
+        later.withLock { $0 += 61 }
+        #expect(try await answer(wake(key)) == "awake")
+        try await until("a second one") { agents.first?.wakes.count == 2 }
+        // The Mac isn't held any more.
+        isAwake.withLock { $0 = false }
+        later.withLock { $0 += 100 }
+        #expect(try await answer(wake(key)) == "no")
+        try await until("a third one") { agents.first?.wakes.count == 3 }
+        try await link.remove(agentHash("yawn-agent", key))
+        later.withLock { $0 += 100 }
+        #expect(try await answer(wake(key)) == "unknown")
     }
 
     @Test func theServerHearsWhenAnAgentHasToRest() async throws {
         try await pair()
         let key = try await add()
         for i in 0..<4 {
-            if i > 0 { later.withLock { $0 += 100 } }
+            if i > 0 { later.withLock { $0 += 310 } }
             #expect(try await answer(wake(key)) == "awake", "\(i)")
         }
-        try await until("the rest") { relay.aboutAgents.last?.contains(#""rest":3"#) == true }
+        try await until("the rest") { relay.aboutAgents.last?.contains(#""rest":2"#) == true }
         let rest = try #require(try list(relay.aboutAgents.count - 1).keys[0]["rest"] as? Int)
-        #expect((3295...3300).contains(rest))
-        later.withLock { $0 += 100 }
+        #expect((2665...2670).contains(rest))
+        later.withLock { $0 += 310 }
         // The server should have known, so it hears it again. But not each time, because Yawn may only send so much.
         let before = relay.aboutAgents.count
         for _ in 0..<2 { #expect(try await answer(wake(key)) == "limit") }
         try await said(before + 3)
-        #expect(relay.aboutAgents[before...].count { $0.contains(#""rest":3"#) } == 1)
+        #expect(relay.aboutAgents[before...].count { $0.contains(#""rest":2"#) } == 1)
         #expect(wakes.count == 4)
         // The iPhone has its own limits.
         #expect(try await relay.send("wake", #require(store.saved)).status == 200)

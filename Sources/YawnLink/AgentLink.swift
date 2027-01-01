@@ -225,8 +225,8 @@ extension PhoneLink: WakeAgentLinking {
         tellServer(&state)
     }
 
-    /// For a message about an agent. Returns false if it was useless.
-    func heard(_ message: AgentMessage, _ state: inout State, key: String) -> Bool {
+    /// For a message about an agent. Returns false if it was useless. `isNew`: a wake that counts, even if the last one wasn't long ago.
+    func heard(_ message: AgentMessage, _ state: inout State, key: String, isNew: Bool = false) -> Bool {
         guard state.agents.isUsed else {
             log("ignored something")
             return false
@@ -241,6 +241,18 @@ extension PhoneLink: WakeAgentLinking {
             return true
         case .wake(let agentKey, let nonce):
             let now = Date(timeIntervalSince1970: clock.now())
+            if !isNew, let last = state.agents.book?.lastWake(agentKey, now: now), let ask = state.answer {
+                Task { [weak self] in
+                    let isAwake = await ask(.agentWake(last.at, last.agent)).awake
+                    guard let self else { return }
+                    self.state.withLock { state in
+                        guard state.key == key else { return }
+                        let isThere = state.agents.book?.agents.contains { $0.id == last.agent.id } == true
+                        if isThere, isAwake { answer(nonce, .awake, &state) } else { _ = heard(message, &state, key: key, isNew: true) }
+                    }
+                }
+                return true
+            }
             switch state.agents.book?.check(agentKey, now: now) ?? .unknown {
             case .unknown:
                 log("agent unknown")

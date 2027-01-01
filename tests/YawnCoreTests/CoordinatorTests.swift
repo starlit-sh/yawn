@@ -3134,6 +3134,20 @@ private extension World {
         #expect(w.yawn.status.decision == .allowSleep(.agentsDone))
     }
 
+    /// Yawn's link asks with the old date whether the Mac is still held awake. If the user has put it to sleep since, only a new wake counts.
+    @Test func anOldWakeDoesNotHoldAMacThatWasPutToSleep() async {
+        let w = await world(), first = w.clock.now
+        #expect(await wake(w, agent()) == true)
+        await w.wait(120)
+        #expect(await wake(w, agent(), at: first) == true)
+        w.clock.nap(60)
+        await w.settle()
+        #expect(await wake(w, agent(), at: first) == false)
+        #expect(await wake(w, agent()) == true && w.yawn.status.decision == .hold(.agentWoke))
+        await w.wait(14 * 60)
+        #expect(w.yawn.status.decision == .hold(.agentWoke))
+    }
+
     @Test func batteryAndHeatComeFirst() async {
         let w = await world()
         w.change { $0.onBattery = true; $0.batteryPercent = 15 }

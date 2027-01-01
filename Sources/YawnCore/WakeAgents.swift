@@ -119,6 +119,8 @@ public enum AgentLimits {
     public static let minutes = 15.0, perHour = 4, perDay = 12, mostAgents = 8
     /// Another call this many seconds after a wake is the same wake.
     public static let sameWake = 60.0
+    /// The same, if the Mac is still held awake. An agent may ask again and again until its own connection to the Mac is back.
+    public static let sameWakeIfAwake = 300.0
 
     /// Seconds until the next wake is allowed, 0 if now. A time in the future means that the clock was set back. It counts
     /// as now, so that this only makes Yawn stricter.

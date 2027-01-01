@@ -228,10 +228,10 @@ private let serverTakesAgents = FileManager.default.fileExists(atPath: URL(fileP
         try await until("both told") { Set(wakes.withLock { $0 }) == [.claude, .grok] }
         // One uses up its wakes. The other one and the iPhone have their own.
         for _ in 0..<3 {
-            later.withLock { $0 += 100 }
+            later.withLock { $0 += 310 }
             #expect(try await call(one.key) == Self.awake)
         }
-        later.withLock { $0 += 100 }
+        later.withLock { $0 += 310 }
         #expect(try await call(one.key) == Self.limit)
         #expect(try await call(two.key) == Self.awake)
         try await link.remove(agentHash("yawn-agent", one.key))
