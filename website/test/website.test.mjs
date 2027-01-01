@@ -146,6 +146,10 @@ test("on a large screen the MacBook and its sentence stop growing with the first
     assert.equal(Number(width), Math.round(most * share / 100));
   }
 });
+test("on a small MacBook the sentence is on the first screen from 600 pixels of height on", async () => {
+  const low = /\n@media \(min-width: 1081px\) and \(max-height: 740px\) \{([^]*?)\n\}/.exec(await page())[1];
+  assert.match(low, /\.first \{ min-height: 600px \}/);      // the sentence stands at its lower edge
+});
 test("without its script the page says everything and has no button that does nothing", async () => {
   const html = await page(), without = /<noscript><style>([^]*?)<\/style><\/noscript>/.exec(html)[1];
   assert.match(without, /\.copy \{ display: none \}/);
