@@ -37,6 +37,20 @@ import YawnCore
         }
     }
 
+    /// The real button is in the window of Shortcuts.
+    @Test(arguments: [ColorScheme.light, .dark]) func theDrawnAddShortcutDoesNotLookLikeAButton(scheme: ColorScheme) throws {
+        let picture = NSBitmapImageRep(cgImage: try Shots.render(SetupScene(picture: .addShortcut, settled: true).frame(width: SetupView.size.width, height: SetupView.size.height), scheme))
+        let scale = Double(picture.pixelsWide) / SetupView.size.width
+        /// From the middle of the laptop's screen.
+        func color(_ x: Double, _ y: Double) throws -> [Double] {
+            let color = try #require(picture.colorAt(x: Int((546 + x) * scale), y: Int((293 + y) * scale))?.usingColorSpace(.sRGB))
+            return [color.redComponent, color.greenComponent, color.blueComponent]
+        }
+        let button = try color(-78, 56), pointer = try color(78, 77), dot = try color(-102, -99)
+        #expect(button[0] > 0.9 && button[1] < 0.6, "the button is pink")
+        #expect(pointer.allSatisfy { $0 > 0.95 } && dot.allSatisfy { $0 < 0.05 }, "a pointer is on it, in a window: \(pointer) \(dot)")
+    }
+
     @Test func namesStayOnOneLine() {
         func lines(_ text: String, _ width: Double, _ size: Double = 34) -> [String] {
             Lines.lines(text, .fat(size, 900), NSFont.fatTracking(size) - 0.4, width, keepingNames: true)

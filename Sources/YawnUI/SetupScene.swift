@@ -907,10 +907,17 @@ struct Phone {
 }
 
 /// Wake Mac as Shortcuts shows it on the Mac, with the button to click. Around (0, 0) in the middle of the laptop's screen.
+/// The window's dots and the pointer show that it's a picture, and not a button of Yawn.
 enum AddSheet {
+    private static let pointer = Path(svg: "M0 0L0 40L9.5 31.5L16 46L24 42.5L17.5 28.5L30 27.5Z")
+
     static func draw(in c: GraphicsContext) {
-        c.tile("Wake Mac", y: -48)
+        for x in [-119.0, -102, -85] { c.fill(.circle(x, -99, 5), with: .color(.black)) }
+        c.tile("Wake Mac", y: -40)
         c.pill("Add Shortcut", y: 56, width: 176, size: 19)
+        let tip = c.at(73, 61)
+        tip.line(pointer, 10)
+        tip.fill(pointer, with: .color(.white))
     }
 }
 
