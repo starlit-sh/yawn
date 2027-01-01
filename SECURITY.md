@@ -15,6 +15,8 @@ Yawn isn't notarized by Apple and has no Apple certificate. You don't need to re
 - Yawn's helper runs as root and only recognises Yawn by its name and its place in Applications. A bad program that already runs as you could replace Yawn before you type your password, and so get root. Later it could tell the helper to keep the Mac awake, turn normal sleep back on, put the Mac to sleep, wake it at a set time, or keep one internet connection of that program open while the Mac sleeps. The server at the other end could then wake the Mac. The helper runs nothing for it.
 - Yawn installs its own updates without asking. It only takes updates signed with the key of the person who publishes Yawn, so you have to trust that person. An update can't replace the helper without your password. To turn updates off, use "Update Yawn automatically" in Settings.
 
+If you close your Mac while Yawn keeps it awake, it may not lock right away. To be sure, lock it yourself first.
+
 ## Don't share Wake Mac
 
 The key to your Mac is inside the shortcut. Anyone who has the shortcut, a link to it or a picture of the key can:
