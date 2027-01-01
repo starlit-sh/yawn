@@ -479,7 +479,7 @@ extension Process {
         let agent = Process()
         agent.executableURL = URL(filePath: "/bin/sh"); agent.arguments = ["-c", "/bin/sh -c 'read words < \"$0\"; true' \"$0\" & wait", line]
         try agent.run()
-        defer { let end = open(line, O_WRONLY | O_NONBLOCK); close(end); agent.waitOnAnyThread() }
+        defer { kill(-agent.processIdentifier, SIGKILL); agent.waitOnAnyThread() }          // both shells
         try await Task.sleep(for: .seconds(2))
         #expect(await comesToRest { ProcessSnapshot.runsCommand(agent.processIdentifier, since: since) } && agent.isRunning)
     }
