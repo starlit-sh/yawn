@@ -21,6 +21,9 @@ import YawnCore
     @ObservationIgnored private var hearing: Task<Void, Never>?
     /// Runs after every change. `first` has the saved agents, once.
     @ObservationIgnored var changed: (_ first: [WakeAgent]?) -> Void = { _ in }
+    /// Runs when agents are gone although the user didn't remove them: this Mac got new keys.
+    @ObservationIgnored var lost: ([WakePlatform]) -> Void = { _ in }
+    @ObservationIgnored private var removed: Set<WakeAgent.ID> = []
     /// Runs before this Mac may get keys because of an agent.
     @ObservationIgnored var makesKeys: () async -> Void = {}
     /// Notes that the user is sent to this agent's place, and returns whether that is the first time.
@@ -53,7 +56,9 @@ import YawnCore
             var isFirst = true
             for await agents in news {
                 guard let self else { return }
+                let gone = self.agents.filter { old in !removed.contains(old.id) && !agents.contains { $0.id == old.id } }
                 if self.agents != agents { self.agents = agents }
+                if !gone.isEmpty { lost(gone.map(\.platform)) }
                 adding.woke(Set(agents.filter { !$0.wakes.isEmpty }.map(\.platform)))
                 changed(isFirst ? agents : nil)
                 isFirst = false
@@ -219,6 +224,7 @@ import YawnCore
     func remove(_ id: WakeAgent.ID, done: @escaping () -> Void) {
         guard let agent = agents.first(where: { $0.id == id }) else { return }
         cameBack = nil
+        removed.insert(id)
         Task {
             do { try await link.remove(id) } catch { cameBack = agent.platform }
             done()

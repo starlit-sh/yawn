@@ -144,6 +144,7 @@ import YawnCore
             #expect(marked { $0.phoneTrouble = trouble } == ["iPhone"] && marked { $0.agentTrouble = trouble } == ["Cloud agents"])
         }
         #expect(marked { $0.agentThatStays = .grok } == ["Cloud agents"])
+        #expect(marked { $0.lostAgents = [.grok] } == ["Cloud agents"])
         #expect(marked { $0.phoneIsTaken = true } == ["iPhone"])
         #expect(marked { ($0.phoneIsPaired, $0.phoneIsLost) = (false, true) } == ["iPhone"])
         #expect(marked { ($0.phoneIsPaired, $0.phoneIsLost, $0.settings.wakesFromPhone) = (false, true, false) } == [], "given up")

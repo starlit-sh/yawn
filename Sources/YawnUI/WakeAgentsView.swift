@@ -28,6 +28,11 @@ enum WakeAgentWords {
         }
     }
 
+    /// After this Mac got new keys. Nil if nobody lost anything.
+    static func lost(_ agents: [WakePlatform]) -> String? {
+        agents.isEmpty ? nil : "\(agents.map(\.agent).listed()) \(agents.count == 1 ? "has" : "have") to be connected again. The old Wake Mac doesn’t work anymore, so remove it there first."
+    }
+
     static func stays(_ agent: WakePlatform) -> String { "Yawn couldn’t save this. \(agent.agent) may be back when you open Yawn again." }
 
     /// For before this Mac gets new keys. Nil if nobody loses anything.
@@ -149,7 +154,7 @@ extension SettingsView {
             }
         }
         .padding(.leading, inset)
-        ForEach([controller.agentThatStays.map(WakeAgentWords.stays), controller.agentTrouble?.agentText].compactMap { $0 }, id: \.self) { sentence($0) }
+        ForEach([WakeAgentWords.lost(controller.lostAgents), controller.agentThatStays.map(WakeAgentWords.stays), controller.agentTrouble?.agentText].compactMap { $0 }, id: \.self) { sentence($0) }
     }
 
     private struct Cell: Identifiable {

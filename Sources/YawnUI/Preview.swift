@@ -18,6 +18,7 @@ import YawnCore
     var agentWasOpened = false
     var dotsGuide = DotsGuide()
     var agentThatStays: WakePlatform?
+    var lostAgents: [WakePlatform] = []
     /// What the buttons about agents did, one after another.
     private(set) var agentClicks: [String] = []
     func addAgent(_ platform: WakePlatform) { agentClicks.append("add \(platform.rawValue)") }

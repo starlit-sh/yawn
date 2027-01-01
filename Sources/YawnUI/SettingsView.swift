@@ -86,7 +86,7 @@ struct SettingsView: View {
         switch place {
         case .agents: false
         case .phone: phoneIsOurs ? controller.phoneTrouble != nil : controller.phoneIsPaired || controller.phoneIsLost && controller.settings.wakesFromPhone
-        case .cloud: controller.agentTrouble != nil || controller.agentThatStays != nil
+        case .cloud: controller.agentTrouble != nil || controller.agentThatStays != nil || !controller.lostAgents.isEmpty
         case .limits: limitsCount && helperIsTooOld
         case .yawn: controller.updatesItself == nil && controller.accountCannotUpdate
         }

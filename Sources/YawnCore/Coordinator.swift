@@ -91,6 +91,23 @@ public struct SystemClock: TimeKeeping {
         return true
     }
 
+    /// The agents in the cloud that ended with this Mac's old keys and weren't connected again. Whoever hasn't done that after
+    /// a week doesn't want them back.
+    public var lostAgents: [WakePlatform] {
+        WakePlatform.allCases.filter { saved.lostAgents?[$0].map { abs(clock.now.timeIntervalSince($0)) < 7 * 86_400 } == true }
+    }
+
+    /// Call this when agents are gone because this Mac got new keys.
+    public func newKeysEnded(_ agents: [WakePlatform]) {
+        saved.lostAgents = (saved.lostAgents ?? [:]).merging(agents.map { ($0, clock.now) }) { $1 }
+    }
+
+    /// Call this with the agents that are connected.
+    public func areConnected(_ agents: [WakePlatform]) {
+        guard let lost = saved.lostAgents?.filter({ !agents.contains($0.key) }) else { return }
+        saved.lostAgents = lost.isEmpty ? nil : lost
+    }
+
     /// Whether the connection to the server is needed for agents in the cloud, even if the iPhone may not wake this Mac.
     @ObservationIgnored public var hasWakeAgents = false { didSet { if hasWakeAgents != oldValue { switchPhone(); act() } } }
 
@@ -1045,7 +1062,7 @@ public struct SystemClock: TimeKeeping {
         var heardFromPhone = false
         var madePhoneKeys = false
         /// Not in the file of someone who never added an agent.
-        var keysAreForAgents: Bool?, openedAgents: Set<WakePlatform>?
+        var keysAreForAgents: Bool?, openedAgents: Set<WakePlatform>?, lostAgents: [WakePlatform: Date]?
         var awaitsFirstPress = false
         /// The iPhone was told that this Mac can't stay awake, and nothing has changed that since.
         var saidNoStay = false
@@ -1081,6 +1098,7 @@ public struct SystemClock: TimeKeeping {
             madePhoneKeys = (try? saved.decode(Bool.self, forKey: .madePhoneKeys)) ?? false
             keysAreForAgents = try? saved.decode(Bool.self, forKey: .keysAreForAgents)
             openedAgents = try? saved.decode(Set<WakePlatform>.self, forKey: .openedAgents)
+            lostAgents = try? saved.decode([WakePlatform: Date].self, forKey: .lostAgents)
             awaitsFirstPress = (try? saved.decode(Bool.self, forKey: .awaitsFirstPress)) ?? false
             saidNoStay = (try? saved.decode(Bool.self, forKey: .saidNoStay)) ?? false
             pressed = try? saved.decode(Date.self, forKey: .pressed)

@@ -22,6 +22,11 @@ import YawnCore
         (fake.offeredAgents, fake.wakeAgents, fake.agentAdding) = (offered, agents, page)
         return fake
     }
+    private static func lost(_ agents: [WakePlatform]) -> FakeController {
+        let fake = fake()
+        fake.lostAgents = agents
+        return fake
+    }
     private static func read(_ fake: FakeController) -> [String] { SettingsTests.read(fake, .cloud) }
 
     static let woke: YawnStatus = {
@@ -45,6 +50,9 @@ import YawnCore
             ("all agents", view(fake(.closed, some + [agent(.grok, [now - minute, now - 2 * minute, now - 3 * minute, now - 4 * minute])]))),
             ("agent, Claude again", view({ let fake = fake(.steps(.claude, address: "x")); fake.agentWasOpened = true; return fake }())),
             ("agents in trouble", view({ let fake = fake(.closed, some); (fake.agentTrouble, fake.agentThatStays) = (.vpnOrCable, .grok); return fake }())),
+            ("one lost agent", view(lost([.claude]))),
+            ("lost agents", view(lost([.claude, .chatgpt, .grok]))),
+            ("lost agents, one is back", view({ let fake = lost([.claude, .grok]); (fake.wakeAgents, fake.agentTrouble) = ([agent(.chatgpt)], .vpnOrCable); return fake }())),
         ] + pages.map { page in ("agent, \(page.0)", view(fake(page.1), mayAllow: true)) }
     }
 
@@ -119,6 +127,20 @@ import YawnCore
         #expect(line([now - 60 * Self.minute, now - 5 * Self.minute]) == "Last wake: today at 14:00.")
         let four = (1...4).map { now - Double($0) * 10 * Self.minute }
         #expect(line(four).hasPrefix("It can wake your Mac again ") && line(four).contains("14:25"), "\(line(four))")
+    }
+
+    /// After this Mac got new keys. Nothing else tells whoever missed it that the agents are gone.
+    @Test func saysWhoHasToBeConnectedAgain() {
+        let old = "The old Wake Mac doesn’t work anymore, so remove it there first."
+        for (agents, words) in [([.chatgpt], "Dots has to be connected again. \(old)"), ([.claude, .grok], "Duet and Grok Bot have to be connected again. \(old)"),
+                                (WakePlatform.allCases, "Duet, Dots and Grok Bot have to be connected again. \(old)")] as [([WakePlatform], String)] {
+            #expect(Self.read(Self.lost(agents)) == [WakeAgentWords.heading] + WakePlatform.allCases.map { "Connect \($0.agent)" } + [words])
+        }
+        #expect(!Self.read(Self.fake()).contains { $0.contains("connected again") })
+        // The page for connecting has its own words about an old Wake Mac.
+        let fake = Self.lost([.claude])
+        (fake.agentAdding, fake.agentWasOpened) = (.steps(.claude, address: "x"), true)
+        #expect(Self.read(fake).filter { $0.contains("Wake Mac") }.count == 1 && !Self.read(fake).contains { $0.contains(old) })
     }
 
     // MARK: The page

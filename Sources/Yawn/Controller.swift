@@ -1168,6 +1168,7 @@ struct NoPhone: PhoneLinking {
     var agentAdding: AgentAdding.Page { agentSwitch?.adding.page ?? .closed }
     var agentWasOpened: Bool { agentSwitch?.wasOpened ?? false }
     var agentThatStays: WakePlatform? { agentSwitch?.cameBack }
+    var lostAgents: [WakePlatform] { coordinator.lostAgents }
     func addAgent(_ platform: WakePlatform) { if removal == .no { agentSwitch?.add(platform) } }
     func openAgentPage() { agentSwitch?.goThereAgain() }
     var dotsGuide: DotsGuide { agentSwitch?.guide ?? DotsGuide() }
@@ -1190,6 +1191,7 @@ struct NoPhone: PhoneLinking {
         agentSwitch.makesKeys = { [weak self] in await self?.makesAgentKeys() }
         agentSwitch.isFirst = { [coordinator] in coordinator.opens($0) }
         agentSwitch.changed = { [weak self] in self?.agentsChanged($0) }
+        agentSwitch.lost = { [coordinator] in coordinator.newKeysEnded($0) }
         agentSwitch.start()
     }
 
@@ -1202,6 +1204,7 @@ struct NoPhone: PhoneLinking {
     private func agentsChanged(_ first: [WakeAgent]?) {
         guard !removed, let agentSwitch else { return }
         if let first { coordinator.remember(first) }
+        coordinator.areConnected(wakeAgents.map(\.platform))
         coordinator.hasWakeAgents = agentSwitch.needsLink
         readPairing()
         forgetAgentKeys()

@@ -3263,4 +3263,37 @@ private extension World {
         again.yawn.deletedPhoneKeys()
         #expect(!again.yawn.keysAreForAgents)
     }
+
+    /// Whoever doesn't connect an agent again within a week doesn't want it back.
+    @Test func remembersForAWeekWhoLostTheKey() async throws {
+        let w = await World()
+        #expect(w.yawn.lostAgents.isEmpty)
+        w.yawn.newKeysEnded([.grok, .claude])
+        #expect(w.yawn.lostAgents == [.claude, .grok], "always in the same order")
+        w.clock.jump(3 * 86_400)
+        w.yawn.newKeysEnded([.chatgpt, .claude])
+        w.yawn.areConnected([.claude])
+        #expect(w.yawn.lostAgents == [.chatgpt, .grok])
+        w.clock.jump(4 * 86_400 - 60)
+        let again = await World(file: w.file, clock: w.clock)
+        #expect(again.yawn.lostAgents == [.chatgpt, .grok])
+        w.clock.jump(60)
+        #expect(again.yawn.lostAgents == [.chatgpt])
+        again.yawn.areConnected([.chatgpt])
+        again.yawn.areConnected([.grok])
+        #expect(try again.yawn.lostAgents.isEmpty && !String(contentsOf: w.file, encoding: .utf8).contains("lostAgents"))
+    }
+
+    /// The file of an earlier Yawn, and one with something that this Yawn can't read.
+    @Test(arguments: ["", #","lostAgents":["somebody",1]"#, #","lostAgents":7"#]) func otherFilesAboutLostAgentsStillCount(more: String) async throws {
+        let file = FileManager.default.temporaryDirectory.appending(path: "yawn-test-\(UUID())/state.json")
+        try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        let first = await World()
+        first.yawn.settings.batteryFloor = 30
+        first.yawn.setupWasFinished = true
+        let saved = try String(contentsOf: first.file, encoding: .utf8)
+        try Data((saved.dropLast() + more + "}").utf8).write(to: file)
+        let w = await World(file: file)
+        #expect(w.yawn.lostAgents.isEmpty && w.yawn.settings.batteryFloor == 30 && w.yawn.setupWasFinished)
+    }
 }

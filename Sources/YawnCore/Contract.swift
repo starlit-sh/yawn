@@ -449,6 +449,8 @@ public enum PhoneTrouble: Sendable {
     func removeAgent(_ id: WakeAgent.ID)
     /// An agent that was removed, but may be back when Yawn is opened again, because that couldn't be saved.
     var agentThatStays: WakePlatform? { get }
+    /// The agents that have to be connected again, because this Mac got new keys in the last days.
+    var lostAgents: [WakePlatform] { get }
     var steps: [SetupStep: StepState] { get }
     /// Yawn was updated and needs a new helper, which takes the password again. Until then
     /// the old helper does the work.
