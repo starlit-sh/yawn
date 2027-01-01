@@ -1,5 +1,5 @@
 import CryptoKit
-import Foundation
+import AppKit
 import os
 import Testing
 import YawnCore
@@ -557,6 +557,19 @@ extension SessionTracker {
         kill(claude.processIdentifier, SIGKILL); claude.waitUntilExit()
         kill(pid, SIGKILL)
         if !isDetached { perl.waitUntilExit() }
+    }
+
+    /// ChatGPT's crash helper, for example, outlives the program that started it and looks just like something from `nohup … &`.
+    @Test func knowsPartsOfAnotherApp() throws {
+        let child = Process()
+        child.executableURL = URL(filePath: "/bin/sleep"); child.arguments = ["60"]
+        try child.run()
+        defer { child.terminate(); child.waitUntilExit() }
+        let own = ProcessSnapshot.group(of: getpid())
+        #expect(own != 0 && ProcessSnapshot.group(of: child.processIdentifier) == own)
+        // The Dock is an app that always runs, and no test was ever started from it.
+        let dock = try #require(NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.dock").first)
+        #expect(![0, own].contains(ProcessSnapshot.group(of: dock.processIdentifier)))
     }
 
     /// macOS still has the file in memory, so nothing comes from the disk.

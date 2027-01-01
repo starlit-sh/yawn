@@ -101,7 +101,8 @@ enum ProcessSnapshot {
         for child in claudes.isEmpty ? [] : children[1] ?? [] {
             guard isDetached(child, living: all), !known.contains(child), let started = started(child), now - started > 1,
                   !hasArgument("fsmonitor--daemon", child) else { continue }
-            let possible = claudes.filter { Self.started(agents[$0].pid) ?? .infinity < started }
+            let group = group(of: child)
+            let possible = claudes.filter { Self.started(agents[$0].pid) ?? .infinity < started && Self.group(of: agents[$0].pid) == group }
             guard !possible.isEmpty else { continue }
             let command = command(child, started, isDetached: true)
             for i in possible { agents[i].commands.append(command) }
@@ -115,6 +116,16 @@ enum ProcessSnapshot {
     static func isDetached(_ pid: pid_t, living: Set<pid_t>) -> Bool {
         let session = getsid(pid)
         return session > 1 && session != pid && !living.contains(session)
+    }
+
+    /// macOS puts an app and everything it starts into one group, its coalition, also when a shell in between ends. So this tells a
+    /// program that Claude Code left running from a part of another app that was opened in the meantime. The number 20 isn't in Apple's
+    /// headers. If macOS ever stops answering, all programs have the same group, 0.
+    static func group(of pid: pid_t) -> UInt64 {
+        let coalitionInfo: Int32 = 20
+        var ids = [UInt64](repeating: 0, count: 5)          // the group, one for its role, and three that are reserved
+        let size = Int32(ids.count * MemoryLayout<UInt64>.size)
+        return proc_pidinfo(pid, coalitionInfo, 0, &ids, size) == size ? ids[0] : 0
     }
 
     /// Whether a command runs that one of the newer agents has started since then. Nobody knows which programs below it are commands, so this
