@@ -374,6 +374,53 @@ extension SessionTracker {
         #expect(after(4000, cpu: 0, listens: true, events: [turn[0], early]) == .allowSleep(.agentsDone), "an unfinished turn doesn't wait for it")
     }
 
+    /// The Claude app restarts for its own update, or Claude Code crashes, and a command in the background goes on. Its Claude Code
+    /// ends at second `gone`, and if `isOpenedAgain`, a new one has the chat from second 20.
+    private func afterARestart(_ seconds: Double, gone: Double = 10, last: String = "SessionEnd", byHand: Bool = false, isOpenedAgain: Bool = false, shells: Int = 1, until end: Double = .infinity,
+                               cpu: Double = 0.5, listens: Bool = false, isCodex: Bool = false, eventsUntil: Double = .infinity) -> Decision {
+        let agent = isCodex ? AgentKind.codex : .claude, ran = command(started: start.awake - 5, listens: listens)
+        var tracker = SessionTracker(), sessions: [AgentSession] = [], closing = event("SessionEnd", 2 - gone, agent)
+        closing.byHand = byHand
+        for t in stride(from: 0, through: seconds, by: 2) {
+            var ran = ran
+            ran.cpu = t * cpu
+            tracker.lookAgain = { old in t < end && (old.pid, old.started) == (ran.pid, ran.started) ? ran : nil }
+            var events = [event("UserPromptSubmit", 20, agent)] + (last == "PostToolBatch" ? [event(last, 1, agent)] : [event("Stop", 1, agent, shells: shells, tasks: 0)])
+            // The event comes while the old program and its command are still there.
+            if last == "SessionEnd", t >= gone - 2 { events.append(closing) }
+            if isOpenedAgain, t >= 20 { events += [event("UserPromptSubmit", -19, pid: 2), event("Stop", -20, pid: 2, shells: 1, tasks: 0)] }
+            let running = t < gone ? [process(agent, commands: [ran])] : isOpenedAgain && t >= 20 ? [process(agent, pid: 2)] : []
+            sessions = tracker.sessions(events: t < eventsUntil ? events : [], processes: running, hooked: [.claude, .codex], clock: clock(after: t))
+        }
+        return decision(sessions, after: seconds)
+    }
+
+    @Test(arguments: ["SessionEnd", "Stop", "PostToolBatch"]) func aCommandThatOutlivesItsClaudeCodeKeepsTheMacAwake(last: String) {
+        #expect(afterARestart(7000, last: last) == .hold(.agentsWorking))
+        #expect(afterARestart(7000, last: last, eventsUntil: 3600) == .hold(.agentsWorking), "Yawn deletes the events after a while")
+        #expect(afterARestart(7000, last: last, isOpenedAgain: true) == .hold(.agentsWorking))
+        #expect(afterARestart(1100, last: last, until: 1000) == .hold(.agentEnded), "the grace period begins when it ends")
+        #expect(afterARestart(1100, last: last, isOpenedAgain: true, until: 1000) == .hold(.waitingForYou))
+        #expect(afterARestart(1310, last: last, until: 1000) == .allowSleep(.agentsDone))
+        #expect(afterARestart(3500, last: last, cpu: 0) == .hold(.agentsWorking))
+        #expect(afterARestart(3700, last: last, cpu: 0) == .allowSleep(.agentsDone), "it was quiet for an hour, also before the restart")
+        #expect(afterARestart(3700, last: last, isOpenedAgain: true, cpu: 0) == .allowSleep(.agentsDone))
+        #expect(afterARestart(700, last: last, cpu: 0, listens: true) == .allowSleep(.agentsDone), "a dev server that nobody uses")
+    }
+
+    @Test(arguments: [408.0, 410, 412]) func aRestartLongAfterTheReplyLeavesNoGap(second: Double) {
+        #expect(afterARestart(second, gone: 410) == .hold(.agentsWorking))
+    }
+
+    @Test func whatElseGoesOnWithoutAnAgentDoesNotCount() {
+        #expect(afterARestart(700, shells: 0) == .allowSleep(.agentsDone), "Claude Code said that it is no command")
+        #expect(afterARestart(410, gone: 410, byHand: true) == .allowSleep(.agentsDone), "the user quit Claude Code")
+        #expect(afterARestart(700, last: "Stop", isCodex: true) == .allowSleep(.agentsDone))
+        var tracker = SessionTracker()      // one that Yawn never saw as a command
+        tracker.lookAgain = { _ in command(cpu: 500) }
+        #expect(decision(tracker.watch([event("Stop", 1, shells: 1)], for: 700) { _ in [process(.claude)] }, after: 700) == .allowSleep(.agentsDone))
+    }
+
     /// Claude Code says that no command runs, but it has another busy child process. A server that nobody uses must not make that one count.
     @Test func anIdleServerStartedWithNohupLetsNothingElseCount() {
         var step = event("PostToolBatch", 4)
@@ -557,6 +604,24 @@ extension SessionTracker {
         kill(claude.processIdentifier, SIGKILL); claude.waitUntilExit()
         kill(pid, SIGKILL)
         if !isDetached { perl.waitUntilExit() }
+    }
+
+    /// Here the parent of a command ends, as Claude Code does when the Claude app restarts. The command leads its own process session.
+    @Test func findsACommandAgainWithoutItsParent() throws {
+        let perl = Process(), out = Pipe()
+        perl.executableURL = URL(filePath: "/usr/bin/perl")
+        perl.arguments = ["-MPOSIX", "-e", "if (fork) { exit } setsid; $| = 1; print $$; exec '/bin/sleep', 60"]
+        perl.standardOutput = out
+        try perl.run()
+        let pid = try #require(pid_t(String(decoding: out.fileHandleForReading.availableData, as: UTF8.self)))
+        defer { kill(pid, SIGKILL) }
+        perl.waitUntilExit()
+        let started = try #require(ProcessSnapshot.started(pid))
+        let old = AgentProcess.Command(pid: pid, started: started, cpu: 0, listens: false)
+        #expect(SessionTracker().lookAgain(old)?.pid == pid)
+        #expect(ProcessSnapshot.again(pid, started - 1) == nil, "another process that had its number before")
+        kill(pid, SIGKILL); usleep(300_000)
+        #expect(SessionTracker().lookAgain(old) == nil)
     }
 
     /// ChatGPT's crash helper, for example, outlives the program that started it and looks just like something from `nohup … &`.

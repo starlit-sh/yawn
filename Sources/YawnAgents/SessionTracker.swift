@@ -52,6 +52,13 @@ struct SessionTracker {
     private var latest: [TimeInterval: (awake: TimeInterval, session: String)] = [:]
     /// The commands that counted at the last look, by session. One that was given up on is no longer in here.
     private var counted: [String: [AgentProcess.Command]] = [:]
+    /// Claude Code's commands that counted, by process ID. When the Claude app restarts for an update, or Claude Code crashes, they go
+    /// on without it, and then only this tells whose they are.
+    private var known: [pid_t: (command: AgentProcess.Command, session: String)] = [:]
+    /// The commands that count although their Claude Code is gone, by session. `since` is when it went, or when a command `ended`.
+    private var alone: [String: (pids: Set<pid_t>, since: Moment, ended: Bool)] = [:]
+    /// Looks at such a command. Nil if it has ended.
+    var lookAgain: (AgentProcess.Command) -> AgentProcess.Command? = { ProcessSnapshot.again($0.pid, $0.started) }
     /// When a session's last command ended. `times` counts the looks that found an ended command since the event at `after`.
     private var ended: [String: (at: Moment, after: TimeInterval, times: Int)] = [:]
     /// Since when a session's requests to the model have been failing, if nothing has worked since.
@@ -61,7 +68,15 @@ struct SessionTracker {
     mutating func sessions(events: [AgentEvent], processes: [AgentProcess], hooked: Set<AgentKind>, clock: Clock) -> [AgentSession] {
         let usable = events.filter { hooked.contains($0.agent) && $0.boot == clock.boot }
         let processes = adopt(processes, usable)
-        measure(processes, clock)
+        let children = Set(processes.flatMap(\.commands).map(\.pid))
+        // The chat ends a moment before its Claude Code, so from then on its commands count as if they had no Claude Code any more. But if
+        // the user quits it, Claude Code ends them itself, for which one may need a moment.
+        let closed = Dictionary(grouping: usable, by: { "\($0.agent.rawValue)-\($0.session)" }).compactMapValues { $0.max { $0.awake < $1.awake } }.filter { $1.event == "SessionEnd" }
+        let quit = Set(closed.filter { $1.byHand == true }.keys)
+        alone = alone.filter { id, _ in !quit.contains(id) }
+        let orphans = known.values.filter { (!children.contains($0.command.pid) || closed[$0.session] != nil) && !quit.contains($0.session) }
+            .compactMap { old in lookAgain(old.command).map { (command: $0, session: old.session) } }
+        measure(processes, orphans.map(\.command), clock)
         struct Live {
             var session: AgentSession, events: [AgentEvent], last: AgentEvent, state: State, process: AgentProcess?
             /// The time of the last event that commands can follow from. Events that may also come while a command runs don't
@@ -259,7 +274,35 @@ struct SessionTracker {
             if let guess = guess(agent, unknown, isHooked: hooked.contains(agent) || agent == .grokBot, drawing: Set(drawing), clock) { sessions.append(guess) }
             lookForSilentWork(agent, unknown.filter { one in one.role != .hand && !processes.contains { $0.pid == one.parent } })
         }
-        return (sessions + finished).sorted { $0.id < $1.id }
+        known = known.filter { pid, old in
+            orphans.contains { $0.command.pid == pid } || children.contains(pid) && !live.contains { $0.session.id == old.session }
+        }
+        for item in live where item.session.agent == .claude {
+            for command in counting[item.session.id] ?? [] where !command.isDetached { known[command.pid] = (command, item.session.id) }
+        }
+        var all = sessions + finished
+        count(orphans, in: &all, clock)
+        return all.sorted { $0.id < $1.id }
+    }
+
+    /// Adds the commands whose Claude Code is gone to the sessions that started them. They count until they were quiet for an hour. When one
+    /// ends, the grace period begins again, because the Claude app may have opened the chat again, and then Claude Code goes on.
+    private mutating func count(_ orphans: [(command: AgentProcess.Command, session: String)], in sessions: inout [AgentSession], _ clock: Clock) {
+        let all = AgentProcess(agent: .claude, pid: 0, started: 0, commands: orphans.map(\.command)), running = Set(all.commands.map(\.pid))
+        let counting = Set(worthwhile(all, silent: .greatestFiniteMagnitude, unfinishedSince: nil, shared: false).map(\.pid))
+        for id in Set(orphans.map(\.session)).union(alone.keys) {
+            let pids = Set(orphans.filter { $0.session == id }.map(\.command.pid)).intersection(counting), before = alone[id]
+            let hasEnded = before.map { !$0.pids.isSubset(of: running) } ?? false
+            let now = (pids: pids, since: hasEnded ? clock.now : before?.since ?? clock.now, ended: hasEnded || before?.ended ?? false)
+            alone[id] = pids.isEmpty && (!now.ended || clock.age(of: now.since) >= 3600) ? nil : now
+            guard alone[id] != nil else { continue }
+            var session = AgentSession(id: id, agent: .claude, state: .waitingForUser, since: clock.date(of: now.since), hasEnded: true)
+            if let index = sessions.firstIndex(where: { $0.id == id }) { session = sessions.remove(at: index) }
+            if now.ended, session.state == .waitingForUser, session.question == nil { session.since = max(session.since, clock.date(of: now.since)) }
+            session.runningCommands += pids.count
+            if !pids.isEmpty { session.hasEnded = false }
+            sessions.append(session)
+        }
     }
 
     /// `over` is whether the turn has ended, as opposed to waiting for an answer in the middle of it.
@@ -565,9 +608,9 @@ struct SessionTracker {
         loads[Limit(pid: pid, share: share)]?.below.map { now - $0 } ?? 0
     }
 
-    private mutating func measure(_ processes: [AgentProcess], _ clock: Clock) {
+    private mutating func measure(_ processes: [AgentProcess], _ orphans: [AgentProcess.Command], _ clock: Clock) {
         now = clock.now.awake
-        let commands = processes.flatMap(\.commands)
+        let commands = processes.flatMap(\.commands) + orphans
         /// Claude Codes that rest, however busy they look. The list of chats draws once a minute, one that works every second.
         let still = Set(processes.filter { $0.drew.map { clock.now.time - $0 >= 15 } ?? false }.map(\.pid))
         // An agent seen for the first time may have been idle for hours before Yawn was opened. It gets 5 minutes to

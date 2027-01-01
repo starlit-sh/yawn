@@ -72,14 +72,6 @@ enum ProcessSnapshot {
             }
         }
         let known = Set(agents.map(\.pid)), now = Clock.read().now.awake
-        /// A command with everything it started.
-        func command(_ pid: pid_t, _ started: TimeInterval, isDetached: Bool = false) -> AgentProcess.Command {
-            var family = [pid], next = 0
-            while next < family.count { family += children[family[next]] ?? []; next += 1 }
-            return .init(pid: pid, started: started, cpu: family.reduce(0) { $0 + cpu(of: $1, withEnded: true) },
-                         listens: family.contains(where: listens), output: family.compactMap(output).max(),
-                         steps: family.reduce(0) { $0 &+ steps(of: $1) }, isConnected: family.contains(where: isConnected), isDetached: isDetached)
-        }
         for i in agents.indices {
             for child in children[agents[i].pid] ?? [] {
                 // Both agents start each command in a process session of its own (`setsid`). MCP servers and helpers stay in the
@@ -88,7 +80,7 @@ enum ProcessSnapshot {
                       // Claude Code keeps Git's file watcher running, which looks just like a command.
                       !hasArgument("fsmonitor--daemon", child),
                       agents[i].agent != .grokBot || isGrokBotCommand(path(of: child), child) else { continue }
-                var command = command(child, started)
+                var command = command(child, started, children)
                 if agents[i].agent == .codex, agents[i].role == .hand, isPart(path(of: child), ofAppWith: path(of: agents[i].pid)) {
                     command.isHelper = true
                     command.steps &+= ended(agents[i].pid)
@@ -104,10 +96,24 @@ enum ProcessSnapshot {
             let group = group(of: child)
             let possible = claudes.filter { Self.started(agents[$0].pid) ?? .infinity < started && Self.group(of: agents[$0].pid) == group }
             guard !possible.isEmpty else { continue }
-            let command = command(child, started, isDetached: true)
+            let command = command(child, started, children, isDetached: true)
             for i in possible { agents[i].commands.append(command) }
         }
         return agents
+    }
+
+    /// A command with everything it started.
+    private static func command(_ pid: pid_t, _ started: TimeInterval, _ children: [pid_t: [pid_t]], isDetached: Bool = false) -> AgentProcess.Command {
+        var family = [pid], next = 0
+        while next < family.count { family += children[family[next]] ?? []; next += 1 }
+        return .init(pid: pid, started: started, cpu: family.reduce(0) { $0 + cpu(of: $1, withEnded: true) },
+                     listens: family.contains(where: listens), output: family.compactMap(output).max(),
+                     steps: family.reduce(0) { $0 &+ steps(of: $1) }, isConnected: family.contains(where: isConnected), isDetached: isDetached)
+    }
+
+    /// A command that was seen before, whoever its parent is now. Nil if it has ended, also if its number belongs to another process.
+    static func again(_ pid: pid_t, _ started: TimeInterval) -> AgentProcess.Command? {
+        Self.started(pid) == started ? command(pid, started, children()) : nil
     }
 
     /// For a program whose parent is launchd. One that a shell started with `&` goes on when the shell ends, and stays in the shell's
