@@ -203,8 +203,8 @@ struct AddAgentPage: View {
             case .steps(let agent, _):
                 title("Go on in \(agent.name)")
                 paragraphs(WakeAgentWords.numbered(agent, again: controller.agentWasOpened))
-                buttons {
-                    Button("Open it again", action: controller.openAgentPage).buttonStyle(FatButton())
+                buttons(onlyQuiet: true) {       // it opened by itself
+                    Button("Open it again", action: controller.openAgentPage).buttonStyle(QuietButton())
                     cancel
                 }
             case .asking(let request):
@@ -232,8 +232,8 @@ struct AddAgentPage: View {
             case .trying(let agent):
                 title(WakeAgentWords.goOn(agent))
                 paragraphs(WakeAgentWords.numbered(WakeAgentWords.trial(agent)))
-                buttons {
-                    Button("Open it again", action: controller.tryAgent).buttonStyle(FatButton())
+                buttons(onlyQuiet: true) {
+                    Button("Open it again", action: controller.tryAgent).buttonStyle(QuietButton())
                     Button("Done", action: controller.closeAddAgent).buttonStyle(QuietButton()).keyboardShortcut(.cancelAction)
                 }
             case .worked(let agent):
@@ -254,7 +254,10 @@ struct AddAgentPage: View {
 
     private var cancel: some View { Button("Cancel", action: controller.closeAddAgent).buttonStyle(QuietButton()).keyboardShortcut(.cancelAction) }
 
-    private func buttons(@ViewBuilder _ all: () -> some View) -> some View { HStack(spacing: 16, content: all).padding(.top, 20) }
+    /// Quiet buttons have room around their words, which would stand further right than the text above.
+    private func buttons(onlyQuiet: Bool = false, @ViewBuilder _ all: () -> some View) -> some View {
+        HStack(spacing: 16, content: all).padding(EdgeInsets(top: 20, leading: onlyQuiet ? -4 : 0, bottom: 0, trailing: 0))
+    }
 
     @ViewBuilder private func waiting(_ words: String) -> some View {
         title(words)

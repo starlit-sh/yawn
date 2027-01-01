@@ -155,6 +155,12 @@ import YawnCore
         #expect(fake.agentClicks == ["open", "close"])
     }
 
+    /// The page opens by itself, so this isn't the next step.
+    @Test(arguments: [(AgentAdding.Page.steps(.claude, address: "x"), "Cancel"), (.trying(.claude), "Done")]) func openingItAgainIsNoBigButton(page: AgentAdding.Page, other: String) throws {
+        let all = Accessible.elements(SettingsView(controller: Self.fake(page))), again = try #require(all.first { $0.label == "Open it again" }), beside = try #require(all.first { $0.label == other })
+        #expect(again.frame.height == beside.frame.height && again.frame.minY == beside.frame.minY, "\(again.frame) \(beside.frame)")
+    }
+
     @Test func theQuestionSaysWhoAndWhat() {
         let fake = Self.fake(.asking(Self.request)), said = Self.read(fake)
         #expect(said.contains("Let Duet wake this Mac?") && said.contains("Only allow this if you just connected Wake Mac in Claude."), "\(said)")
