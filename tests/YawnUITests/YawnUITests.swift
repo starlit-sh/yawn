@@ -411,7 +411,7 @@ import YawnCore
     /// The cards in the picture are the buttons.
     @Test(arguments: [1.0, 1.3]) func withoutAnAgentItOffersFour(scale: Double) throws {
         let page = Accessible.elements(Shots.setup(.agents, [.claude: .notNeeded, .codex: .notNeeded], scale: scale)).map(\.label)
-        #expect(["Install an agent", "Get Claude Code", "Get Codex", "Get Grok Build", "Get Antigravity", "Not now"].allSatisfy(page.contains) && !page.contains("Get OpenCode"))
+        #expect(["Pick an agent", "Get Claude Code", "Get Codex", "Get Grok Build", "Get Antigravity", "Not now"].allSatisfy(page.contains) && !page.contains("Get OpenCode"))
         #expect(!Accessible.elements(Shots.setup(.agents, [.claude: .notNeeded, .codex: .notNeeded, .grok: .done], scale: scale)).contains { $0.label.hasPrefix("Get ") })
         #expect(AgentKind.allCases.allSatisfy { SetupView.download($0).scheme == "https" } && Set(AgentKind.allCases.map(SetupView.download)).count == AgentKind.allCases.count)
     }
@@ -439,7 +439,7 @@ import YawnCore
     /// Reads the text in the pictures, so a button that is there but can't be seen counts as missing.
     @Test(arguments: [
         ("welcome", ["Set up Yawn"]), ("password", ["Enter password", "Not now"]), ("wrong", ["Try again", "Not now"]),
-        ("both", ["Open ChatGPT", "Not now"]), ("codex", ["Open Terminal", "Not now"]), ("none", ["Install an agent", "Not now"]),
+        ("both", ["Open ChatGPT", "Not now"]), ("codex", ["Open Terminal", "Not now"]), ("none", ["Pick an agent", "Not now"]),
         ("phone", ["Not now"]), ("taken", ["Use this Mac", "Not now"]), ("ready", ["Done"]), ("readyskipped", ["Set up", "Done"]), ("notconnected", ["Go back", "Done"]), ("noperm", ["Enter password", "Done"]),
         ("alwayson", ["Not now"]), ("alwaysonadded", ["Next"]), ("alwaysonasks", ["Allow"]), ("alwaysonfailed", ["Try again"]),
     ] as [(String, [String])]) func everyScreenHasItsButtons(picture: String, buttons: [String]) throws {

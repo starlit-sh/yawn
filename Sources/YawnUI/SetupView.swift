@@ -203,7 +203,7 @@ struct SetupView: View {
             failure(problem)
         } else if flow.agents.isEmpty {
             Screen {
-                title("Install an agent")
+                title("Pick an agent")
                 text("Click one to get it.\nSetup continues as soon as it’s installed.")
                 buttons(onlyQuiet: true) { notNow }
             }
