@@ -401,7 +401,7 @@ public struct SystemClock: TimeKeeping {
 
     /// Ignores all runs that are planned now. Runs planned later count again.
     public func skipPlannedRuns() {
-        saved.skipped = Set(sessions.flatMap(\.runs))
+        saved.skipped = Set(sessions.flatMap { chat in chat.runs.map { Saved.SkippedRun(chat: chat.id, date: $0) } })
         act()
     }
 
@@ -647,7 +647,8 @@ public struct SystemClock: TimeKeeping {
             // If the Mac slept through the time of a run, Claude Code can only continue after the wake. So Yawn waits for
             // the run from then on. Otherwise it would send the Mac back to sleep at that moment.
             func sinceTheWake(_ run: Date) -> Date { lastNap.map { $0.from < run && run < $0.until ? $0.until : run } ?? run }
-            func planned(_ sessions: [AgentSession]) -> Plans { Plans(sessions.flatMap(\.runs).filter { !saved.skipped.contains($0) }.map(sinceTheWake)) }
+            func isSkipped(_ run: Date, of chat: AgentSession) -> Bool { [chat.id, nil].contains { saved.skipped.contains(Saved.SkippedRun(chat: $0, date: run)) } }
+            func planned(_ sessions: [AgentSession]) -> Plans { Plans(sessions.flatMap { chat in chat.runs.filter { !isSkipped($0, of: chat) } }.map(sinceTheWake)) }
             plans = settings.enabled ? planned(sessions) : Plans()
             if let slept = sleptAnyway, let screenOn, screenOn > slept { sleptAnyway = nil }
             if mac.lidClosedSince == nil { stopped = nil }
@@ -1072,9 +1073,11 @@ public struct SystemClock: TimeKeeping {
         var wokenBy: Set<PhoneWay> = []
         /// The Wake Mac in use says when the user taps it. So every other wake request counts as opening an app.
         var saysTaps = false
+        /// `chat` is nil in the file of an older Yawn, which saved only the date. Then it counts for every chat.
+        struct SkippedRun: Codable, Hashable { var chat: AgentSession.ID?, date: Date }
         /// The planned runs that the user skipped. They are saved, because an update may restart Yawn before their time
         /// comes.
-        var skipped: Set<Date> = []
+        var skipped: Set<SkippedRun> = []
         var loginItemWasSet = false
         var loginItemMac: String?
         var setupWasBegun = false
@@ -1105,7 +1108,8 @@ public struct SystemClock: TimeKeeping {
             opened = try? saved.decode(Date.self, forKey: .opened)
             wokenBy = (try? saved.decode(Set<PhoneWay>.self, forKey: .wokenBy)) ?? []
             saysTaps = (try? saved.decode(Bool.self, forKey: .saysTaps)) ?? false
-            skipped = (try? saved.decode(Set<Date>.self, forKey: .skipped)) ?? []
+            skipped = (try? saved.decode(Set<SkippedRun>.self, forKey: .skipped))
+                ?? Set(((try? saved.decode(Set<Date>.self, forKey: .skipped)) ?? []).map { SkippedRun(chat: nil, date: $0) })
             setupWasBegun = (try? saved.decode(Bool.self, forKey: .setupWasBegun)) ?? false
             if saved.contains(.lastCounted) { lastCounted = (try? saved.decode(Int.self, forKey: .lastCounted)) ?? Self.unknownDay }
             setupWasFinished = (try? saved.decode(Bool.self, forKey: .setupWasFinished)) ?? false

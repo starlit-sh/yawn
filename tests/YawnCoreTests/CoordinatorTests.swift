@@ -282,6 +282,13 @@ private struct FakeSensors: MacSensing {
         agents.input.yield(sessions)
         await settle()
     }
+    /// These chats all go on at the same time.
+    func chats(_ ids: String..., goOnAt run: Date) async {
+        sessions = ids.map { AgentSession(id: $0, agent: .claude, state: .waitingForUser, since: clock.now, runs: [run]) }
+        correctedBefore = clock.corrected
+        agents.input.yield(sessions)
+        await settle()
+    }
     func pressWake(turns: Int = 300) async { phone.input.yield(.wake(clock.now)); await settle(turns) }
     func wakes(byHand: Bool) async { phone.input.yield(.wake(clock.now, byHand: byHand)); await settle() }
     /// An agent works with the lid closed.
@@ -3060,6 +3067,43 @@ private extension World {
         await again.loop(50)
         await again.wait(310)
         #expect(again.yawn.status.nextRun != nil && again.blocker.wake != nil, "something new was planned")
+    }
+
+    /// Two chats wait for the same usage limit, and the second one begins to wait after the click.
+    @Test func skippingOneChatsRunKeepsAnotherChatsRunAtTheSameTime() async {
+        let w = await World(), run = w.clock.now + 2400
+        await w.chats("one", goOnAt: run)
+        await w.wait(310)
+        #expect(w.yawn.status.nextRun != nil)
+        w.yawn.skipPlannedRuns()
+        await w.settle()
+        #expect(w.yawn.status.nextRun == nil && w.blocker.wake == nil)
+        await w.chats("one", "two", goOnAt: run)
+        await w.wait(310)
+        #expect(w.yawn.status.nextRun != nil && w.blocker.wake != nil)
+        w.yawn.skipPlannedRuns()
+        await w.settle()
+        #expect(w.yawn.status.nextRun == nil && w.blocker.wake == nil, "now both")
+        await w.yawn.stop()
+        let again = await World(file: w.file, clock: w.clock)
+        await again.chats("one", "two", goOnAt: run)
+        await again.wait(310)
+        #expect(again.yawn.status.nextRun == nil && again.blocker.wake == nil, "saved")
+    }
+
+    /// Yawn 0.2.0 saved only the time.
+    @Test func whatTheUserSkippedInAnOlderVersionStaysSkipped() async throws {
+        let first = await World(), run = first.clock.now + 2400
+        await first.yawn.stop()
+        try FileManager.default.createDirectory(at: first.file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data(#"{"settings":{"enabled":true},"heardFromPhone":true,"skipped":[\#(run.timeIntervalSinceReferenceDate)]}"#.utf8).write(to: first.file)
+        let w = await World(file: first.file, clock: first.clock)
+        #expect(w.yawn.heardFromPhone)
+        for (date, isSkipped) in [(run, true), (run + 60, false)] {
+            await w.chats("one", goOnAt: date)
+            await w.wait(310)
+            #expect((w.yawn.status.nextRun == nil) == isSkipped && (w.blocker.wake == nil) == isSkipped)
+        }
     }
 
     /// With a display connected people work with the lid closed.
