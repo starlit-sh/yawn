@@ -267,13 +267,19 @@ test("it stops when it isn't seen and for people who want less motion", async ()
   assert.deepEqual([calm.$(".said li").style.opacity, calm.$(".dark").style.opacity], ["1", "0"]);
   assert.deepEqual([...b.wrong, ...calm.wrong], []);
 });
-test("stopped between two sentences, one can still be read", async () => {
-  const html = await page();
-  for (let at = .5; at < 20; at += .1) {
+test("people who want less motion can read all four sentences", async () => {
+  const html = await page(), all = (b) => b.$$(".said li").map((t) => t.style.opacity).join();
+  const calm = browser(html, { calm: true });
+  assert.equal(all(calm), "1,1,1,1");
+  for (const app of calm.$$(".app")) { app.click(); calm.play(3); assert.equal(all(calm), "1,1,1,1"); }
+  for (let at = .5; at < 20; at += .5) {
     const b = browser(html);
     b.play(at); b.lessMotion(true); b.play(3);
-    assert.ok(b.$$(".said li").some((t) => Number(t.style.opacity) > .9), `stopped after ${at.toFixed(1)} s`);
+    assert.deepEqual([all(b), b.$(".dark").style.opacity], ["1,1,1,1", "0"], `stopped after ${at} s`);
   }
+  // They stand below each other, not in one place, as without the script.
+  const still = /<style media="\(prefers-reduced-motion: reduce\)">\n([^]*?)<\/style>/.exec(html)[1], without = /<noscript><style>\n([^]*?)<\/style>/.exec(html)[1];
+  assert.equal(still, without.replace(/^\.(copy|install) .*\n/gm, ""));
 });
 test("a phone that can share sends the address to the Mac, everything else doesn't show the button", async () => {
   const html = await page(), sent = [], share = async (what) => { sent.push(what); throw new Error("the menu was closed"); };

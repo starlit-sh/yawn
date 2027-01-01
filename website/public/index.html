@@ -296,7 +296,20 @@ footer p { max-width: 48em }
   .words { padding-top: 92px }
 }
 </style>
-<!-- Without the script nothing plays, so all four sentences stand there and no button that does nothing. -->
+<!-- Nothing plays for people who want less motion, so all four sentences stand there. The same rules as in the noscript below. -->
+<style media="(prefers-reduced-motion: reduce)">
+.said li { grid-area: auto; opacity: 1 }
+.said ol { gap: 20px }
+@media (min-width: 1081px) {
+  .first { height: auto; min-height: 0; max-height: none; --screen: clamp(640px, 100svh, 1180px) }
+  .first .wide { height: var(--screen) }
+  .scene { top: calc(var(--screen) * .45) }
+  .said { position: static; width: auto; max-width: 1760px; margin: 0 auto; padding: 0 5vw }
+  .said ol { grid-template-columns: repeat(4, 1fr); gap: 32px }
+  .said li { align-self: start }
+}
+</style>
+<!-- Without the script nothing plays either, so all four sentences stand there and no button that does nothing. -->
 <noscript><style>
 .copy { display: none }
 .said li { grid-area: auto; opacity: 1 }
@@ -631,7 +644,7 @@ const spring = ([r, z], t) => {
 
 // The story, one loop. 1: somebody opens Claude (the next time ChatGPT) on the iPhone, the Mac wakes up, that app's agent does its work, the Mac sleeps again.
 // 2: an agent in the cloud wakes it up. 3: three agents on the Mac work, it stays awake. 4: they're done, it sleeps.
-const LOOP = 20, WAKE = [1.75, 9.35], SLEEP = [7.2, 15.8], REST = [6.4, 10.4, 12.6, 18];
+const LOOP = 20, WAKE = [1.75, 9.35], SLEEP = [7.2, 15.8], REST = 6.4;
 const TEXT = [[-.5, 7.65], [7.9, 10.75], [11, 15.1], [15.35, 19.25]];
 const WORK = { grokbuild: [[11.1, 12.9]], claude: [[11.3, 13.9]], codex: [[11.5, 14.8]] };
 // Which sticker works in 1, for each app on the iPhone: Claude, ChatGPT, Wake Mac
@@ -659,7 +672,7 @@ TEXT.forEach(([from, to], i) => story["text" + i] = [[(from + LOOP) % LOOP, 1, M
 for (const steps of Object.values(story)) steps.sort((a, b) => a[0] - b[0]);
 return story;
 });
-let now = REST[0], clock = 0, jumped = -9, left = {}, app = 0;
+let now = REST, clock = 0, jumped = -9, left = {}, app = 0;
 const told = (name, t) => {
   const steps = stories[app][name], last = steps.at(-1)[1];
   let v = last;
@@ -745,9 +758,9 @@ function draw() {
   css(el.ok, "transform", `scale(${n(Math.max(0, value("ok")))})`);
   const w = Math.floor(now / .6);
   css(el.wheel, "transform", `rotate(${n(200 * (w + spring([.5, .85], now - w * .6)))}deg)`);
-  // the sentence that belongs to the picture
+  // the sentence that belongs to the picture, or all of them where nothing plays
   el.texts.forEach((t, i) => {
-    const v = value("text" + i);
+    const v = calm.matches ? 1 : value("text" + i);
     css(t, "opacity", String(n(held(v))));
     css(t, "transform", `translateY(${n((1 - v) * 10)}px)`)
   });
@@ -778,20 +791,14 @@ const frame = ms => {
 };
 const run = () => { if (frame.off === false) return; frame.off = false; requestAnimationFrame(ms => { last = ms; frame(ms) }) };
 frame.off = true;
-const show = on => {
-  going = on;
-  // stopped between two sentences: back to the one that just left, so there is something to read
-  if (!on && !el.texts.some((t, i) => value("text" + i) > .9)) jump(REST[now > LOOP - .55 ? 0 : TEXT.findLastIndex(([from]) => now >= from)]);
-  run()
-};
 if (going) now = 0;
 draw();
-show(going);
-calm.addEventListener("change", () => show(!calm.matches));
+run();
+calm.addEventListener("change", () => { going = !calm.matches; if (!going) jump(REST); run() });
 new IntersectionObserver(([e]) => { seen = e.isIntersecting; if (seen) run() }).observe($(".scene"));
 
 // Tap an app on the iPhone: the Mac wakes up
-el.apps.forEach((a, i) => a.addEventListener("click", () => { jump(going ? 1.12 : REST[0], i); run() }));
+el.apps.forEach((a, i) => a.addEventListener("click", () => { jump(going ? 1.12 : REST, i); run() }));
 // Stickers stay where they are, only Yawn moves. But they can be moved with the mouse. A tap only makes them hop, so that a finger can still scroll.
 for (const s of stickers) s.g.addEventListener("pointerdown", e => {
   const back = s.g.parentNode.getScreenCTM().inverse(), x = e.clientX, y = e.clientY, dx = s.dx, dy = s.dy;
