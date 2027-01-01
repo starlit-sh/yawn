@@ -217,8 +217,8 @@ In a minute, 20 wakes with one key, 20 requests to swap one code or renew one ke
 
 With agents, also:
 
-- As a dishonest or hacked relay: keep each agent's key that passes through, and wake the Mac with it. The Mac's limits still count, and "Remove" in Yawn ends it at once. A key that was never used since then stays unknown to it. It can also tell an agent something false.
-- With an agent's key: the same. Nothing tells a copied wake from a real one, because the platforms can't sign.
+- As a dishonest or hacked relay: keep each agent's key that passes through, and wake the Mac with it. The Mac's limits still count, and "Remove" in Yawn ends it at once. A key that was never used since then stays unknown to it. It can also tell an agent something false, in its answers or in the tool's description. An agent that can use the Mac in another way might act on that. "Remove" in Yawn doesn't stop this, but removing Wake Mac at the platform does.
+- With an agent's key: wake the Mac with it, within the same limits. Nothing tells a copied wake from a real one, because the platforms can't sign.
 - With only the pass: pose as the Mac and tell the relay that it has no agents. The platforms then drop their keys, and the agents have to be added again. The pass doesn't give anybody a key.
 - With only the Mac's private name, which is in the one-time code and so in the browser's history, and in the key of an agent that was removed: see whether the Mac is connected now. None of this reaches the Mac.
 - With a website that gets you to click "Allow" while you are adding an agent: nothing without the ticket. If the relay doesn't know tickets, the code still only goes to the platform's own address, in your browser. Whether somebody else's account there could get the key depends on the platform checking `state`. We can't see whether it does. So only click "Allow" if you just connected that agent.
