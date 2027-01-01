@@ -43,7 +43,6 @@ a { color: inherit }
 button { font: inherit; color: inherit; border: 0; background: none; padding: 0; cursor: pointer }
 :focus-visible { outline: 3px solid var(--ink); outline-offset: 4px }
 .install :focus-visible { outline-color: #fff; outline-offset: 2px }
-.dots :focus-visible { outline-offset: 0 }
 h1, h2, h3 { font-weight: 800; letter-spacing: -.03em; line-height: 1 }
 .wide { max-width: 1760px; margin: 0 auto; padding: 0 5vw }
 
@@ -102,8 +101,8 @@ h1 { font-size: clamp(48px, 5.7vw, 108px); letter-spacing: -.045em; line-height:
 .scene {
   position: absolute;
   right: 0;
-  top: 49%;
-  width: min(57vw, 97svh);
+  top: 45%;
+  width: min(57vw, 92svh);
   aspect-ratio: 820/900;
   transform: translateY(-50%);
   overflow: visible;
@@ -142,31 +141,12 @@ rect.edge, rect.shade { stroke: none }
 .ok { transform: scale(0) }
 .paper { fill: #faf9f5 }
 /* What is happening in the picture */
-.said { position: absolute; right: 5vw; bottom: 36px; width: min(28.6vw, 46svh); display: flex; align-items: flex-end; gap: 16px }
-.said ol { list-style: none; padding: 0; flex: 1; display: grid }
+.said { position: absolute; right: 5vw; bottom: 24px; width: min(30.5vw, 50svh) }
+.said ol { list-style: none; padding: 0; display: grid }
 .said li { grid-area: 1/1; opacity: 0 }
 .said li:first-child { opacity: 1 }
 .said li { align-self: end }
-.said h2 { font-size: clamp(16px, min(1.42vw, 2.28svh), 25px); line-height: 1.12; text-wrap: balance }
-.dots { flex: none; display: flex; margin: 0 -4px -10px 0 }
-.dots button { padding: 10px 4px; display: block }
-.dots button::before {
-  content: "";
-  display: block;
-  width: calc(8px + 20px * var(--on, 0));
-  height: 8px;
-  border-radius: 4px;
-  background: var(--off);
-}
-.dots button:first-child { --on: 1 }
-.dots [aria-current]::before { background: var(--pink) }
-/* More room for a finger than one sees */
-.dots button { position: relative }
-.dots button::after { content: ""; position: absolute; inset: 0 -4px -16px; z-index: 1 }
-.dots button:first-child::after, .dots [aria-current] + button::after { inset: 0 4px -16px -12px; z-index: 0 }
-.dots button:last-child::after, .dots button:has(+ [aria-current])::after { inset: 0 -12px -16px 4px; z-index: 0 }
-.dots [aria-current] { position: static }
-.dots [aria-current]::after { content: none !important }
+.said h2 { font-size: clamp(18px, min(2.1vw, 3.5svh), 38px); line-height: 1.1; text-wrap: balance }
 .face, .star, .eye, .press, .tick, .body, .under { transform-box: view-box }
 /* The sheet with the stickers */
 .sheet {
@@ -195,11 +175,11 @@ footer p { max-width: 48em }
   .name { position: absolute; z-index: 1; left: 20px; top: 14px; padding: 0; font-size: 21px; gap: 10px }
   .name svg { width: 34px; height: 34px }
   /* The words first, then the MacBook as large as the first screen has room for beside --words, the height of all the rest */
-  .first { --words: calc(1.88 * clamp(30px, 9.3vw, 64px) + var(--more, 0px) + 340px) }
+  .first { --words: calc(1.88 * clamp(30px, 9.3vw, 64px) + var(--more, 0px) + 352px) }
   .scene {
     position: static;
     transform: none;
-    width: clamp(66%, (100svh - var(--words)) * 390 / 330, 100%);
+    width: clamp(60%, (100svh - var(--words)) * 390 / 330, 100%);
     margin-left: auto;
     aspect-ratio: 390/330;
   }
@@ -212,11 +192,9 @@ footer p { max-width: 48em }
     width: auto;
     margin: 8px 20px 0;
     min-height: 62px;
-    align-items: flex-start;
   }
   .said li { align-self: start }
-  .said h2 { font-size: 17px }
-  .dots { margin-top: -5px }
+  .said h2 { font-size: clamp(22px, 3.4vw, 32px) }
   .words { width: auto; margin: 0; padding: 64px 20px 0 }
   h1 { font-size: clamp(30px, 9.3vw, 64px); text-wrap: balance }
   .words p { margin: 12px 0 16px; font-size: 17px; line-height: 1.36 }
@@ -229,7 +207,8 @@ footer p { max-width: 48em }
 }
 @media (max-width: 600px) {
   /* 72 between the parts of the page, much less inside them */
-  .first { --words: calc(1.88 * clamp(30px, 9.3vw, 64px) + var(--more, 0px) + 382px) }
+  .first { --words: calc(1.88 * clamp(30px, 9.3vw, 64px) + var(--more, 0px) + 408px) }
+  .said h2 { font-size: clamp(18px, 5.4vw, 22px) }
   .words p { margin: 14px 0 20px }
   .sheet { margin: 72px -8px; padding: 28px 24px 32px }
   .sheet h2 { font-size: 26px }
@@ -287,7 +266,6 @@ footer p { max-width: 48em }
   .links.sends a { background: var(--quiet); color: var(--ink) }
 }
 /* A small iPhone: the texts need more lines, or there is little height */
-@media (max-width: 380px) { .said h2 { font-size: clamp(15px, 4.25vw, 17px) } }
 @media (max-width: 372px) { .first { --more: 23px } }
 @media (max-width: 344px) { .first { --more: 40px } }
 @media (max-width: 600px) and (max-height: 600px) {
@@ -297,7 +275,7 @@ footer p { max-width: 48em }
 }
 /* A small MacBook, where the browser leaves little height: a smaller picture, so the sentence below it is on the first screen too */
 @media (min-width: 1081px) and (max-height: 740px) {
-  .scene { top: 46%; width: min(57vw, max(90svh, 576px)) }
+  .scene { width: min(57vw, max(88svh, 576px)) }
   .said { bottom: 18px }
 }
 /* A phone held sideways, an iPad held sideways or a window that is wide but low: the words beside the picture */
@@ -320,14 +298,14 @@ footer p { max-width: 48em }
 </style>
 <!-- Without the script nothing plays, so all four sentences stand there and no button that does nothing. -->
 <noscript><style>
-.copy, .dots { display: none }
+.copy { display: none }
 .said li { grid-area: auto; opacity: 1 }
 .said ol { gap: 20px }
 .install { padding-right: 18px }
 @media (min-width: 1081px) {
   .first { height: auto; min-height: 0; max-height: none; --screen: clamp(640px, 100svh, 1180px) }
   .first .wide { height: var(--screen) }
-  .scene { top: calc(var(--screen) * .49) }
+  .scene { top: calc(var(--screen) * .45) }
   .said { position: static; width: auto; max-width: 1760px; margin: 0 auto; padding: 0 5vw }
   .said ol { grid-template-columns: repeat(4, 1fr); gap: 32px }
   .said li { align-self: start }
@@ -599,12 +577,6 @@ footer p { max-width: 48em }
       <li><h2>It stays awake while your agents are working, even with the lid closed</h2></li>
       <li><h2>It goes back to sleep when your agents are done</h2></li>
     </ol>
-    <div class="dots">
-      <button type="button" aria-current="true" aria-label="Open Claude or ChatGPT on your iPhone to wake it up"></button>
-      <button type="button" aria-label="Your agents can wake it up too"></button>
-      <button type="button" aria-label="It stays awake while your agents are working, even with the lid closed"></button>
-      <button type="button" aria-label="It goes back to sleep when your agents are done"></button>
-    </div>
   </div>
 </section>
 
@@ -659,7 +631,7 @@ const spring = ([r, z], t) => {
 
 // The story, one loop. 1: somebody opens Claude (the next time ChatGPT) on the iPhone, the Mac wakes up, that app's agent does its work, the Mac sleeps again.
 // 2: an agent in the cloud wakes it up. 3: three agents on the Mac work, it stays awake. 4: they're done, it sleeps.
-const LOOP = 20, WAKE = [1.75, 9.35], SLEEP = [7.2, 15.8], START = [.9, 8, 11, 15.3], REST = [6.4, 10.4, 12.6, 18];
+const LOOP = 20, WAKE = [1.75, 9.35], SLEEP = [7.2, 15.8], REST = [6.4, 10.4, 12.6, 18];
 const TEXT = [[-.5, 7.65], [7.9, 10.75], [11, 15.1], [15.35, 19.25]];
 const WORK = { grokbuild: [[11.1, 12.9]], claude: [[11.3, 13.9]], codex: [[11.5, 14.8]] };
 // Which sticker works in 1, for each app on the iPhone: Claude, ChatGPT, Wake Mac
@@ -713,7 +685,7 @@ const stickers = $$(".sticker").map(g => ({ g, name: g.dataset.name, x: +g.datas
   dx: 0, dy: 0, up: 0, hop: -9 }));
 const el = { dark: $(".dark"), face: $(".face"), eyes: $$(".eye"), star: $$(".star"), time: $(".time"), lock: $(".lock"),
   slide: $(".slide"), dim: $(".dim"), step: $(".step"), fixed: $(".fixed"), ok: $(".ok"), wheel: $(".wheel"), texts: $$(".said li"),
-  dots: $$(".dots button"), open: $(".open"), mine: $(".mine"), reply: $(".reply"), finger: $(".finger"),
+  open: $(".open"), mine: $(".mine"), reply: $(".reply"), finger: $(".finger"),
   marks: [$(".mark0"), $(".mark1")], apps: $$(".app"), paper: $(".paper") };
 const spots = [[-40, -112], [40, -112], [0, -8]];
 
@@ -774,17 +746,11 @@ function draw() {
   const w = Math.floor(now / .6);
   css(el.wheel, "transform", `rotate(${n(200 * (w + spring([.5, .85], now - w * .6)))}deg)`);
   // the sentence that belongs to the picture
-  const scene = now > LOOP - .55 ? 0 : TEXT.findLastIndex(([from]) => now >= from);
   el.texts.forEach((t, i) => {
     const v = value("text" + i);
     css(t, "opacity", String(n(held(v))));
-    css(t, "transform", `translateY(${n((1 - v) * 10)}px)`);
-    el.dots[i].style.setProperty("--on", n(Math.max(0, v)))
+    css(t, "transform", `translateY(${n((1 - v) * 10)}px)`)
   });
-  if (el.dots.at !== scene) {
-    el.dots.at = scene;
-    el.dots.forEach((d, i) => i === scene ? d.setAttribute("aria-current", "true") : d.removeAttribute("aria-current"))
-  }
   const p = value("press"), f = value("finger");
   el.apps.forEach((a, i) => css(a.firstElementChild, "transform", `scale(${n(1 - (i === app ? .12 * p : 0))})`));
   css(el.finger, "opacity", String(n(held(f))));
@@ -815,7 +781,7 @@ frame.off = true;
 const show = on => {
   going = on;
   // stopped between two sentences: back to the one that just left, so there is something to read
-  if (!on && !el.texts.some((t, i) => value("text" + i) > .9)) jump(REST[el.dots.at]);
+  if (!on && !el.texts.some((t, i) => value("text" + i) > .9)) jump(REST[now > LOOP - .55 ? 0 : TEXT.findLastIndex(([from]) => now >= from)]);
   run()
 };
 if (going) now = 0;
@@ -826,7 +792,6 @@ new IntersectionObserver(([e]) => { seen = e.isIntersecting; if (seen) run() }).
 
 // Tap an app on the iPhone: the Mac wakes up
 el.apps.forEach((a, i) => a.addEventListener("click", () => { jump(going ? 1.12 : REST[0], i); run() }));
-el.dots.forEach((d, i) => d.addEventListener("click", () => { jump(going ? START[i] : REST[i], 0); run() }));
 // Stickers stay where they are, only Yawn moves. But they can be moved with the mouse. A tap only makes them hop, so that a finger can still scroll.
 for (const s of stickers) s.g.addEventListener("pointerdown", e => {
   const back = s.g.parentNode.getScreenCTM().inverse(), x = e.clientX, y = e.clientY, dx = s.dx, dy = s.dy;

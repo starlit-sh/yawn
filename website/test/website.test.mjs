@@ -130,7 +130,7 @@ test("on a phone the words come first, then the MacBook and its sentence, everyt
   // The MacBook gets the height that is left. Heights as measured in WebKit: up to the button, and the sentence.
   const block = (rule) => { const from = html.indexOf(`\n@media ${rule} {`); assert.ok(from > 0, rule); return html.slice(from, html.indexOf("\n}", from)); };
   const rest = (rule) => Number(/--words: calc\(1\.88 \* clamp\(30px, 9\.3vw, 64px\) \+ var\(--more, 0px\) \+ (\d+)px\)/.exec(block(rule))[1]);
-  assert.match(block("(max-width: 1080px)"), /width: clamp\(66%, \(100svh - var\(--words\)\) \* 390 \/ 330, 100%\);/);
+  assert.match(block("(max-width: 1080px)"), /width: clamp\(60%, \(100svh - var\(--words\)\) \* 390 \/ 330, 100%\);/);
   const touch = rest("(max-width: 400px), (hover: none) and (pointer: coarse)"), low = rest("(max-width: 600px) and (max-height: 600px)");
   for (const [w, h, button, sentence] of [[393, 659, 301, 62], [402, 681, 303, 62], [440, 763, 309, 62], [375, 553, 273, 62], [820, 1106, 324, 62]]) {
     const head = 1.88 * Math.min(64, Math.max(30, .093 * w)), room = (h - head - (h <= 600 ? low : touch)) * 390 / 330, wide = Math.min(w, Math.max(.66 * w, room));
@@ -140,7 +140,7 @@ test("on a phone the words come first, then the MacBook and its sentence, everyt
 });
 test("without its script the page says everything and has no button that does nothing", async () => {
   const html = await page(), without = /<noscript><style>([^]*?)<\/style><\/noscript>/.exec(html)[1];
-  assert.match(without, /\.copy, \.dots \{ display: none \}/);
+  assert.match(without, /\.copy \{ display: none \}/);
   assert.match(without, /\.said li \{ grid-area: auto; opacity: 1 \}/);
   const body = html.replace(/<script>[^]*<\/script>/, "");
   assert.match(body, /<li><h2>Open Claude or ChatGPT on your iPhone to wake it up<\/h2>/);
@@ -152,8 +152,6 @@ test("keyboard and screen reader", async () => {
   assert.match(html, /<html lang="en">/);
   assert.equal(html.match(/<h1[ >]/g).length, 1);
   for (const [, tag, text] of html.matchAll(/<button([^>]*)>([^]*?)<\/button>/g)) assert.ok((attribute(tag, "aria-label") ?? text.replace(/<[^>]*>/g, "")).trim(), tag);
-  const steps = [...html.matchAll(/<li><h2>([^<]*)<\/h2>/g)].map(([, text]) => text);
-  assert.deepEqual([...html.matchAll(/<button type="button"(?: aria-current="true")? aria-label="([^"]*)"><\/button>/g)].map(([, text]) => text), steps);
   assert.match(html, /<svg class="scene"[^>]* role="img" aria-label="[^"]{40,}">/);
   for (const [tag] of html.matchAll(/<svg [^>]*>/g)) assert.ok(/aria-hidden="true"|role="img"/.test(tag), tag);
   assert.match(html, /:focus-visible \{ outline: 3px solid var\(--ink\)/);
@@ -228,8 +226,8 @@ test("Copy copies the install line, or marks it", async () => {
   }
 });
 test("the story plays all of its scenes, again and again", async () => {
-  const b = browser(await page()), texts = b.$$(".said li"), dots = b.$$(".dots button"), dark = b.$(".dark"), shown = [];
-  assert.equal(texts.length, dots.length);
+  const b = browser(await page()), texts = b.$$(".said li"), dark = b.$(".dark"), shown = [];
+  assert.equal(texts.length, 4);
   b.play(41, () => {
     const full = texts.findIndex((t) => Number(t.style.opacity) > .95);
     if (full >= 0 && shown.at(-1)?.scene !== full) shown.push({ scene: full, lid: [] });
@@ -245,7 +243,7 @@ test("the story plays all of its scenes, again and again", async () => {
   assert.deepEqual(b.wrong, []);
 });
 test("it stops when it isn't seen and for people who want less motion", async () => {
-  const html = await page(), b = browser(html), dots = b.$$(".dots button"), now = () => dots.findIndex((d) => d.at["aria-current"]);
+  const html = await page(), b = browser(html);
   assert.ok(b.play(2));
   b.seen(false);
   assert.ok(!b.play(1), "it plays although nobody sees it");
@@ -253,12 +251,6 @@ test("it stops when it isn't seen and for people who want less motion", async ()
   assert.ok(b.play(1));
   b.lessMotion(true);
   assert.ok(!b.play(4));
-  for (const [i, dot] of dots.entries()) {        // the buttons still show each scene
-    dot.click();
-    assert.ok(!b.play(4));
-    assert.equal(now(), i);
-    assert.equal(b.$$(".said li")[i].style.opacity, "1");
-  }
   b.lessMotion(false);
   assert.ok(b.play(1));
 
@@ -286,28 +278,6 @@ test("a phone that can share sends the address to the Mac, everything else doesn
   assert.equal(b.$(".send").textContent.trim(), "Send to my Mac");
   await b.$(".send").click();
   assert.deepEqual(sent, [{ title: "Yawn", url: "https://getyawn.dev" }]);
-});
-test("a finger gets at least 24 x 44 pixels for each dot, also beside the one that plays", async () => {
-  const html = await page(), all = browser(html).$$(".dots button").length;
-  const inset = (rule) => { const at = html.indexOf(rule); assert.ok(at > 0, rule); return /inset: ([^;}]*)/.exec(html.slice(at))[1].trim().split(" ").map(parseFloat); };
-  const [middle, first, last] = ["\n.dots button::after {", ".dots button:first-child::after,", ".dots button:last-child::after,"].map(inset);
-  for (let on = 0; on < all; on++) {
-    const boxes = []; let x = 0;
-    for (let i = 0; i < all; i++) { boxes.push([x, x += i === on ? 36 : 16]); }       // the dot and 4 on each side
-    const areas = boxes.map(([a, b], i) => {
-      if (i === on) return null;
-      const end = i === all - 1 || i === on - 1 ? last : i === 0 || i === on + 1 ? first : middle, [, right, , left = right] = end;
-      return { i, on: end === middle ? 1 : 0, from: a + left, to: b - right };
-    });
-    const hit = (p) => { let best = null; for (const s of areas) if (s && p >= s.from && p < s.to && (!best || s.on >= best.on)) best = s; return best ? best.i : boxes.findIndex(([a, b]) => p >= a && p < b); };
-    const wide = Array(all).fill(0); for (let p = -20; p < x + 20; p += .5) { const i = hit(p); if (i >= 0) wide[i] += .5; }
-    for (let i = 0; i < all; i++) {
-      if (i === on) continue;       // it gives a part of its place to its neighbours, nobody needs to press it
-      assert.ok(wide[i] >= 24, `dot ${i + 1} has ${wide[i]} while ${on + 1} plays`);
-      for (const p of [boxes[i][0] + 4, boxes[i][1] - 4.5]) assert.equal(hit(p), i, `dot ${i + 1} while ${on + 1} plays`);
-    }
-  }
-  assert.equal(28 - middle[2], 44);
 });
 test("opening an app on the iPhone wakes the MacBook", async () => {
   const b = browser(await page());
