@@ -279,13 +279,17 @@ extension PhoneLink: WakeAgentLinking {
                 // Told first, so the app can hold the Mac awake while the answer is made.
                 state.tell(wake)
                 Task { [weak self] in
-                    let isAwake = await ask(wake).awake
+                    let reply = await ask(wake), isAwake = reply.awake
                     guard let self else { return }
                     self.state.withLock { state in
                         guard state.key == key else { return }      // there are new secrets now
                         let isThere = state.agents.book?.agents.contains { $0.id == agent.id } == true
                         answer(nonce, !isThere ? .unknown : isAwake ? .awake : .no, &state)
-                        if isNew, AgentLimits.rest(after: agent.wakes, now: now) > 0 { tellServer(&state) }
+                        if isNew, reply.refused == true {
+                            state.agents.book?.refuse(agent.id, at: date)
+                            saveAgents(&state); state.agents.tell()
+                        }
+                        if isNew, state.agents.book?.agents.first(where: { $0.id == agent.id })?.rest(now: now) ?? 0 > 0 { tellServer(&state) }
                     }
                 }
             }

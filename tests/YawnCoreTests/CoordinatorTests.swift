@@ -3232,6 +3232,29 @@ private extension World {
         #expect(await wake(w, agent()) == false && w.blocker.count(.block) == 0)
     }
 
+    /// Such a wake doesn't count, so it must not hold the Mac later either.
+    @Test func aWakeThatTheBatteryRefusedNeverHoldsTheMac() async {
+        let w = await world(), event = PhoneEvent.agentWake(w.clock.now, agent())
+        w.change { $0.onBattery = true; $0.batteryPercent = 15 }
+        await w.settle()
+        w.phone.input.yield(event)
+        let reply = await w.phone.ask?(event)
+        #expect(reply?.awake == false && reply?.refused == true)
+        await w.wait(60)
+        w.change { $0.onBattery = false }
+        w.phone.input.yield(event)      // late news of it
+        await w.settle()
+        #expect(w.yawn.status.decision != .hold(.agentWoke))
+        let again = await w.phone.ask?(event)
+        #expect(again?.awake == false && again?.refused == nil)
+        #expect(await wake(w, agent()) == true && w.yawn.status.decision == .hold(.agentWoke))
+        // This one was held, so it counts, also if the heat ends it.
+        w.change { $0.heat = .critical }
+        await w.settle()
+        let hot = await w.phone.ask?(.agentWake(w.clock.now, agent()))
+        #expect(hot?.awake == false && hot?.refused == nil)
+    }
+
     /// While the Mac slept, it cooled down or was charged. The news of that may come after the wake.
     @Test(arguments: [true, false]) func aLimitThatEndedInSleepDoesNotRefuseTheWake(hot: Bool) async {
         let w = await world()

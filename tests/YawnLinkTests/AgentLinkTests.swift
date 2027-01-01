@@ -8,7 +8,7 @@ import YawnCore
 @Suite(.serialized, .timeLimit(.minutes(5))) final class AgentLinkTests {
     private let relay: LocalRelay, folder: URL, store = MemoryStore(), next = MemoryStore(), link: PhoneLink
     private let events = OSAllocatedUnfairLock<[PhoneEvent]>(initialState: []), lines = OSAllocatedUnfairLock<[String]>(initialState: [])
-    private let lists = OSAllocatedUnfairLock<[[WakeAgent]]>(initialState: []), isAwake = OSAllocatedUnfairLock(initialState: true)
+    private let lists = OSAllocatedUnfairLock<[[WakeAgent]]>(initialState: []), isAwake = OSAllocatedUnfairLock(initialState: true), isLow = OSAllocatedUnfairLock(initialState: false)
     private let later = OSAllocatedUnfairLock(initialState: 0.0)
     private var hearing: [Task<Void, Never>] = []
     private var file: URL { folder.appending(path: "agents.json") }
@@ -35,9 +35,10 @@ import YawnCore
     }
 
     private func start() async {
-        await link.start { [isAwake] _ in
+        await link.start { [isAwake, isLow] _ in
             var reply = PhoneReply(battery: 50, charging: false, agents: [], lastSleep: nil)
             reply.awake = isAwake.withLock { $0 }
+            if isLow.withLock({ $0 }) { reply.awake = false; reply.refused = true }
             return reply
         }
     }
@@ -290,6 +291,39 @@ import YawnCore
         try await until("one more") { agents.first?.wakes.count == 6 }
         let left = try #require(agents.first?.end).timeIntervalSince(Date() + later.withLock { $0 })
         #expect((895...900).contains(left), "\(left)")
+    }
+
+    /// The Mac wasn't held awake for these. But each woke it for a moment, so they have limits too.
+    @Test func aLowBatteryUsesUpNoWakes() async throws {
+        try await pair()
+        let key = try await add()
+        func low(_ isSo: Bool) { isLow.withLock { $0 = isSo } }
+        low(true)
+        for count in 1...3 {
+            #expect(try await answer(wake(key)) == "no", "\(count)")
+            try await until("refused") { agents.first?.refused.count == count }
+            later.withLock { $0 += 10 }
+        }
+        #expect(agents.first?.wakes == [])
+        low(false)
+        for i in 0..<4 {
+            if i > 0 { later.withLock { $0 += 880 } }
+            #expect(try await answer(wake(key)) == "awake", "\(i)")
+        }
+        later.withLock { $0 += 880 }
+        #expect(try await answer(wake(key)) == "limit")
+        // Four refused ones in an hour are the most.
+        later.withLock { $0 += 3600 }
+        low(true)
+        for count in 4...7 {
+            #expect(try await answer(wake(key)) == "no", "\(count)")
+            try await until("refused") { agents.first?.refused.count == count }
+        }
+        #expect(try await answer(wake(key)) == "limit")
+        try await until("the rest") { relay.aboutAgents.contains { $0.contains(#""rest":3"#) } }
+        #expect(agents.first?.wakes.count == 4)
+        let id = AgentBook.id(of: try #require(store.saved))
+        #expect(AgentBook(id: id, saved: try Data(contentsOf: file)).agents.first?.refused.count == 7)
     }
 
     @Test func theServerHearsWhenAnAgentHasToRest() async throws {

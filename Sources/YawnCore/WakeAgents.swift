@@ -111,13 +111,18 @@ public struct WakeAgent: Codable, Equatable, Sendable, Identifiable {
     public var wakes: [Date]
     /// When the time of its wakes is over. A wake that counts while the Mac is still held awake adds its 15 minutes at the end.
     public var until: Date?
+    /// When a low battery said no. The Mac was never held awake for these, so they have the same limits again for themselves.
+    public var refused: [Date] = []
 
     public init(id: String, platform: WakePlatform, added: Date, wakes: [Date] = [], until: Date? = nil) {
         self.id = id; self.platform = platform; self.added = added; self.wakes = wakes; self.until = until
     }
 
-    /// The same, also for a wake that an older Yawn saved.
+    /// `until`, also for a wake that an older Yawn saved.
     public var end: Date? { until ?? wakes.max().map { $0 + AgentLimits.minutes * 60 } }
+
+    /// Seconds until it may wake the Mac again, 0 if now.
+    public func rest(now: Date) -> Double { max(AgentLimits.rest(after: wakes, now: now), AgentLimits.rest(after: refused, now: now)) }
 }
 
 public enum AgentLimits {

@@ -8,7 +8,7 @@ enum WakeAgentWords {
 
     /// The line below an agent's name.
     static func line(_ agent: WakeAgent, now: Date = Date(), in calendar: Calendar = .current, locale: Locale = .current) -> String {
-        let rest = AgentLimits.rest(after: agent.wakes, now: now)
+        let rest = agent.rest(now: now)
         if rest > 0 { return "It can wake your Mac again \(YawnStatus.when(now + rest, now: now, in: calendar, locale: locale))." }
         guard let last = agent.wakes.max() else { return "Added \(day(agent.added, now: now, in: calendar))." }
         return "Last wake: \(day(last, now: now, in: calendar)) \(time(last, in: calendar, locale: locale))."

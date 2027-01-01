@@ -27,6 +27,8 @@ public struct PhoneReply: Codable, Equatable, Sendable {
     public var first: Bool?
     /// Only there when true: the Mac can't stay awake, and the last answer said so already. The automation then stays quiet.
     public var again: Bool?
+    /// Only for an agent in the cloud, and only there when true: the battery is low, and Yawn won't hold the Mac for this wake later either.
+    public var refused: Bool?
     public init(battery: Int, charging: Bool, agents: [AgentKind], lastSleep: SleepReason?) {
         self.battery = battery; self.charging = charging; self.agents = agents; self.lastSleep = lastSleep
     }

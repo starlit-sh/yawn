@@ -33,7 +33,7 @@ If someone else might have it, go to Settings > iPhone > "Lost your iPhone?" in 
 
 ## Agents that can wake your Mac
 
-If you connect Duet, Dots or Grok Bot in setup or Settings, each gets a key of its own. It can only wake your Mac, up to 4 times an hour and 12 times a day, for 15 minutes each. If it asks again while your Mac is still awake, those 15 minutes are added at the end. So one agent can keep it awake for at most 3 hours in 24 hours. The limits for battery and heat still count. "Remove" in Settings works at once.
+If you connect Duet, Dots or Grok Bot in setup or Settings, each gets a key of its own. It can only wake your Mac, up to 4 times an hour and 12 times a day, for 15 minutes each. If it asks again while your Mac is still awake, those 15 minutes are added at the end. So one agent can keep it awake for at most 3 hours in 24 hours. The limits for battery and heat still count. If the battery is too low, a request only wakes your Mac for a moment. Those don't count as wakes, but there can also only be 4 in an hour and 12 in a day. "Remove" in Settings works at once.
 
 - These agents can't sign a wake request like your iPhone does. Their connector sends their key each time, and the server sees it while passing it on. It doesn't save it. **A hacked server could keep such a key and wake your Mac with it, within these limits, until you remove the agent.** By itself, it couldn't do anything else on your Mac.
 - Anyone who gets hold of an agent's key can do the same.

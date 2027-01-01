@@ -218,8 +218,10 @@ public struct SystemClock: TimeKeeping {
     @ObservationIgnored private var clockThen = 0.0         // the value of `clockIs` that the dates in `sessions` belong to
     @ObservationIgnored private var mac: MacState?          // nil until the first reading, or if readings stop
     @ObservationIgnored private var phoneSeen: [PhoneWay: Double] = [:]
-    /// The last wake by each agent in the cloud: when, and the same in `steady` time.
+    /// The last wake by each agent in the cloud: when, and in `steady` time when that was and when its 15 minutes begin.
     @ObservationIgnored private var agentWakes: [WakeAgent.ID: (platform: WakePlatform, at: Date, heard: Double, steady: Double)] = [:]
+    /// The last wake by each agent that the low battery refused.
+    @ObservationIgnored private var refusedWakes: [WakeAgent.ID: Date] = [:]
     /// News of a wake by one of these may still be on its way.
     @ObservationIgnored private var removedAgents: Set<WakeAgent.ID> = []
     /// Whether `phone` was last told to start.
@@ -510,6 +512,7 @@ public struct SystemClock: TimeKeeping {
     /// An agent in the cloud woke the Mac. Nothing about the iPhone changes here: setup must not take an agent for it, and it
     /// must not miss a notice because of one. The same wake may come twice, as with the iPhone, or be repeated by the agent.
     private func agentUsed(_ agent: WakeAgent, at date: Date) {
+        guard refusedWakes[agent.id] != date else { return }
         noticeSleep()
         let steady = clock.steady - max(0, clock.now.timeIntervalSince(date)), last = agentWakes[agent.id]
         if last?.at != date, steady > last?.heard ?? -.infinity {
@@ -603,7 +606,13 @@ public struct SystemClock: TimeKeeping {
         // A wake request may wake an open Mac for only a few seconds. If somebody is using
         // the Mac, it stays awake by itself.
         reply.awake = isInUse || (decision.isHold && held && failingSince == nil)
-        if case .agentWake = event { return reply }     // the rest is about what the iPhone was told
+        if case .agentWake(let date, let agent) = event {
+            // It won't count, so it must not hold the Mac later either, for example once the charger is in.
+            if !reply.awake, decision == .allowSleep(.batteryFloor), agentWakes[agent.id]?.at == date {
+                agentWakes[agent.id] = nil; refusedWakes[agent.id] = date; reply.refused = true
+            }
+            return reply     // the rest is about what the iPhone was told
+        }
         if case .wake(let date, byHand: true) = event, date == firstPress { reply.first = true }
         if reply.awake { saved.saidNoStay = false } else if saved.saidNoStay { reply.again = true } else { saved.saidNoStay = true }
         return reply
