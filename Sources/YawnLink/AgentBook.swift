@@ -94,7 +94,10 @@ struct AgentBook: Equatable {
     mutating func refuse(_ id: WakeAgent.ID, at date: Date) {
         guard let index = agents.firstIndex(where: { $0.id == id }), agents[index].wakes.contains(date) else { return }
         agents[index].wakes.removeAll { $0 == date }
-        agents[index].refused = agents[index].refused.filter { date.timeIntervalSince($0) < 86_400 } + [date]
+        // Asked again within a minute, it is the same one, as with a wake that counts.
+        if agents[index].refused.max().map({ date.timeIntervalSince($0) >= AgentLimits.sameWake }) ?? true {
+            agents[index].refused = agents[index].refused.filter { date.timeIntervalSince($0) < 86_400 } + [date]
+        }
         agents[index].until = date
     }
 

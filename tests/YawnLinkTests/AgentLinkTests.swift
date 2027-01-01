@@ -302,7 +302,7 @@ import YawnCore
         for count in 1...3 {
             #expect(try await answer(wake(key)) == "no", "\(count)")
             try await until("refused") { agents.first?.refused.count == count }
-            later.withLock { $0 += 10 }
+            later.withLock { $0 += 61 }
         }
         #expect(agents.first?.wakes == [])
         low(false)
@@ -318,12 +318,27 @@ import YawnCore
         for count in 4...7 {
             #expect(try await answer(wake(key)) == "no", "\(count)")
             try await until("refused") { agents.first?.refused.count == count }
+            later.withLock { $0 += 61 }
         }
         #expect(try await answer(wake(key)) == "limit")
         try await until("the rest") { relay.aboutAgents.contains { $0.contains(#""rest":3"#) } }
         #expect(agents.first?.wakes.count == 4)
         let id = AgentBook.id(of: try #require(store.saved))
         #expect(AgentBook(id: id, saved: try Data(contentsOf: file)).agents.first?.refused.count == 7)
+    }
+
+    /// An agent that hears no often tries again at once. That must not keep it out once the charger is in.
+    @Test func tryingAgainAtOnceWithALowBatteryCountsOnce() async throws {
+        try await pair()
+        let key = try await add()
+        isLow.withLock { $0 = true }
+        for i in 0..<6 {
+            #expect(try await answer(wake(key)) == "no", "\(i)")
+            later.withLock { $0 += 5 }
+        }
+        #expect(agents.first?.refused.count == 1)
+        isLow.withLock { $0 = false }
+        #expect(try await answer(wake(key)) == "awake")
     }
 
     @Test func theServerHearsWhenAnAgentHasToRest() async throws {
