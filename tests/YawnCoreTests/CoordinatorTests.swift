@@ -3192,6 +3192,35 @@ private extension World {
         #expect(w.yawn.status.decision == .hold(.agentWoke))
     }
 
+    /// A wake that counts during a hold adds its 15 minutes at the end, and never more than that.
+    @Test(arguments: [0.0, 86_400]) func aWakeDuringAHoldAddsItsMinutesAtTheEnd(tooMuch: Double) async {
+        let w = await world(), first = w.clock.now
+        for i in 0..<4 {
+            if i > 0 { await w.wait(300) }
+            #expect(await wake(w, WakeAgent(id: "one", platform: .claude, added: .distantPast, wakes: [w.clock.now], until: first + Double(i + 1) * 900 + (i > 0 ? tooMuch : 0))) == true)
+        }
+        await w.wait(3600 - 900 - 60)
+        #expect(w.yawn.status.decision == .hold(.agentWoke) && w.blocker.count(.sleep) == 0)
+        await w.wait(150)
+        #expect(w.yawn.status.decision == .allowSleep(.agentsDone) && w.blocker.count(.sleep) == 1)
+    }
+
+    /// The user put the Mac to sleep while more than 15 minutes were left. The next wake begins anew.
+    @Test func whatWasLeftIsGoneAfterSleep() async {
+        let w = await world(), first = w.clock.now
+        func one(until end: Date) -> WakeAgent { WakeAgent(id: "one", platform: .claude, added: .distantPast, wakes: [w.clock.now], until: end) }
+        _ = await wake(w, one(until: first + 900))
+        await w.wait(300)
+        _ = await wake(w, one(until: first + 1800))
+        w.clock.nap(60)
+        await w.settle()
+        #expect(await wake(w, one(until: w.clock.now + 900)) == true)
+        await w.wait(14 * 60)
+        #expect(w.yawn.status.decision == .hold(.agentWoke))
+        await w.wait(90)
+        #expect(w.yawn.status.decision == .allowSleep(.agentsDone))
+    }
+
     @Test func batteryAndHeatComeFirst() async {
         let w = await world()
         w.change { $0.onBattery = true; $0.batteryPercent = 15 }

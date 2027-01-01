@@ -225,8 +225,9 @@ extension PhoneLink: WakeAgentLinking {
         tellServer(&state)
     }
 
-    /// For a message about an agent. Returns false if it was useless. `isNew`: a wake that counts, even if the last one wasn't long ago.
-    func heard(_ message: AgentMessage, _ state: inout State, key: String, isNew: Bool = false) -> Bool {
+    /// For a message about an agent. Returns false if it was useless. `isHeld`: whether the
+    /// Mac is still held awake, if that was already asked.
+    func heard(_ message: AgentMessage, _ state: inout State, key: String, isHeld: Bool? = nil) -> Bool {
         guard state.agents.isUsed else {
             log("ignored something")
             return false
@@ -241,19 +242,19 @@ extension PhoneLink: WakeAgentLinking {
             return true
         case .wake(let agentKey, let nonce):
             let now = Date(timeIntervalSince1970: clock.now())
-            if !isNew, let last = state.agents.book?.lastWake(agentKey, now: now), let ask = state.answer {
+            if isHeld == nil, let last = state.agents.book?.lastWake(agentKey, now: now), let ask = state.answer {
                 Task { [weak self] in
                     let isAwake = await ask(.agentWake(last.at, last.agent)).awake
                     guard let self else { return }
                     self.state.withLock { state in
                         guard state.key == key else { return }
                         let isThere = state.agents.book?.agents.contains { $0.id == last.agent.id } == true
-                        if isThere, isAwake { answer(nonce, .awake, &state) } else { _ = heard(message, &state, key: key, isNew: true) }
+                        if isThere, isAwake, last.isEnough { answer(nonce, .awake, &state) } else { _ = heard(message, &state, key: key, isHeld: isAwake) }
                     }
                 }
                 return true
             }
-            switch state.agents.book?.check(agentKey, now: now) ?? .unknown {
+            switch state.agents.book?.check(agentKey, now: now, isHeld: isHeld ?? false) ?? .unknown {
             case .unknown:
                 log("agent unknown")
                 answer(nonce, .unknown, &state)

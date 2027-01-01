@@ -49,7 +49,7 @@ struct AgentBook: Equatable {
     static func id(of secrets: Secrets) -> String { agentHash("yawn-id", secrets.pass) }
 
     private struct File: Codable {
-        struct Agent: Codable { let id: String, platform: WakePlatform, added: Double, wakes: [Double] }
+        struct Agent: Codable { let id: String, platform: WakePlatform, added: Double, wakes: [Double], until: Double? }
         var v = 1
         let id: String, agents: [Agent]
     }
@@ -59,7 +59,8 @@ struct AgentBook: Equatable {
         self.id = id
         guard let file = saved.flatMap({ try? JSONDecoder().decode(File.self, from: $0) }), file.v == 1, file.id == id else { return }
         agents = file.agents.prefix(AgentLimits.mostAgents).filter { Self.isHash($0.id) }.map {
-            WakeAgent(id: $0.id, platform: $0.platform, added: Date(timeIntervalSince1970: $0.added), wakes: $0.wakes.map(Date.init(timeIntervalSince1970:)))
+            WakeAgent(id: $0.id, platform: $0.platform, added: Date(timeIntervalSince1970: $0.added), wakes: $0.wakes.map(Date.init(timeIntervalSince1970:)),
+                      until: $0.until.map(Date.init(timeIntervalSince1970:)))
         }
     }
 
@@ -67,32 +68,43 @@ struct AgentBook: Equatable {
         let encoder = JSONEncoder()
         encoder.outputFormatting = .sortedKeys
         return try encoder.encode(File(id: id, agents: kept.map {
-            .init(id: $0.id, platform: $0.platform, added: $0.added.timeIntervalSince1970, wakes: $0.wakes.map(\.timeIntervalSince1970))
+            .init(id: $0.id, platform: $0.platform, added: $0.added.timeIntervalSince1970, wakes: $0.wakes.map(\.timeIntervalSince1970),
+                  until: $0.until?.timeIntervalSince1970)
         }))
     }
 
     /// The whole decision about a wake. Every one that is accepted counts, even if the battery or the heat then says no,
-    /// because it woke the Mac.
-    mutating func check(_ key: String, now: Date) -> Answer {
+    /// because it woke the Mac. `isHeld`: the Mac is still held awake, so the 15 minutes begin when the time before is over. Each
+    /// wake that counts is 15 minutes, however the calls come, so a key can't get more than that out of the limits.
+    mutating func check(_ key: String, now: Date, isHeld: Bool = false) -> Answer {
         guard let index = index(of: key) else { return .unknown }
         settle(now: now)
         if let last = agents[index].wakes.max(), now.timeIntervalSince(last) < AgentLimits.sameWake { return .wake(agents[index], at: last, isNew: false) }
         guard AgentLimits.rest(after: agents[index].wakes, now: now) == 0 else { return .limit }
+        let end = agents[index].end
         agents[index].wakes = agents[index].wakes.filter { now.timeIntervalSince($0) < 86_400 } + [now]
+        agents[index].until = (isHeld ? max(now, end ?? now) : now) + AgentLimits.minutes * 60
         return .wake(agents[index], at: now, isNew: true)
     }
 
-    /// The last wake, if this call is the same one in case the Mac is still held awake. Changes nothing.
-    func lastWake(_ key: String, now: Date) -> (agent: WakeAgent, at: Date)? {
-        guard let index = index(of: key), let last = agents[index].wakes.max() else { return nil }
-        let age = now.timeIntervalSince(last)
-        return age >= AgentLimits.sameWake && age < AgentLimits.sameWakeIfAwake ? (agents[index], last) : nil
+    /// The last wake, if its time isn't over. `isEnough`: this call is the same wake in case the Mac is still held awake.
+    /// Changes nothing.
+    func lastWake(_ key: String, now: Date) -> (agent: WakeAgent, at: Date, isEnough: Bool)? {
+        guard let index = index(of: key), let last = agents[index].wakes.max(), let end = agents[index].end else { return nil }
+        let age = now.timeIntervalSince(last), left = end.timeIntervalSince(now)
+        let isEnough = age < AgentLimits.sameWakeIfAwake || left >= AgentLimits.minutes * 60
+        // Without a wake left, the answer is clear.
+        guard age >= AgentLimits.sameWake, left > 0, isEnough || AgentLimits.rest(after: agents[index].wakes, now: now) == 0 else { return nil }
+        return (agents[index], last, isEnough)
     }
 
     /// If the clock was set back, wakes from the future count as now. Changed here, so that they grow old from now on.
     /// Otherwise a clock that was wrong once could keep an agent out for years.
     mutating func settle(now: Date) {
-        for i in agents.indices { agents[i].wakes = agents[i].wakes.map { min($0, now) } }
+        for i in agents.indices where agents[i].wakes.contains(where: { $0 > now }) {
+            agents[i].until = agents[i].end.map { min($0, now + AgentLimits.minutes * 60) }
+            agents[i].wakes = agents[i].wakes.map { min($0, now) }
+        }
     }
 
     /// Takes the same time for each key of the right form, whether and where it is on the list.

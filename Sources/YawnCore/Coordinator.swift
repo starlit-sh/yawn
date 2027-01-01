@@ -116,7 +116,8 @@ public struct SystemClock: TimeKeeping {
         guard !agents.isEmpty else { return }
         for agent in agents {
             guard let last = agent.wakes.max(), last <= clock.now, agentWakes[agent.id] == nil else { continue }
-            agentWakes[agent.id] = (agent.platform, last, clock.steady - clock.now.timeIntervalSince(last))
+            let heard = clock.steady - clock.now.timeIntervalSince(last)
+            agentWakes[agent.id] = (agent.platform, last, heard, min(max(heard, lastMinutes(of: agent) ?? heard), clock.steady + AgentLimits.minutes * 60))
         }
         act()
     }
@@ -218,7 +219,7 @@ public struct SystemClock: TimeKeeping {
     @ObservationIgnored private var mac: MacState?          // nil until the first reading, or if readings stop
     @ObservationIgnored private var phoneSeen: [PhoneWay: Double] = [:]
     /// The last wake by each agent in the cloud: when, and the same in `steady` time.
-    @ObservationIgnored private var agentWakes: [WakeAgent.ID: (platform: WakePlatform, at: Date, steady: Double)] = [:]
+    @ObservationIgnored private var agentWakes: [WakeAgent.ID: (platform: WakePlatform, at: Date, heard: Double, steady: Double)] = [:]
     /// News of a wake by one of these may still be on its way.
     @ObservationIgnored private var removedAgents: Set<WakeAgent.ID> = []
     /// Whether `phone` was last told to start.
@@ -501,13 +502,20 @@ public struct SystemClock: TimeKeeping {
         }
     }
 
+    /// When the 15 minutes of an agent's last wake begin, in the clock's `steady`. Later than the wake if the time before wasn't over.
+    private func lastMinutes(of agent: WakeAgent) -> Double? {
+        agent.end.map { clock.steady + $0.timeIntervalSince(clock.now) - AgentLimits.minutes * 60 }
+    }
+
     /// An agent in the cloud woke the Mac. Nothing about the iPhone changes here: setup must not take an agent for it, and it
     /// must not miss a notice because of one. The same wake may come twice, as with the iPhone, or be repeated by the agent.
     private func agentUsed(_ agent: WakeAgent, at date: Date) {
         noticeSleep()
         let steady = clock.steady - max(0, clock.now.timeIntervalSince(date)), last = agentWakes[agent.id]
-        if last?.at != date, steady > last?.steady ?? -.infinity {
-            agentWakes[agent.id] = (agent.platform, date, steady)
+        if last?.at != date, steady > last?.heard ?? -.infinity {
+            // Never more than 15 minutes after the end of the time before, even if the clock was set meanwhile.
+            let latest = last.map { $0.steady + AgentLimits.minutes * 60 } ?? clock.steady + AgentLimits.minutes * 60
+            agentWakes[agent.id] = (agent.platform, date, steady, max(steady, min(lastMinutes(of: agent) ?? steady, latest)))
             // After a release, a new wake may start a new hold, even if a safety limit caused the release.
             sleptAnyway = nil
             if !held { stopped = nil; gaveUp = false }
@@ -655,7 +663,7 @@ public struct SystemClock: TimeKeeping {
             if !mac.onBattery, stopped == .batteryFloor { stopped = nil }
             if let told = saved.cutOffTold, isOver(told, for: mac) { saved.cutOffTold = nil }
 
-            decision = decide(sessions: sessions, phoneSeen: phoneSeen.mapValues(date), agentWoke: lastAgentWake.map { date($0.steady) }, mac: mac, settings: limits, runIsNear: plans.needMac(at: now), now: now)
+            decision = decide(sessions: sessions, phoneSeen: phoneSeen.mapValues(date), agentWoke: lastAgentWake.map { min(date($0.steady), now) }, mac: mac, settings: limits, runIsNear: plans.needMac(at: now), now: now)
 
             if [.hold(.phoneInUse), .hold(.agentWoke), .hold(.waitingForYou), .hold(.agentEnded)].contains(decision), mac.lidClosedSince != nil, mac.onBattery,
                let offlineSince, steady - max(offlineSince, waitingSince(now)) >= Self.longestOffline {
@@ -891,7 +899,7 @@ public struct SystemClock: TimeKeeping {
         saved.wokenBy = []
     }
 
-    private var lastAgentWake: (platform: WakePlatform, at: Date, steady: Double)? { agentWakes.values.max { $0.steady < $1.steady } }
+    private var lastAgentWake: (platform: WakePlatform, at: Date, heard: Double, steady: Double)? { agentWakes.values.max { $0.steady < $1.steady } }
 
     private var sinceAnAgentStopped: Double { sessions.map { abs(clock.now.timeIntervalSince($0.since)) }.min() ?? .infinity }
 

@@ -109,10 +109,15 @@ public struct WakeAgent: Codable, Equatable, Sendable, Identifiable {
     public let added: Date
     /// The wakes that count for the limits, and always the last one, because Settings shows it.
     public var wakes: [Date]
+    /// When the time of its wakes is over. A wake that counts while the Mac is still held awake adds its 15 minutes at the end.
+    public var until: Date?
 
-    public init(id: String, platform: WakePlatform, added: Date, wakes: [Date] = []) {
-        self.id = id; self.platform = platform; self.added = added; self.wakes = wakes
+    public init(id: String, platform: WakePlatform, added: Date, wakes: [Date] = [], until: Date? = nil) {
+        self.id = id; self.platform = platform; self.added = added; self.wakes = wakes; self.until = until
     }
+
+    /// The same, also for a wake that an older Yawn saved.
+    public var end: Date? { until ?? wakes.max().map { $0 + AgentLimits.minutes * 60 } }
 }
 
 public enum AgentLimits {
@@ -120,6 +125,7 @@ public enum AgentLimits {
     /// Another call this many seconds after a wake is the same wake.
     public static let sameWake = 60.0
     /// The same, if the Mac is still held awake. An agent may ask again and again until its own connection to the Mac is back.
+    /// A later call doesn't count either while 15 minutes or more are left.
     public static let sameWakeIfAwake = 300.0
 
     /// Seconds until the next wake is allowed, 0 if now. A time in the future means that the clock was set back. It counts

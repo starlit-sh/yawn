@@ -90,6 +90,38 @@ struct AgentBookTests {
         #expect(book.agents[0].wakes.count == 12)
     }
 
+    /// However the calls come and whenever the Mac is put to sleep in between: one key never keeps the Mac awake for more than
+    /// 4 times 15 minutes in any hour, and 12 times in any 24 hours. That is the same as if each wake waited for the end of the last one.
+    @Test func noPatternOfCallsGetsMoreTimeOutOfTheLimits() throws {
+        struct Random: RandomNumberGenerator { var x: UInt64; mutating func next() -> UInt64 { x = x &* 6364136223846793005 &+ 1442695040888963407; return x ^ (x >> 29) } }
+        let day = now
+        var highest = (hour: 0.0, day: 0.0)
+        for round in 0..<48 {
+            var random = Random(x: UInt64(round) &* 7919 &+ 1), book = try book(), time = 0.0, end = 0.0, held: [(from: Double, to: Double)] = []
+            let gaps = [[20.0...90], [60...60], [290...310], [600...600], [840...900], [1...1800], [1...60, 3000...4000], [880...890, 1...7200]][round % 8], sleeps = round % 3 == 0
+            func cut(at time: Double) { if let last = held.last { held[held.count - 1].to = min(last.to, time) } }
+            while time < 3 * 86_400 {
+                let now = now + time
+                // The same steps as in `PhoneLink.heard`.
+                let last = book.lastWake(V.text("key"), now: now), isHeld = last != nil && time < end
+                if !(isHeld && last!.isEnough), case .wake(let agent, _, true) = book.check(V.text("key"), now: now, isHeld: isHeld) {
+                    cut(at: time)
+                    end = try #require(agent.end).timeIntervalSince(day)
+                    #expect(end - time <= 1800)
+                    held.append((time, end))
+                }
+                time += Double.random(in: gaps.randomElement(using: &random)!, using: &random).rounded()
+                if sleeps, time < end, Int.random(in: 0..<6, using: &random) == 0 { end = time - 0.5; cut(at: end) }
+            }
+            func most(in length: Double) -> Double {
+                held.flatMap { [$0.from, $0.to - length] }.map { start in held.reduce(0) { $0 + max(0, min($1.to, start + length) - max($1.from, start)) } }.max() ?? 0
+            }
+            highest.hour = max(highest.hour, most(in: 3600)); highest.day = max(highest.day, most(in: 86_400))
+            #expect(most(in: 3600) <= 3600.001 && most(in: 86_400) <= 12 * 900.001, "\(round)")
+        }
+        #expect(abs(highest.hour - 3600) < 1 && abs(highest.day - 12 * 900) < 1, "both are reached: \(highest)")
+    }
+
     /// Stricter, but never for ever.
     @Test func aClockThatWasWrongKeepsNobodyOutForLong() throws {
         let book = Book(try book()), key = V.text("key"), year = 365 * 86_400.0

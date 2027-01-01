@@ -234,10 +234,10 @@ import YawnCore
         try await pair()
         let key = try await add()
         for i in 0..<4 {
-            if i > 0 { later.withLock { $0 += 310 } }
+            if i > 0 { later.withLock { $0 += 880 } }
             #expect(try await answer(wake(key)) == "awake", "\(i)")
         }
-        later.withLock { $0 += 310 }
+        later.withLock { $0 += 880 }
         for _ in 0...Connection.junkPerHour { wake(key) }
         try await until("left") { lines.withLock { $0.contains("not connected: noisy") } }
         #expect(wakes.count == 4)
@@ -267,22 +267,47 @@ import YawnCore
         #expect(try await answer(wake(key)) == "unknown")
     }
 
+    /// As the tool's description says: again after 10 minutes, if the work needs longer.
+    @Test func askingEveryTenMinutesKeepsTheMacAwakeForAnHour() async throws {
+        try await pair()
+        let key = try await add(), began = Date()
+        for minute in [0, 10, 20, 30, 40] {
+            if minute > 0 { later.withLock { $0 += 600 } }
+            #expect(try await answer(wake(key)) == "awake", "\(minute)")
+        }
+        try await until("four wakes") { agents.first?.wakes.count == 4 }
+        #expect(wakes.count == 4)
+        let end = try #require(agents.first?.end).timeIntervalSince(began)
+        #expect((3600...3605).contains(end), "\(end)")
+        later.withLock { $0 += 600 }
+        #expect(try await answer(wake(key)) == "limit")
+        later.withLock { $0 += 601 }
+        #expect(try await answer(wake(key)) == "awake")
+        // The Mac was put to sleep. What was left is gone, so the next time begins now.
+        isAwake.withLock { $0 = false }
+        later.withLock { $0 += 601 }
+        wake(key)
+        try await until("one more") { agents.first?.wakes.count == 6 }
+        let left = try #require(agents.first?.end).timeIntervalSince(Date() + later.withLock { $0 })
+        #expect((895...900).contains(left), "\(left)")
+    }
+
     @Test func theServerHearsWhenAnAgentHasToRest() async throws {
         try await pair()
         let key = try await add()
         for i in 0..<4 {
-            if i > 0 { later.withLock { $0 += 310 } }
+            if i > 0 { later.withLock { $0 += 880 } }
             #expect(try await answer(wake(key)) == "awake", "\(i)")
         }
-        try await until("the rest") { relay.aboutAgents.last?.contains(#""rest":2"#) == true }
+        try await until("the rest") { relay.aboutAgents.last?.contains(#""rest":9"#) == true }
         let rest = try #require(try list(relay.aboutAgents.count - 1).keys[0]["rest"] as? Int)
-        #expect((2665...2670).contains(rest))
-        later.withLock { $0 += 310 }
+        #expect((955...960).contains(rest))
+        later.withLock { $0 += 880 }
         // The server should have known, so it hears it again. But not each time, because Yawn may only send so much.
         let before = relay.aboutAgents.count
         for _ in 0..<2 { #expect(try await answer(wake(key)) == "limit") }
         try await said(before + 3)
-        #expect(relay.aboutAgents[before...].count { $0.contains(#""rest":2"#) } == 1)
+        #expect(relay.aboutAgents[before...].count { $0.contains(#""rest":"#) && !$0.contains(#""rest":0"#) } == 1)
         #expect(wakes.count == 4)
         // The iPhone has its own limits.
         #expect(try await relay.send("wake", #require(store.saved)).status == 200)
