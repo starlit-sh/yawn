@@ -56,8 +56,11 @@ struct SettingsView: View {
     @AccessibilityFocusState private var titleFocused: Bool
 
     var column: Double { 430 * u }
-    /// The first row is as high as the first place.
     private var top: Double { 50 + 3 * u }
+    /// The words of a title stand on the same line as those of the first row.
+    private var titleTop: Double { 50 - 5.5 * u }
+    /// The first place is as high as the second row.
+    private var placesTop: Double { 50 + 46 * u }
     /// Always the same, whatever is in it, so the window never changes its size. In whole points like a window's, or a thin line of
     /// the window behind it would show at the edge.
     private var height: Double { min((SettingsStage.height * u).rounded(.up), room.height.rounded(.down)) }
@@ -88,12 +91,17 @@ struct SettingsView: View {
 
     var body: some View {
         HStack(spacing: 0) {
-            PlaceMenu(places: places, chosen: open, troubled: Set(places.filter(hasTrouble)), focus: $menuFocused, choose: go)
-                .padding(EdgeInsets(top: 50, leading: 22, bottom: 0, trailing: 22))
-                .frame(height: height, alignment: .top)
-                .opacity(isAsking ? 0 : 1)
-                .disabled(isAsking)
-                .background { SettingsScene(stage: stage, mood: mood, settings: controller.settings, holds: holds, below: 50 + PlaceMenu.row * u * Double(places.count)) }
+            VStack(alignment: .leading, spacing: 0) {
+                title("Settings")
+                    .padding(.leading, PlaceMenu.indent * u)
+                    .frame(height: placesTop - titleTop, alignment: .top)
+                PlaceMenu(places: places, chosen: open, troubled: Set(places.filter(hasTrouble)), focus: $menuFocused, choose: go)
+            }
+            .padding(EdgeInsets(top: titleTop, leading: 22, bottom: 0, trailing: 22))
+            .frame(height: height, alignment: .top)
+            .opacity(isAsking ? 0 : 1)
+            .disabled(isAsking)
+            .background { SettingsScene(stage: stage, mood: mood, settings: controller.settings, holds: holds, below: placesTop + PlaceMenu.row * u * Double(places.count)) }
             // An opacity of 0 hides something from VoiceOver too. `accessibilityHidden(false)` would bring back what is hidden inside.
             ZStack(alignment: .topLeading) {
                 settings
@@ -398,8 +406,8 @@ struct SettingsView: View {
 
     private var agentPage: some View {
         AddAgentPage(controller: controller, title: { AnyView(asked($0)) }, paragraphs: { AnyView(sentencesThatFit($0)) }, mayAllow: mayAllowAgent)
-            // The title stays beside the first place, however long the text below it is.
-            .padding(EdgeInsets(top: 50 + 2 * u, leading: 0, bottom: 18, trailing: 0))
+            // The title stays beside "Settings", however long the text below it is.
+            .padding(EdgeInsets(top: titleTop, leading: 0, bottom: 18, trailing: 0))
             .frame(width: column, height: height, alignment: .topLeading)
             .onAppear { titleFocused = true }
             .onChange(of: controller.agentAdding) {
@@ -442,7 +450,11 @@ struct SettingsView: View {
     }
 
     private func asked(_ title: String) -> some View {
-        Lines(title, 34, 900, line: 36, tracking: -0.4, width: 400 * u).accessibilityAddTraits(.isHeader).accessibilityFocused($titleFocused)
+        self.title(title).accessibilityFocused($titleFocused)
+    }
+
+    private func title(_ words: String) -> some View {
+        Lines(words, 34, 900, line: 36, tracking: -0.4, width: 400 * u).accessibilityAddTraits(.isHeader)
     }
 
     private func paragraphs(_ texts: [String]) -> some View {

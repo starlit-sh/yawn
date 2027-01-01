@@ -88,7 +88,7 @@ struct SettingsScene: View {
     }
 
     /// How high the window is with the usual text size.
-    static let height = 452.0
+    static let height = 498.0
 
     private(set) var isLively = true
     private(set) var prop: Prop?
@@ -111,7 +111,7 @@ struct SettingsScene: View {
     @ObservationIgnored var room = CGSize.zero
     /// The text size, and where the places above the pillow end.
     @ObservationIgnored var u = 1.0
-    @ObservationIgnored var below = 250.0
+    @ObservationIgnored var below = 296.0
     @ObservationIgnored var pointer: CGPoint? { didSet { if pointer != oldValue { aim() } } }
 
     @ObservationIgnored private var clock = Later()

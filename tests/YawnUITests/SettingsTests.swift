@@ -101,6 +101,34 @@ import YawnCore
         #expect(Accessible.elements(view, after: ["Battery and heat"]).contains { $0.label == "Battery drops to" })
     }
 
+    /// VoiceOver comes to it first, and it can't be chosen like the places below it. Only the question before Yawn is removed has no list.
+    @Test(arguments: 0..<7) func settingsStandsAboveThePlaces(screen: Int) throws {
+        let (room, scale) = Self.screens[screen]
+        for (name, var view) in Self.states {
+            view.room = room
+            let scaled = view.environment(\.textScale, scale), parts = Accessible.elements(scaled).filter { !$0.label.isEmpty }
+            let titles = parts.filter { $0.label == "Settings" }
+            guard let agents = parts.first(where: { $0.label == "Agents" }) else {
+                #expect(titles.isEmpty, "\(name)")
+                continue
+            }
+            let title = try #require(titles.first)
+            #expect(titles.count == 1 && parts.first?.label == "Settings" && title.isHeading && !title.isSelected && !agents.isHeading, "\(name)")
+            #expect(title.frame.maxY < agents.frame.minY && title.frame.minX == 22 + PlaceMenu.indent * scale, "\(name): \(title.frame) above \(agents.frame)")
+        }
+    }
+
+    /// As high as the title on the right, and the first place is as high as the second row.
+    @Test(arguments: [1, 14.0 / 13, 1.3]) func settingsIsBesideTheTitleOfThePage(scale: Double) throws {
+        func parts(_ state: String) throws -> [Accessible.Element] {
+            Accessible.elements(try #require(Self.states.first { $0.name == state }).view.environment(\.textScale, scale))
+        }
+        let connected = try parts("agent, added").filter(\.isHeading)
+        #expect(connected.count == 2 && connected.first?.label == "Settings" && connected.first?.frame.minY == connected.last?.frame.minY)
+        let agents = try parts("agents"), place = try #require(agents.first { $0.label == "Agents" }), row = try #require(agents.first { $0.label == Wait.agent.spoken })
+        #expect(abs(place.frame.midY - row.frame.midY) < 1, "\(place.frame) beside \(row.frame)")
+    }
+
     @Test func thePillStandsStillWithReduceMotion() { #expect(PlaceMenu.motion(still: true) == nil && PlaceMenu.motion(still: false) != nil) }
 
     /// Every sentence about something that is wrong can be found from the agents, where Settings opens.
@@ -182,7 +210,7 @@ import YawnCore
 
     @Test(arguments: 0..<7) func theWindowKeepsItsSizeAndNothingIsCutOff(screen: Int) {
         let (room, scale) = Self.screens[screen]
-        let size = CGSize(width: (125 + 676 * scale).rounded(.up), height: min((452 * scale).rounded(.up), room.height))
+        let size = CGSize(width: (125 + 676 * scale).rounded(.up), height: min((498 * scale).rounded(.up), room.height))
         #expect(size.width <= room.width)
         for (name, var view) in Self.states {
             view.room = room

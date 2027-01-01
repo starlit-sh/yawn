@@ -3,7 +3,7 @@ import SwiftUI
 
 /// What VoiceOver gets from a view, read in memory. The window is never shown.
 @MainActor enum Accessible {
-    struct Element { var label: String, value: String?, isSelected: Bool, isOn: Bool, frame: CGRect }
+    struct Element { var label: String, value: String?, isSelected: Bool, isOn: Bool, isHeading: Bool, frame: CGRect }
 
     private final class Key: NSWindow { override var isKeyWindow: Bool { true } }
 
@@ -53,7 +53,8 @@ import SwiftUI
         // From the top left, like in SwiftUI.
         var frame = frame(part)
         frame.origin = .init(x: frame.minX - window.frame.minX, y: window.frame.maxY - frame.maxY)
-        return .init(label: name(part), value: (object(part, "accessibilityValueDescription") ?? object(part, "accessibilityValue")) as? String, isSelected: flag(part, "isAccessibilitySelected"), isOn: flag(part, "isAccessibilityEnabled"), frame: frame)
+        return .init(label: name(part), value: (object(part, "accessibilityValueDescription") ?? object(part, "accessibilityValue")) as? String, isSelected: flag(part, "isAccessibilitySelected"), isOn: flag(part, "isAccessibilityEnabled"),
+                     isHeading: object(part, "accessibilityRole") as? String == "AXHeading", frame: frame)
     }
 
     private static func look(at view: some View, after presses: [String] = [], _ found: (NSObject, NSWindow) -> Void) {

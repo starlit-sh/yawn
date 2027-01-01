@@ -9,7 +9,7 @@ struct PlaceMenu: View {
     var focus: FocusState<Bool>.Binding
     let choose: (SettingsView.Place) -> Void
 
-    static let width = 246.0, row = 40.0
+    static let width = 246.0, row = 40.0, indent = 17.0
     /// With Reduce Motion, the pill is at the new place at once.
     static func motion(still: Bool) -> Animation? { still ? nil : .spring(response: 0.42, dampingFraction: 0.68) }
 
@@ -50,7 +50,7 @@ struct PlaceMenu: View {
                     .lineLimit(1)
                     .foregroundStyle(color)
                     .scaleEffect(hovered == place && chosen != place && !still ? 1.04 : 1, anchor: .leading)
-                    .padding(.leading, 17 * u)
+                    .padding(.leading, Self.indent * u)
                     .frame(width: Self.width * u, height: Self.row * u, alignment: .leading)
                     .accessibilityHidden(true)      // the buttons have the names
             }
