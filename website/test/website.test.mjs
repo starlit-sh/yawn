@@ -170,6 +170,10 @@ test("keyboard and screen reader", async () => {
   assert.match(html, /\.install :focus-visible \{ outline-color: #fff/);     // black on black otherwise
   assert.doesNotMatch(html, /outline: (none|0)|user-scalable|maximum-scale|tabindex/);
 });
+test("every color and size that has a name is used", async () => {
+  const html = await page();
+  for (const name of new Set([...html.matchAll(/(--[\w-]+):/g)].map(([, name]) => name))) assert.ok(html.includes(`var(${name}`), name);
+});
 test("text can be read in light and dark", async () => {
   const html = await page(), [light, dark] = [/:root \{([^}]*)\}/, /prefers-color-scheme: dark\) \{\s*:root \{([^}]*)\}/].map((at) => Object.fromEntries([...at.exec(html)[1].matchAll(/--([\w-]+): (#\w+)/g)].map(([, k, v]) => [k, v])));
   const bright = (hex) => { const h = hex.length === 4 ? hex.replace(/\w/g, "$&$&") : hex; const [r, g, b] = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255).map((x) => x <= .04045 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4); return .2126 * r + .7152 * g + .0722 * b; };
