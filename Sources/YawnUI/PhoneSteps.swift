@@ -17,6 +17,8 @@ import YawnCore
     /// Only fades with Reduce Motion.
     @ObservationIgnored var isCalm = { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
     @ObservationIgnored private var landing: Task<Void, Never>?
+    /// The window is closed. Nobody would see the steps.
+    @ObservationIgnored private var isOver = false
 
     var isOpen: Bool { flow != nil && !isLeaving }
 
@@ -34,7 +36,7 @@ import YawnCore
     static func corner(in settings: CGSize) -> CGPoint { .init(x: (settings.width - SetupView.size.width) / 2, y: (settings.height - SetupView.size.height) / 2) }
 
     func open(_ controller: any YawnControlling, newKey: Bool = false, from settings: SettingsStage, size: CGSize) {
-        guard !isOpen else { return }
+        guard !isOpen, !isOver else { return }
         land()
         (self.settings, self.size) = (settings, size)
         stage = Stage()
@@ -85,6 +87,7 @@ import YawnCore
 
     /// The window is closing.
     func close() {
+        isOver = true
         landing?.cancel()
         mover?.stop()
         mover = nil

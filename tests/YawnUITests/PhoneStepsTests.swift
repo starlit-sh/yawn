@@ -131,6 +131,15 @@ import YawnCore
         #expect(room.window.frame == frame && !room.window.isVisible, "nothing looks for Shortcuts any more")
     }
 
+    /// Trying another server can take a while, and the iPhone comes after that.
+    @Test func nothingBeginsOnceTheWindowIsClosed() async throws {
+        let room = Room()
+        room.window.close()
+        room.steps.open(room.fake, from: SettingsStage(), size: room.window.frame.size)
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(room.steps.flow == nil && room.fake.ran.isEmpty && room.fake.newKeys.isEmpty)
+    }
+
     @Test func thePasswordComesFirst() async throws {
         let room = Room { $0.steps[.keepAwake] = .waiting }
         room.press("Set up iPhone again")
