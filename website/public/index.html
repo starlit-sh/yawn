@@ -818,7 +818,7 @@ for (const s of stickers) s.g.addEventListener("pointerdown", e => {
     s.dx = dx + a * back.a + b * back.c;
     s.dy = dy + a * back.b + b * back.d
   };
-  const drop = () => { s.held = false; s.g.removeEventListener("pointermove", move); setTimeout(() => busy = false, 600) };
+  const drop = () => { s.held = false; s.g.removeEventListener("pointermove", move); setTimeout(() => busy = stickers.some(s => s.held), 600) };
   s.g.addEventListener("pointermove", move);
   s.g.addEventListener("lostpointercapture", drop, { once: true });
 });

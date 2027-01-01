@@ -318,6 +318,20 @@ test("only Yawn moves by itself, stickers stay where they are", async () => {
   b.play(41, () => bodies.forEach((e) => seen.add(e.style.transform)));
   assert.deepEqual([...seen], ["translate(0px, 0px) rotate(0deg) scale(1)"]);
 });
+test("a sticker follows the mouse, also right after another one was let go and with less motion", async () => {
+  const b = browser(await page(), { calm: true }), mouse = { pointerType: "mouse", button: 0, pointerId: 1, preventDefault() {} };
+  for (const name of ["codex", "claude"]) {
+    const { jobs, parentNode } = Object.assign(b.$$(".sticker").find((s) => s.dataset.name === name), { setPointerCapture() {}, removeEventListener() {} });
+    Object.assign(parentNode, { append() {}, getScreenCTM: () => ({ inverse: () => ({ a: 1, b: 0, c: 0, d: 1 }) }) });
+    jobs.pointerdown({ ...mouse, clientX: 0, clientY: 0 });
+    b.timers.splice(0).forEach((job) => job());      // what the sticker before it left behind
+    b.play(3);
+    jobs.pointermove({ clientX: 50, clientY: 20 });
+    b.play(.1);
+    assert.match(b.$$(".sticker").find((s) => s.dataset.name === name).querySelector(".body").style.transform, /^translate\(50px, /, name);
+    jobs.lostpointercapture();
+  }
+});
 test("the install line gets the whole script, with and without -L", () => {
   for (const flags of ["-fsSL", "-fsS"]) {
     const r = spawnSync("curl", [flags, url + "/install"], { encoding: "utf8" });
