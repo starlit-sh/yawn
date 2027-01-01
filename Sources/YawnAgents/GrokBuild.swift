@@ -139,8 +139,9 @@ public struct GrokBuild: GrokPart {
             case "Waits" where goesOn: age < AgentLimits.longest || runs(since: 0)
             case "Waits" where hasWorkflow: age < AgentLimits.patience || runs(since: last.awake)
             case "Works": age < AgentLimits.patience || runs(since: last.began ?? last.awake)
-            // Nothing says that the user has allowed a command, but then it runs. Or a subagent goes on meanwhile.
-            case "Asks": news > last.awake && age < AgentLimits.patience || runs(since: last.began ?? last.awake)
+            // Nothing says that the user has allowed a command, but then it runs. Or a subagent goes on meanwhile, or what an
+            // earlier turn left running.
+            case "Asks": news > last.awake && age < AgentLimits.patience || runs(since: last.goesOn == true ? 0 : last.began ?? last.awake)
             default: false
             }
             // The time of the last event would look like news every time, so it's only there once the work is over.

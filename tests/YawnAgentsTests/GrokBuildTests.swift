@@ -325,6 +325,21 @@ private struct Box {
         #expect(asked.event == "Asks" && asked.awake - (asked.began ?? asked.awake) > 95, "a program from the time before the question counts")
     }
 
+    /// The tests still run from the turn before when the next one asks something.
+    @Test(arguments: [(true, AgentSession.State.working), (false, .waitingForUser)]) func aQuestionWhileACommandOfAnEarlierTurnGoesOn(isListed: Bool, state: AgentSession.State) throws {
+        let box = try Box.connected(); defer { box.remove() }
+        try box.fire("UserPromptSubmit"); try box.pass(100)
+        try box.fire("Stop", Self.stop(isListed ? Self.server : "[]")); try box.pass(100)
+        try box.fire("UserPromptSubmit", turn: "2"); try box.fire("Notification", Self.notice("permission_prompt"), turn: "2")
+        for (wait, expected) in [(600.0, state), (3300, .waitingForUser)] {
+            try box.pass(wait)
+            let events = AgentEvent.read(from: box.paths.events).map { var event = $0.event; event.pid = 7; event.started = 5; return event }
+            let asked = try #require(events.first).awake, command = asked - 150     // from the first turn, and not hard at work
+            let sessions = GrokBuild.sessions(events, .read(), isRunning: { _, _ in true }, runsCommand: { _, since, hard in command > since && !hard })
+            #expect(sessions.map(\.state) == [expected], "\(wait)")
+        }
+    }
+
     @Test func workThatOutlivesTheReply() throws {
         let box = try Box.connected(); defer { box.remove() }
         for (list, state) in [("[]", AgentSession.State.waitingForUser), ("null", .waitingForUser), ("7", .waitingForUser), (Self.server, .working),
