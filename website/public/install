@@ -12,8 +12,8 @@
 # nothing.
 set -uo pipefail
 PATH=/usr/bin:/bin:/usr/sbin:/sbin
-version=0.2.0
-checksum=9300f5353ac6781abfa66c44f15a1ba057edd803294304dae3dcf16fa4de1e99
+version=0.2.1
+checksum=97f61768b3f9ca2762d0eb49e1e7ac9dc9bd6af378596622a4663c3115ebfbdf
 downloads=https://github.com/starlit-sh/yawn/releases/download
 applications=/Applications
 app=$applications/Yawn.app
