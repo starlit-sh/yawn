@@ -107,6 +107,8 @@ import YawnCore
     /// one stays in front. "Open Yawn" in the browser and the menu still bring Yawn back.
     @ObservationIgnored private(set) var endedQuietly = false
     @ObservationIgnored private var wentBack = false
+    /// True while a click on "Close" ends it, not after the last tap on the iPhone.
+    @ObservationIgnored private(set) var endedByClick = false
     /// Told about changes that VoiceOver should read out.
     @ObservationIgnored var announce: (String) -> Void = { _ in }
     /// The window is on the screen, so its own pillow is the one that looks away from the password.
@@ -469,7 +471,11 @@ import YawnCore
         run()
     }
 
-    func skip() { leave() }
+    func skip() {
+        endedByClick = true
+        leave()
+        endedByClick = false
+    }
 
     /// The button that opens ChatGPT or Terminal.
     func openCodex() {

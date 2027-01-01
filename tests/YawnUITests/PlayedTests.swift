@@ -1,4 +1,5 @@
 import AppKit
+import SwiftUI
 import Testing
 import YawnCore
 @testable import YawnUI
@@ -433,6 +434,26 @@ import YawnCore
         other.flow.start()
         #expect(other.flow.page == .phone && !YawnWindows.isInTheWay(other.flow, phoneAgain: true) && !YawnWindows.isInTheWay(nil, phoneAgain: true))
         other.window.close()
+    }
+
+    /// Shortcuts lies on Settings after the steps for the iPhone. Yawn isn't the active app, because the last thing was a tap on the iPhone.
+    @Test(arguments: [(false, false), (true, false), (true, true)]) func settingsIsInFrontAfterTheSteps(clicks: Bool, closes: Bool) {
+        let window = Pretend(), below = Pretend(), steps = HostWindow(title: "Test", window: window) { _ in EmptyView() }, settings = HostWindow(title: "Test", window: below) { _ in EmptyView() }
+        var clicked = false, flow: SetupFlow? = SetupFlow(controller: FakeController(steps: [.keepAwake: .done]), phoneAgain: true)
+        for front in [steps.front, settings.front] { (front.isActive, front.holdsKey, front.pressed) = ({ false }, { false }, { _ in clicked }) }
+        flow.map { YawnWindows.leadBack($0, from: steps) { settings } }
+        flow?.start()
+        settings.show()
+        steps.show()
+        let came = below.came
+        clicked = clicks
+        if closes { flow?.skip() } else { flow?.end() }
+        #expect(!window.isVisible && below.came == came + (clicks && !closes ? 0 : 1))
+        weak let left = flow
+        flow?.close()
+        flow = nil
+        #expect(left == nil)
+        below.close()
     }
 
     /// Whatever happens while it is open.

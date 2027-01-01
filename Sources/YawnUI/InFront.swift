@@ -25,6 +25,8 @@ enum Pressed {
 @MainActor final class InFront {
     private let window: NSWindow
     private var settling: Task<Void, Never>?
+    /// Since when a click means that the user went somewhere else. Nil until the window came to the front once.
+    private var since: Double?
     /// The level to go back to. Beside another app it stays high.
     var level = NSWindow.Level.normal
 
@@ -40,6 +42,7 @@ enum Pressed {
         settling?.cancel()
         if AroundPassword.waits(self) { return showBehind() }
         let start = now()
+        since = start
         if window.isMiniaturized { window.deminiaturize(nil) }
         window.level = .floating
         window.orderFrontRegardless()
@@ -48,6 +51,7 @@ enum Pressed {
         settling = Task { [weak self] in
             // If Command and a comma opened this window, letting go of Command isn't going somewhere else.
             var asked = 0, since = start, holds = self?.holdsKey() == true
+            defer { if !Task.isCancelled { self?.since = since } }
             while let self, now() - start < Self.moment {
                 await pause(0.1)
                 guard !Task.isCancelled else { return }
@@ -67,6 +71,9 @@ enum Pressed {
             self?.settle(since)
         }
     }
+
+    /// Whether the user has gone to another app since the window came to the front. Yawn may not be the active app without that.
+    var isLeft: Bool { !isActive() && since.map(pressed) ?? true }
 
     /// Shows the window on this level from now on, without the keyboard. While macOS asks for the password, the window stays
     /// where it is, and gets its level afterwards.

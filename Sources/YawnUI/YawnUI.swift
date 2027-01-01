@@ -94,12 +94,22 @@ public struct YawnKeys: Scene {
             window.window.collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary]
             flow.cameBack = { [weak window] in window?.show() }
             flow.whileLookingAway = { await YawnPopUp.whileLookingAway(inWindow: $0, for: $1, worked: { $0 }, $2) }
-            flow.end = { [weak window] in window?.window.close() }
+            leadBack(flow, from: window) { settings }
             window.onClose = { mover?.stop(); mover = nil; flow.close(); setup = nil }
             setup = window
             self.flow = flow
         }
         setup?.show()
+    }
+
+    /// The steps for the iPhone end, and the user is back in Settings. macOS only closes the window, and Settings may lie behind Shortcuts.
+    static func leadBack(_ flow: SetupFlow, from steps: HostWindow, to settings: @escaping () -> HostWindow?) {
+        flow.end = { [weak steps, weak flow] in
+            guard let steps, let flow else { return }
+            let comes = flow.isPhoneAgain && (flow.endedByClick || !steps.front.isLeft)     // macOS may not know yet that the click was in Yawn
+            steps.window.close()
+            if comes { settings()?.show() }
+        }
     }
 
     enum Goodbye { case close, menu, flight }
