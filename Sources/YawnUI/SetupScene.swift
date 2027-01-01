@@ -305,8 +305,7 @@ struct SetupScene: View {
         case .agents(let agents): Self.agents(agents)
         case .noAgents, .notConnected: missing(scene == .noAgents)
         case .phone: [.x: 512, .y: 113, .size: 236, .tilt: 2, .laptop: 436, .lid: 1, .phoneY: 366, .phonePulse: 1]
-        case .phoneDone: [.x: 512, .y: 105, .size: 236, .tilt: -3, .left: 1, .right: 1, .laptop: 436, .lid: 1, .code: 0, .phoneY: 366,
-                            .lookX: 0.8, .lookY: 0.8]
+        case .phoneDone: [.x: 506, .y: 268, .size: 300, .tilt: -3, .left: 1, .right: 1, .phoneY: 366, .lookX: 1, .lookY: 0.4]
         case .addShortcut: [.x: 546, .y: 113, .size: 236, .tilt: 2, .laptop: 436, .laptopX: 546, .lid: 1, .code: 0, .shortcut: 1]
         case .press, .send, .find: [.x: 440, .y: 376, .size: 190, .tilt: -4, .bigPhone: 246]
         case .automation: [.x: 440, .y: 376, .size: 190, .tilt: -4, .bigPhone: 246, .phoneSwitch: 1]

@@ -84,6 +84,7 @@ struct SetupView: View {
             case .add: .addShortcut
             case .press: .press
             case .send: .send
+            case .code where flow.problem != nil: .phoneTaken       // without the code, the laptop's screen is empty
             case .again, .code, .find, .automate: .phone
             }
         case .alwaysOn: return .alwaysOn(flow.controller.offeredAgents.map { .init(platform: $0, state: state($0)) })
