@@ -359,9 +359,10 @@ import YawnCore
         fake.phoneIsLost = true
         #expect(fake.needsSetup)
         func said() -> [String] { Self.read(fake, .phone) }
-        #expect(said().contains("Set up iPhone") && said().contains("Let my iPhone wake this Mac"))
+        #expect(said().contains("Set up iPhone") && said().contains("Let my iPhone wake this Mac") && said().contains(SettingsView.lost))
         fake.settings.wakesFromPhone = false
         #expect(!fake.needsSetup && said().contains("Let my iPhone wake this Mac"), "the switch doesn't go away under the pointer")
+        #expect(!said().contains(SettingsView.lost))
     }
 
     /// They hold back the iPhone too, so they stay useful without the agents.

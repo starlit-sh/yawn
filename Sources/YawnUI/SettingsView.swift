@@ -25,6 +25,8 @@ struct SettingsView: View {
 
     static let wakes = "Let my iPhone wake this Mac"
     static let taken = "Your iPhone already wakes another Mac."
+    /// Set up before, and then its key was lost. Also after moving to another server.
+    static let lost = "Your iPhone can’t wake this Mac anymore. Click “Set up”."
     static let cannotUpdate = "Yawn can’t update itself from this account."
 
     @State var place = Place.agents
@@ -225,7 +227,7 @@ struct SettingsView: View {
     @ViewBuilder private var phoneRows: some View {
         // If the iPhone can't wake this Mac any more, the user can give it up here. Otherwise the menu would
         // never stop asking to finish setup.
-        with(phoneIsOurs ? controller.phoneTrouble?.text : controller.phoneIsPaired ? Self.taken : nil) {
+        with(phoneIsOurs ? controller.phoneTrouble?.text : controller.phoneIsPaired ? Self.taken : hasTrouble(.phone) ? Self.lost : nil) {
             if phoneIsOurs || controller.phoneIsLost {
                 switched(Self.wakes, bind(\.wakesFromPhone))
             } else {
