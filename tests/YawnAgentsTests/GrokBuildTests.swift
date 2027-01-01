@@ -340,6 +340,21 @@ private struct Box {
         }
     }
 
+    /// The user asks Grok Build to wait for the tests from the turn before, and it says nothing until they are done.
+    @Test(arguments: [(true, AgentSession.State.working), (false, .waitingForUser)]) func aTurnThatWaitsForACommandOfAnEarlierTurn(isListed: Bool, state: AgentSession.State) throws {
+        let box = try Box.connected(); defer { box.remove() }
+        try box.fire("UserPromptSubmit"); try box.pass(100)
+        try box.fire("Stop", Self.stop(isListed ? Self.server : "[]")); try box.pass(100)
+        try box.fire("UserPromptSubmit", turn: "2"); try box.fire("PreToolUse", Self.tool, turn: "2")
+        for (wait, expected) in [(1000.0, state), (2700, .waitingForUser)] {
+            try box.pass(wait)
+            let events = AgentEvent.read(from: box.paths.events).map { var event = $0.event; event.pid = 7; event.started = 5; return event }
+            let asked = try #require(events.first).awake, command = asked - 150     // from the first turn, and not hard at work
+            let sessions = GrokBuild.sessions(events, .read(), isRunning: { _, _ in true }, runsCommand: { _, since, hard in command > since && !hard })
+            #expect(sessions.map(\.state) == [expected], "\(wait)")
+        }
+    }
+
     /// Each case is when something started that still runs, in seconds after the first prompt. Helpers start before that one,
     /// and the tests may be from any turn since. `isOld` is for what an earlier Yawn saved, which doesn't know the turn.
     @Test(arguments: [("a helper", -5.0, false), ("the first turn", 50, false), ("the second turn", 250, false), ("an earlier Yawn", -5, true)], [false, true])
