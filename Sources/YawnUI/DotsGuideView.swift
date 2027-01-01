@@ -198,13 +198,13 @@ private extension View {
     let mover: BesideMover
     private let controller: any YawnControlling, place = Place()
 
-    /// `back` runs after the button "Back", and `closed` in any case.
+    /// `back` runs after the button "Back" or "Cancel", and `closed` in any case.
     init(_ controller: any YawnControlling, window: NSWindow? = nil, back: @escaping () -> Void, closed: @escaping () -> Void) {
         self.controller = controller
         let there = controller.agentAdding.elsewhere
         var fit: (CGSize) -> Void = { _ in }
         host = HostWindow(title: "Connect an agent", resizes: true, window: window) { _ in
-            Group { if there == .cloud(.chatgpt) { DotsGuideView(controller: controller, stop: { controller.closeAddAgent(); back() }) } else { AgentSteps(controller: controller) } }
+            Group { if there == .cloud(.chatgpt) { DotsGuideView(controller: controller, stop: { controller.closeAddAgent(); back() }) } else { AgentSteps(controller: controller, back: back) } }
                 .onGeometryChange(for: CGSize.self) { $0.size } action: { fit($0) }
         }
         mover = BesideMover(host, place)
@@ -236,13 +236,14 @@ private extension View {
 /// What Settings shows, but small, because Settings is behind the browser.
 struct AgentSteps: View {
     let controller: any YawnControlling
+    let back: () -> Void
     @Environment(\.textScale) private var textScale
     @Environment(\.colorScheme) private var scheme
     private static let width = DotsGuideView.room
 
     var body: some View {
         AddAgentPage(controller: controller, title: { AnyView(Lines($0, 25, 900, line: 28, tracking: -0.3, width: Self.width).accessibilityAddTraits(.isHeader)) },
-                     paragraphs: { all in AnyView(VStack(alignment: .leading, spacing: 8) { ForEach(all, id: \.self) { Lines($0, 15, 600, line: 20, width: Self.width) } }.padding(.top, 8)) })
+                     paragraphs: { all in AnyView(VStack(alignment: .leading, spacing: 8) { ForEach(all, id: \.self) { Lines($0, 15, 600, line: 20, width: Self.width) } }.padding(.top, 8)) }, cancelled: back)
             .padding(EdgeInsets(top: 40, leading: DotsGuideView.side, bottom: 20, trailing: DotsGuideView.side))
             .frame(width: DotsGuideView.width, alignment: .leading)
             .fixedSize()

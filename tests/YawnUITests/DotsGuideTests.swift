@@ -128,12 +128,12 @@ import YawnCore
         guide.host.window.close()
     }
 
-    @Test func itsRedButtonAndBackEndIt() async throws {
+    @Test(arguments: [WakePlatform.claude, .chatgpt, .grok]) func itsRedButtonAndBackEndIt(agent: WakePlatform) async throws {
         try #require(NSApplication.shared.activationPolicy() == .prohibited)
-        let fake = Self.fake(), window = PlayedTests.Pretend()
+        let fake = agent == .chatgpt ? Self.fake() : AlwaysOnTests.fake(.steps(agent, address: "x")), window = PlayedTests.Pretend()
         var wentBack = 0
         let guide = DotsGuideWindow(fake, window: window, back: { wentBack += 1 }) {}
-        Accessible.press("Back", in: window)
+        Accessible.press(agent == .chatgpt ? "Back" : "Cancel", in: window)
         #expect(fake.agentClicks == ["close"] && wentBack == 1)
         guide.host.window.close()
         #expect(fake.agentClicks == ["close", "close"] && wentBack == 1)

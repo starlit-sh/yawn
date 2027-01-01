@@ -195,6 +195,8 @@ struct AddAgentPage: View {
     let title: (String) -> AnyView, paragraphs: ([String]) -> AnyView
     /// Another one waits, so this leads on to it instead of closing the page.
     var next: (() -> Void)?
+    /// Runs after "Cancel".
+    var cancelled: () -> Void = {}
     /// A click in the first second may have been meant for a web page.
     @State var mayAllow = false
     @Environment(\.textScale) private var u
@@ -258,7 +260,7 @@ struct AddAgentPage: View {
         }
     }
 
-    private var cancel: some View { Button("Cancel", action: controller.closeAddAgent).buttonStyle(QuietButton()).keyboardShortcut(.cancelAction) }
+    private var cancel: some View { Button("Cancel") { controller.closeAddAgent(); cancelled() }.buttonStyle(QuietButton()).keyboardShortcut(.cancelAction) }
 
     /// Quiet buttons have room around their words, which would stand further right than the text above.
     private func buttons(onlyQuiet: Bool = false, @ViewBuilder _ all: () -> some View) -> some View {
