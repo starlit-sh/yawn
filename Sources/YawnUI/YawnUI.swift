@@ -161,7 +161,7 @@ public struct YawnKeys: Scene {
         followed = controller
         let before = controller.agentAdding
         // Settings is behind the browser now. Setup shows this guide in its own window.
-        if case .steps(.chatgpt, _) = before, guide == nil, setup == nil || flow?.page != .alwaysOn {
+        if before.elsewhere != nil, guide == nil, setup == nil || flow?.page != .alwaysOn {
             guide = DotsGuideWindow(controller, back: { showSettings(controller) }) { guide = nil }
         }
         withObservationTracking { _ = controller.agentAdding } onChange: {

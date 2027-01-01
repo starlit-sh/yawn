@@ -814,11 +814,7 @@ import YawnCore
         default: false
         }
         wentBack = false
-        sentTo = switch adding {
-        case .steps(let agent, _): .cloud(agent)
-        case .trying(let agent): .chat(agent)
-        default: nil
-        }
+        sentTo = adding.elsewhere
         if adding.isEnd(of: before) { cameBack() }
     }
 

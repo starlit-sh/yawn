@@ -76,6 +76,17 @@ extension SetupFlow.Elsewhere {
     var isOnLeft: Bool { self == .cloud(.chatgpt) }
 }
 
+extension AgentAdding.Page {
+    /// Where the user is now to connect an agent, or to send its first message.
+    var elsewhere: SetupFlow.Elsewhere? {
+        switch self {
+        case .steps(let agent, _): .cloud(agent)
+        case .trying(let agent): .chat(agent)
+        default: nil
+        }
+    }
+}
+
 /// Moves setup's window between the middle and the other app. It never touches the other app's window.
 @MainActor final class BesideMover: NSObject {
     private let host: HostWindow

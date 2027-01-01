@@ -187,7 +187,7 @@ private extension View {
 
 // MARK: - From Settings
 
-/// A window of its own beside the browser, for someone who connects Dots in Settings. It closes when the user is done there.
+/// A window of its own beside the browser, for someone who connects an agent in Settings. It closes when the user is done there.
 @MainActor final class DotsGuideWindow {
     @MainActor @Observable final class Place: SendsElsewhere {
         var sentTo: SetupFlow.Elsewhere?
@@ -201,9 +201,10 @@ private extension View {
     /// `back` runs after the button "Back", and `closed` in any case.
     init(_ controller: any YawnControlling, window: NSWindow? = nil, back: @escaping () -> Void, closed: @escaping () -> Void) {
         self.controller = controller
+        let there = controller.agentAdding.elsewhere
         var fit: (CGSize) -> Void = { _ in }
-        host = HostWindow(title: "Connect Dots", resizes: true, window: window) { _ in
-            DotsGuideView(controller: controller, stop: { controller.closeAddAgent(); back() })
+        host = HostWindow(title: "Connect an agent", resizes: true, window: window) { _ in
+            Group { if there == .cloud(.chatgpt) { DotsGuideView(controller: controller, stop: { controller.closeAddAgent(); back() }) } else { AgentSteps(controller: controller) } }
                 .onGeometryChange(for: CGSize.self) { $0.size } action: { fit($0) }
         }
         mover = BesideMover(host, place)
@@ -212,13 +213,13 @@ private extension View {
         host.window.followTheme(of: controller)
         host.onClose = { [weak self] in
             self?.mover.stop()
-            if case .steps(.chatgpt, _) = controller.agentAdding { controller.closeAddAgent() }     // the red button
+            if controller.agentAdding.elsewhere == there { controller.closeAddAgent() }     // the red button
             closed()
         }
         // Not `show`, which would take the front from the browser.
-        if let room = NSScreen.main?.visibleFrame { host.window.setFrame(Beside.waiting(host.window.frame.size, in: room, onLeft: true), display: false) }
+        if let room = NSScreen.main?.visibleFrame { host.window.setFrame(Beside.waiting(host.window.frame.size, in: room, onLeft: there?.isOnLeft == true), display: false) }
         host.window.orderFrontRegardless()
-        place.sentTo = .cloud(.chatgpt)
+        place.sentTo = there
         follow()
     }
 
@@ -226,8 +227,27 @@ private extension View {
         withObservationTracking { _ = controller.agentAdding } onChange: { [weak self] in
             Task { @MainActor in
                 guard let self else { return }
-                if case .steps(.chatgpt, _) = self.controller.agentAdding { self.follow() } else { self.host.window.close() }
+                if self.controller.agentAdding.elsewhere == self.place.sentTo { self.follow() } else { self.host.window.close() }
             }
         }
+    }
+}
+
+/// What Settings shows, but small, because Settings is behind the browser.
+struct AgentSteps: View {
+    let controller: any YawnControlling
+    @Environment(\.textScale) private var textScale
+    @Environment(\.colorScheme) private var scheme
+    private static let width = DotsGuideView.room
+
+    var body: some View {
+        AddAgentPage(controller: controller, title: { AnyView(Lines($0, 25, 900, line: 28, tracking: -0.3, width: Self.width).accessibilityAddTraits(.isHeader)) },
+                     paragraphs: { all in AnyView(VStack(alignment: .leading, spacing: 8) { ForEach(all, id: \.self) { Lines($0, 15, 600, line: 20, width: Self.width) } }.padding(.top, 8)) })
+            .padding(EdgeInsets(top: 40, leading: DotsGuideView.side, bottom: 20, trailing: DotsGuideView.side))
+            .frame(width: DotsGuideView.width, alignment: .leading)
+            .fixedSize()
+            .background(Sky(scheme).back)
+            .foregroundStyle(Sky(scheme).text)
+            .environment(\.textScale, min(textScale, 1.06))      // both buttons have to fit
     }
 }

@@ -93,6 +93,27 @@ import YawnCore
         #expect(fake.agentClicks.isEmpty)
     }
 
+    /// Settings is behind the browser for the others too, and during the first message.
+    @Test(arguments: [(AgentAdding.Page.steps(.claude, address: "x"), "Go on in Claude"), (.steps(.grok, address: "x"), "Go on in Grok Bot"), (.trying(.claude), "Go on in Duet"), (.trying(.chatgpt), "Go on in ChatGPT")])
+    func theOthersHaveASmallWindowToo(page: AgentAdding.Page, title: String) async throws {
+        try #require(NSApplication.shared.activationPolicy() == .prohibited)
+        let fake = AlwaysOnTests.fake(page), window = PlayedTests.Pretend()
+        var closed = 0
+        let guide = DotsGuideWindow(fake, window: window, back: {}) { closed += 1 }
+        guide.mover.isCalm = { true }
+        try await wait("small and above the browser") { window.contentView?.layoutSubtreeIfNeeded(); return window.isVisible && window.level == .floating && window.frame.width == DotsGuideView.width }
+        let said = Accessible.elements(in: window).map(\.label)
+        #expect(said.contains(title) && said.contains("Open it again"), "\(said)")
+        if let folder = ProcessInfo.processInfo.environment["YAWN_GUIDE"], let view = window.contentView {
+            let rep = try #require(view.bitmapImageRepForCachingDisplay(in: view.bounds))
+            view.cacheDisplay(in: view.bounds, to: rep)
+            try Shots.write(try #require(rep.cgImage), "Settings, beside, \(title) \(page.isGoingOn)", to: URL(fileURLWithPath: folder))
+        }
+        fake.agentAdding = .closed
+        try await wait("closed") { closed == 1 && !window.isVisible }
+        #expect(fake.agentClicks.isEmpty)
+    }
+
     /// It has to know its size from the start. Otherwise it goes beside the browser only once the page turns, and away from where the user put it.
     @Test func itStaysWhereTheUserPutsIt() async throws {
         try #require(NSApplication.shared.activationPolicy() == .prohibited)
