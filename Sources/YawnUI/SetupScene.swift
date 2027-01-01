@@ -787,7 +787,7 @@ struct SetupScene: View {
         for card in onCards {
             let side: Double = abs(card.place.x - cards.x) < 9 ? 0 : card.place.x < cards.x ? -1 : 1
             AgentCard(agent: card.agent, x: card.now.x, y: card.now.y, tilt: side * (cards.places.count > 3 && card.place.y < cards.y ? -4 : 4),
-                      width: self[.cardWidth] * (missing ? 1 + 0.08 * card.cord : 1), missing: missing ? ink : nil).draw(in: c)
+                      width: self[.cardWidth] * (missing ? 1 + 0.08 * card.cord : 1), missing: missing ? Sky(dark ? .dark : .light) : nil).draw(in: c)
         }
     }
 
@@ -899,16 +899,17 @@ struct AgentCard {
     var agent: AgentKind
     var x: Double, y: Double, tilt = 0.0, width: Double
     /// A dashed outline, for an agent that isn't installed.
-    var missing: Color?
+    var missing: Sky?
 
     @MainActor func draw(in context: GraphicsContext) {
         let c = context.at(x, y, turn: tilt), edge = width > 120 ? 14.0 : 11.5
         func square(_ width: Double) -> CGRect { .init(x: -width / 2, y: -width / 2, width: width, height: width) }
         if let missing {
             let u = width / 138
-            c.fill(Path(roundedRect: square(width - 24 * u), cornerRadius: 26 * u), with: .color(.white))
+            // In light mode the sign stands on the window itself. A white square would show between the dashes.
+            c.fill(Path(roundedRect: square(width - 24 * u), cornerRadius: 26 * u), with: .color(missing.dark ? .white : missing.back))
             // Sixteen dashes around it, whatever its size.
-            c.line(Path(roundedRect: square(width), cornerRadius: 36 * u, style: .circular), 7, missing, dash: [15.2 * u, 15.2 * u])
+            c.line(Path(roundedRect: square(width), cornerRadius: 36 * u, style: .circular), 7, missing.text, dash: [15.2 * u, 15.2 * u])
         } else {
             c.box(square(width), radius: width * 0.26, fill: .white, edge: edge)
         }

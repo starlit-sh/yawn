@@ -14,7 +14,8 @@ struct Sky {
     let dark: Bool
     init(_ scheme: ColorScheme) { dark = scheme == .dark }
 
-    var back: Color { dark ? .black : .white }
+    /// A little darker than white in light mode. Pure white behind a whole window is too bright.
+    var back: Color { dark ? .black : Color(red: 0xf6 / 255, green: 0xf6 / 255, blue: 0xf7 / 255) }
     var text: Color { dark ? .white : .black }
     var button: Color { dark ? Brand.pink : .black }
     var buttonText: Color { dark ? .black : .white }

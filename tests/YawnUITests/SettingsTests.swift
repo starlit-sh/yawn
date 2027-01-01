@@ -411,10 +411,10 @@ import YawnCore
             return try #require(rep.colorAt(x: 4, y: rep.pixelsHigh - 4)).brightnessComponent
         }
         #expect(row() == "System" && window.appearance == nil)
-        for (theme, name, light) in [(Theme.dark, "Dark", 0.0), (.light, "Light", 1), (.dark, "Dark", 0)] {
+        for (theme, name, light) in [(Theme.dark, "Dark", 0.0), (.light, "Light", 0.97), (.dark, "Dark", 0)] {
             fake.settings.theme = theme
             for _ in 0..<200 where window.appearance?.name != theme.appearance?.name { try await Task.sleep(for: .milliseconds(5)) }
-            #expect(try abs(back() - light) < 0.01 && row() == name)
+            #expect(try abs(back() - light) < 0.02 && row() == name)
         }
         fake.settings.theme = .system
         for _ in 0..<200 where window.appearance != nil { try await Task.sleep(for: .milliseconds(5)) }

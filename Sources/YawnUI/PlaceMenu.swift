@@ -27,7 +27,7 @@ struct PlaceMenu: View {
             marks
             pill
             // The same names once more, only where the pill is, so each letter changes its color as the pill passes it.
-            names(sky.back).mask(alignment: .topLeading) { onThePill(Capsule(style: .circular)) }
+            names(sky.buttonText).mask(alignment: .topLeading) { onThePill(Capsule(style: .circular)) }
         }
         .overlay { buttons }
         .animation(Self.motion(still: still), value: index)

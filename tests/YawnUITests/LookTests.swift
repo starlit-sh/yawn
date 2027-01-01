@@ -18,7 +18,7 @@ import YawnCore
         #expect(agents(.done, .done) == .agents(claude: true, codex: true) && agents(.notNeeded, .notNeeded) == .noAgents)
     }
 
-    /// The windows are black, white and pink in both modes.
+    /// The windows are black, white and pink in both modes, on a background that is a little darker than white in light mode.
     @Test(arguments: [ColorScheme.light, .dark]) func theWindowsHaveNoYellow(_ scheme: ColorScheme) throws {
         let views = Shots.moments().filter { ["welcome", "both", "phonecode", "ready"].contains($0.picture) }.map { ($0.picture, $0.view) }
             + Shots.smallShots.filter { ["Agents", "iPhone trouble", "some agents", "Battery and heat", "Yawn", "removing"].map { "Settings: \($0)" }.contains($0.name) }.map { ($0.name, $0.view) }
@@ -26,8 +26,8 @@ import YawnCore
         for (name, view) in views {
             let picture = NSBitmapImageRep(cgImage: try Shots.render(view, scheme))
             func color(_ x: Int, _ y: Int) -> NSColor? { picture.colorAt(x: x, y: y)?.usingColorSpace(.sRGB) }
-            let back = try #require(color(4, 4)), sky = scheme == .dark ? 0.0 : 1
-            #expect([back.redComponent, back.greenComponent, back.blueComponent].allSatisfy { abs($0 - sky) < 0.01 }, "\(name)")
+            let back = try #require(color(4, 4)), sky = scheme == .dark ? 0.0 : 0.97
+            #expect([back.redComponent, back.greenComponent, back.blueComponent].allSatisfy { abs($0 - sky) < 0.02 }, "\(name)")
             for y in stride(from: 0, to: picture.pixelsHigh, by: 6) {
                 for x in stride(from: 0, to: picture.pixelsWide, by: 6) {
                     guard let color = color(x, y) else { continue }
@@ -49,6 +49,32 @@ import YawnCore
         let button = try color(-78, 56), pointer = try color(78, 77), dot = try color(-102, -99)
         #expect(button[0] > 0.9 && button[1] < 0.6, "the button is pink")
         #expect(pointer.allSatisfy { $0 > 0.95 } && dot.allSatisfy { $0 < 0.05 }, "a pointer is on it, in a window: \(pointer) \(dot)")
+    }
+
+    /// The background isn't quite white, so a white shape needs a line around it. Without one it looks like a mistake.
+    @Test func nothingWhiteTouchesTheBackground() throws {
+        let views = Shots.moments().filter { ["none", "notconnectednone", "five", "alwayson", "phoneautomation", "readyskipped"].contains($0.picture) }.map { ($0.picture, $0.view) }
+            + Shots.smallShots.filter { ["Settings: Battery and heat", "Settings: some agents", "Settings: server", "Menu: can sleep"].contains($0.name) }.map { ($0.name, $0.view) }
+        #expect(views.count == 10)
+        var back: UInt32?           // as this Mac's screen shows it, the first picture is nothing else
+        for (name, view) in [("background", AnyView(Sky(.light).back.frame(width: 20, height: 20)))] + views {
+            let image = try Shots.render(view, .light), width = image.width
+            let context = try #require(CGContext(data: nil, width: width, height: image.height, bitsPerComponent: 8, bytesPerRow: width * 4,
+                                                 space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+            context.draw(image, in: .init(x: 0, y: 0, width: width, height: image.height))
+            let pixels = try #require(context.data).assumingMemoryBound(to: UInt32.self)
+            guard let back else { back = pixels[0]; continue }
+            let white: UInt32 = 0xffff_ffff
+            #expect(back != white)
+            var backs = 0, touches = 0
+            for y in stride(from: 0, to: image.height, by: 4) {
+                for x in y * width..<(y + 1) * width - 2 {
+                    if pixels[x] == back { backs += 1 }
+                    if (pixels[x], pixels[x + 2]) == (white, back) || (pixels[x], pixels[x + 2]) == (back, white) { touches += 1 }
+                }
+            }
+            #expect(backs > 1000 && touches == 0, "\(name): \(touches)")
+        }
     }
 
     @Test func namesStayOnOneLine() {

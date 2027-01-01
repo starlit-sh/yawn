@@ -502,9 +502,9 @@ import YawnCore
         #expect(controller(.init(decision: .hold(.agentsWorking), workingAgents: [.claude])).menuLook.face == .work)
     }
 
-    /// White in light mode and black in dark mode, whether Yawn is awake or asleep. Pink in both when it needs the user.
+    /// Nearly white in light mode and black in dark mode, whether Yawn is awake or asleep. Pink in both when it needs the user.
     @Test(arguments: [ColorScheme.light, .dark]) func theMenuAndThePopUpFollowLightAndDark(_ scheme: ColorScheme) throws {
-        let sky: Ink = scheme == .dark ? .black : .white, other: Ink = scheme == .dark ? .white : .black
+        let sky: Ink = scheme == .dark ? .black : .paper, other: Ink = scheme == .dark ? .white : .black
         func look(_ status: YawnStatus) throws -> Look { try Look(MenuShot.stage(controller(status, [.phone: .done])), scheme) }
         for status in [YawnStatus(decision: .hold(.agentsWorking), workingAgents: [.claude]), .init(), .init(decision: .allowSleep(.heat))] {
             let look = try look(status)
@@ -548,12 +548,12 @@ import YawnCore
             host.cacheDisplay(in: host.bounds, to: rep)
             return Look(rep, stage).back
         }
-        #expect(try back(.aqua) == .white)
+        #expect(try back(.aqua) == .paper)
         #expect(try back(.darkAqua) == .black)
-        #expect(try back(.aqua) == .white)
+        #expect(try back(.aqua) == .paper)
     }
 
-    private enum Ink { case black, white, pink, yellow, other }
+    private enum Ink { case black, white, paper, pink, yellow, other }
 
     /// Colors in a picture of the menu or the pop-up.
     @MainActor private struct Look: @preconcurrency CustomStringConvertible {
@@ -567,6 +567,7 @@ import YawnCore
             let (r, g, b) = (c.redComponent, c.greenComponent, c.blueComponent)
             if max(r, g, b) < 0.01 { return .black }
             if min(r, g, b) > 0.99 { return .white }
+            if min(r, g, b) > 0.95, max(r, g, b) < 0.98 { return .paper }
             return r > 0.9 && abs(g - 0.365) < 0.05 && abs(b - 0.56) < 0.05 ? .pink : r > 0.9 && g > 0.75 && b < 0.6 ? .yellow : .other
         }
 
