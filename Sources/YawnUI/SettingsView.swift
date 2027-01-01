@@ -61,6 +61,8 @@ struct SettingsView: View {
     private var titleTop: Double { 50 - 5.5 * u }
     /// The first place is as high as the second row.
     private var placesTop: Double { 50 + 46 * u }
+    /// Where the places end.
+    private var pillowTop: Double { placesTop + PlaceMenu.row * u * Double(places.count) }
     /// Always the same, whatever is in it, so the window never changes its size. In whole points like a window's, or a thin line of
     /// the window behind it would show at the edge.
     private var height: Double { min((SettingsStage.height * u).rounded(.up), room.height.rounded(.down)) }
@@ -101,7 +103,7 @@ struct SettingsView: View {
             .frame(height: height, alignment: .top)
             .opacity(isAsking ? 0 : 1)
             .disabled(isAsking)
-            .background { SettingsScene(stage: stage, mood: mood, settings: controller.settings, holds: holds, below: placesTop + PlaceMenu.row * u * Double(places.count)) }
+            .background { SettingsScene(stage: stage, mood: mood, settings: controller.settings, holds: holds, below: pillowTop) }
             // An opacity of 0 hides something from VoiceOver too. `accessibilityHidden(false)` would bring back what is hidden inside.
             ZStack(alignment: .topLeading) {
                 settings
@@ -170,8 +172,15 @@ struct SettingsView: View {
         switch open {
         case .phone: controller.settings.wakesFromPhone && !controller.phoneIsTaken ? .phone : nil
         case .limits: .battery(Double(controller.settings.batteryFloor) / 100)
-        case .agents, .cloud, .yawn: nil
+        case .cloud: SettingsStage.hasRoomForCloud(u, height: height, below: pillowTop) ? .cloud(peeking) : nil
+        case .agents, .yawn: nil
         }
+    }
+
+    /// The connected agents, or else all that can be.
+    private var peeking: [WakePlatform] {
+        let connected = Set(controller.wakeAgents.map(\.platform))
+        return WakePlatform.allCases.filter((connected.isEmpty ? Set(controller.offeredAgents) : connected).contains)
     }
 
     // MARK: - Settings

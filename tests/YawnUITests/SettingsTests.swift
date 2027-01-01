@@ -466,7 +466,9 @@ import YawnCore
     @Test func thePillowHoldsWhatBelongsToThePlace() {
         let fake = Self.full(false)
         func holds(_ place: SettingsView.Place) -> SettingsStage.Prop? { SettingsView(controller: fake, place: place).holds }
-        #expect(holds(.agents) == nil && holds(.phone) == .phone && holds(.cloud) == nil && holds(.limits) == .battery(0.2) && holds(.yawn) == nil)
+        #expect(holds(.agents) == nil && holds(.phone) == .phone && holds(.cloud) == .cloud(WakePlatform.offered) && holds(.limits) == .battery(0.2) && holds(.yawn) == nil)
+        fake.wakeAgents = [WakeAgentViewTests.agent(.grok), WakeAgentViewTests.agent(.claude)]
+        #expect(holds(.cloud) == .cloud([.claude, .grok]), "only those that can wake this Mac")
         fake.phoneIsTaken = true
         #expect(holds(.phone) == nil)
         fake.phoneIsTaken = false

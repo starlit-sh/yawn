@@ -59,6 +59,29 @@ enum AgentLogo {
         }
     }
 
+    // Grok Bot's own sign, traced from the picture in `WakeAgentSign`, which is too small to be drawn larger. A test compares them.
+    private static let ball = Path.circle(18, 18, 16.3)
+    private static let ballEyes = [(CGPoint(x: 18.28, y: 10.57), CGPoint(x: 21.15, y: 14.61), 4.12), (CGPoint(x: 25.57, y: 6.35), CGPoint(x: 29.32, y: 11.51), 2.52)]
+
+    /// An agent's face, as large as it likes. It looks the same as the sign beside the agent's name: in dark mode Grok Bot is white,
+    /// and the black dot has white around it.
+    @MainActor static func drawFace(_ agent: WakePlatform, in c: GraphicsContext, size: Double, isDark: Bool) {
+        let sign = sign(agent)
+        switch sign {
+        case .duet: draw(sign, in: c, size: size, isDark: isDark)
+        case .dots:
+            if isDark {
+                let c = fit(dots, in: c, size: size)
+                c.stroke(dots, with: .color(.white), style: .init(lineWidth: 3, lineJoin: .round))
+            }
+            draw(sign, in: c, size: size)
+        case .grokBot:
+            let c = fit(ball, in: c, size: size * 0.96)
+            c.fill(ball, with: .color(isDark ? .white : .black))
+            for (from, to, width) in ballEyes { c.line(Path { $0.move(to: from); $0.addLine(to: to) }, width, isDark ? .black : .white) }
+        }
+    }
+
     private static func fit(_ path: Path, in c: GraphicsContext, size: Double) -> GraphicsContext {
         let box = path.boundingRect, scale = size / max(box.width, box.height)
         var c = c

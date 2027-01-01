@@ -36,7 +36,7 @@ struct SettingsScene: View {
                 .id(Moment(mood: mood, prop: stage.prop))
                 .transition(.opacity)
             } else {
-                TimelineView(.animation(minimumInterval: mood != .awake && mood != .off ? 1 / 60 : stage.isLively ? nil : 1 / 30, paused: !moving)) { time in
+                TimelineView(.animation(minimumInterval: mood != .awake && mood != .off ? 1 / 60 : stage.isLively ? nil : stage.isPeeking ? 1 / 60 : 1 / 30, paused: !moving)) { time in
                     let _ = stage.advance(to: time.date, mouse: pointer.place)
                     // Without the time in here, SwiftUI sees nothing new and doesn't draw again.
                     Canvas { [now = time.date] context, size in _ = now; stage.draw(in: context, size) }
@@ -80,17 +80,21 @@ struct SettingsScene: View {
         case battery(Double), clock(Double)
         case heat(drops: Int)
         case phone
+        /// A cloud with the agents that look out of it, one after another.
+        case cloud([WakePlatform])
     }
 
     private enum Part: Int, CaseIterable {
         case y, tilt, left, right, squash, sunk, lookX, lookY, shut, away, cry, sobs, star, starTurn, alone
-        case battery, level, clock, pie, drop1, drop2, drop3, phone
+        case battery, level, clock, pie, drop1, drop2, drop3, phone, cloud, peek
     }
 
     /// How high the window is with the usual text size.
     static let height = 498.0
 
     private(set) var isLively = true
+    /// Only an agent's face and the pillow's eyes move. That needs fewer pictures than everything else.
+    private(set) var isPeeking = false
     private(set) var prop: Prop?
     /// Counts every time something is shown, so it stays until a while after the last change.
     private(set) var shows = 0
@@ -120,6 +124,7 @@ struct SettingsScene: View {
     @ObservationIgnored private var breathing = 0.0
     @ObservationIgnored private var blink = Blink(every: 4.3, from: 1)
     @ObservationIgnored private var tears = Tears()
+    @ObservationIgnored private var peeks = Peeks()
     @ObservationIgnored private var springs = Part.allCases.map { part in
         switch part {
         case .left, .right: Spring(0, 320, 24)
@@ -128,6 +133,7 @@ struct SettingsScene: View {
         case .drop1, .drop2, .drop3, .pie, .level: Spring(0, 190, 15)
         case .star: Spring(1, 190, 15)
         case .starTurn: Spring(0, 90, 12)
+        case .peek: Spring(0, 240, 23)
         default: Spring(0)
         }
     }
@@ -138,7 +144,10 @@ struct SettingsScene: View {
         springs[part.rawValue].target = target
         springs[part.rawValue].speed += speed
         if still { springs[part.rawValue].settle() }
-        if !isLively { isLively = true }
+        if !isLively, !isGentle(part) { isLively = true }
+    }
+    private func isGentle(_ part: Part) -> Bool {
+        if case .cloud = prop { part == .peek || part == .lookX || part == .lookY } else { false }
     }
     init() { pose(); settle() }
 
@@ -146,6 +155,8 @@ struct SettingsScene: View {
 
     /// How far it has turned away, from 0 to 1.
     var looksAway: Double { min(self[.shut], self[.away]) }
+    /// The agent that looks out of the cloud right now.
+    var peeking: WakePlatform? { peeks.isUp ? peeks.agent : nil }
     var isInTheAir: Bool { tears.isInTheAir }
     var isDry: Bool { tears.isDry }
     var isStreaming: Bool { tears.isStreaming }
@@ -173,6 +184,7 @@ struct SettingsScene: View {
         let new = isCrying ? nil : shown ?? holds
         guard new != prop else { return }
         prop = new
+        peeks.startAgain()
         pose()
         guard new != nil else { return }
         go(.squash, 0, speed: 2.4)
@@ -202,6 +214,7 @@ struct SettingsScene: View {
         clock.cancel()
         shown = nil
         prop = isCrying ? nil : holds
+        peeks.startAgain()
         if still { tears = isCrying ? .still(mood == .sad ? .drip : isWaiting ? .hold : .pour) : Tears() }
         for part in Self.quick {
             // Turned away before macOS asks for the password.
@@ -237,15 +250,19 @@ struct SettingsScene: View {
         go(.shut, isCrying ? 1 : 0); go(.away, isWaiting ? 1 : 0)
         go(.alone, isCrying ? 1 : 0)
         go(.cry, isCrying ? 1 : 0); go(.sobs, !isCrying ? 0 : mood == .sad || isWaiting ? 0.5 : 1)
-        var battery = 0.0, face = 0.0, drops = 0, phone = 0.0
+        var battery = 0.0, face = 0.0, drops = 0, phone = 0.0, cloud = 0.0
         switch prop {
         case .battery(let level): battery = 1; go(.level, level)
         case .clock(let part): face = 1; go(.pie, part)
         case .heat(let count): drops = count
         case .phone: phone = 1
+        case .cloud(let agents):
+            cloud = 1
+            if still { peeks.showFirst(of: agents) }
         case nil: break
         }
-        go(.battery, battery); go(.y, -30 * battery - 22 * max(face, phone) + (drops > 0 ? 24 : 0)); go(.clock, face); go(.phone, phone)
+        go(.battery, battery); go(.y, -30 * battery - 22 * max(face, phone) + (drops > 0 ? 24 : 0) + 37 * cloud); go(.clock, face); go(.phone, phone)
+        go(.cloud, cloud); go(.peek, peeks.isUp ? 1 : 0)
         for (i, part) in [Part.drop1, .drop2, .drop3].enumerated() { go(part, i < drops ? 1 : 0) }
         aim()
     }
@@ -257,6 +274,7 @@ struct SettingsScene: View {
         case .clock: .init(x: -0.9, y: 0.9)
         case .heat: .init(x: -0.8, y: -0.8)
         case .phone: .init(x: 1, y: 0.8)
+        case .cloud: peeks.isUp ? .init(x: -1.4, y: -1.3) : .zero
         case nil:
             if let pointer, !isCrying {
                 .init(x: clamp((pointer.x - middle(of: room).x) / 180, -1, 1), y: clamp((pointer.y - middle(of: room).y) / 180, -1, 1))
@@ -278,20 +296,30 @@ struct SettingsScene: View {
         let open = blink.step(time, isAwake: mood == .awake)
         for eye in [Part.left, .right] { springs[eye.rawValue].x *= open }
         breathing += time * (mood == .awake ? 1.7 : 1.1)
+        if case .cloud(let agents) = prop, peeks.step(time, agents) {
+            go(.peek, peeks.isUp ? 1 : 0)
+            aim()
+        }
         inSteps(time) { step in
             let due = clock.pass(step)
             for i in springs.indices { springs[i].step(step) }
             due.forEach { $0() }
             if isCrying || !tears.isDry { tears.step(step, isWaiting ? .hold : mood == .sad ? .drip : isCrying ? .pour : .stop, from: pillow) }
         }
-        let calm = clock.isEmpty && !isCrying && tears.isDry && springs.allSatisfy { $0.isDone(within: max(0.004, abs($0.target) * 0.001)) }
+        // The last bit of a face's way is slow enough for fewer pictures.
+        let moving = Part.allCases.filter { !springs[$0.rawValue].isDone(within: isGentle($0) ? 0.03 : max(0.004, abs(springs[$0.rawValue].target) * 0.001)) }
+        let calm = clock.isEmpty && !isCrying && tears.isDry && moving.allSatisfy(isGentle), peeking = calm && !moving.isEmpty
         if calm == isLively { Task { if self.isLively == calm { self.isLively = !calm } } }     // not while SwiftUI is drawing
+        if peeking != isPeeking { Task { if self.isPeeking != peeking { self.isPeeking = peeking } } }
     }
 
     // MARK: - Drawing
 
     /// The pillow grows with the text, as far as there is room between the places and the bottom of the window.
-    private func growth(in size: CGSize) -> Double { max(0.1, min(u, (size.height - below) / 202)) }
+    private static func growth(_ u: Double, height: Double, below: Double) -> Double { max(0.1, min(u, (height - below) / 202)) }
+    private func growth(in size: CGSize) -> Double { Self.growth(u, height: size.height, below: below) }
+    /// On a very small screen with large text there is only room for a tiny pillow.
+    static func hasRoomForCloud(_ u: Double, height: Double, below: Double) -> Bool { growth(u, height: height, below: below) > 0.6 }
     /// Below the places, or in the middle once it is alone.
     private func middle(of size: CGSize) -> CGPoint { .init(x: size.width / 2, y: mix(size.height - 116 * growth(in: size), size.height / 2, self[.alone])) }
 
@@ -305,6 +333,12 @@ struct SettingsScene: View {
             Drop.draw(in: c.at(x, y + breath * 2, turn: -14, scale: scale * self[part]))
         }
         drawClock(in: c.at(-100, 108, scale: max(0, self[.clock])))
+        if self[.cloud] > 0.02 {
+            let c = c.at(-108 - 260 * (1 - self[.cloud]), -20 + breath * 2)
+            if let agent = peeks.agent, self[.peek] > 0.02 { AgentLogo.drawFace(agent, in: c.at(Peeks.place.x, mix(8, Peeks.place.y, self[.peek])), size: Peeks.size, isDark: dark) }
+            c.line(Peeks.cloud, 26)
+            c.fill(Peeks.cloud, with: .color(.white))
+        }
         if self[.phone] > 0.02 { Phone.draw(in: c.at(112 - Phone.place.x, 126 - 366), y: 366 + 300 * (1 - self[.phone]), star: 34, turn: breath * 10) }
     }
 
@@ -313,7 +347,7 @@ struct SettingsScene: View {
     /// As it is right now.
     var pillow: Pillow {
         let sobs = self[.sobs], breath = breath * (1 - sobs), blink = still ? 1 : blink.open
-        var pillow = Pillow(x: 2 - 14 * self[.phone], y: self[.y] - breath * 1.5, size: 318)
+        var pillow = Pillow(x: 2 - 14 * self[.phone] + 46 * self[.cloud], y: self[.y] - breath * 1.5, size: 318)
         pillow.tilt = self[.tilt] + 0.7 * sin(Double.pi * tears.time / 3.4) * sobs
         pillow.left = self[.left] * blink
         pillow.right = self[.right] * blink
@@ -352,4 +386,34 @@ struct SettingsScene: View {
             c.line(Path { $0.move(to: .zero); $0.addLine(to: hand) }, 9)
         }
     }
+}
+
+/// The agents that look out of the cloud, one after another. None of them is there for most of the time.
+private struct Peeks {
+    /// The one that is there or was the last one, because it still goes down.
+    private(set) var agent: WakePlatform?
+    private(set) var isUp = false
+    private var time = 0.0
+
+    private static let every = 8.0, up = 1.2..<4.4
+
+    mutating func startAgain() { (time, isUp) = (0, false) }
+    /// For a picture that stands still.
+    mutating func showFirst(of agents: [WakePlatform]) { (agent, isUp) = (agents.first, !agents.isEmpty) }
+
+    /// Says whether one comes or goes.
+    mutating func step(_ seconds: Double, _ agents: [WakePlatform]) -> Bool {
+        guard !agents.isEmpty else { return false }
+        time += seconds
+        let now = Self.up.contains(time.truncatingRemainder(dividingBy: Self.every))
+        guard now != isUp else { return false }
+        isUp = now
+        if now { agent = agents[Int(time / Self.every) % agents.count] }
+        return true
+    }
+
+    /// Around (0, 0). The face comes up behind it, and this is its middle.
+    static let size = 75.0, place = CGPoint(x: 2, y: -70)
+    static let cloud = Path.circle(-42, 6, 30).union(.circle(2, -8, 36)).union(.circle(44, 9, 27))
+        .union(Path(.init(x: -42, y: 6, width: 86, height: 30)))
 }
