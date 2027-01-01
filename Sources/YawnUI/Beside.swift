@@ -52,7 +52,7 @@ enum Beside {
         .init(x: (room.midX - size.width / 2).rounded(), y: (room.midY - size.height / 2).rounded(), width: size.width, height: size.height)
     }
 
-    private static func inside(_ room: CGRect, _ frame: CGRect) -> CGRect {
+    static func inside(_ room: CGRect, _ frame: CGRect) -> CGRect {
         .init(x: clamp(frame.minX, room.minX, max(room.minX, room.maxX - frame.width)).rounded(),
               y: clamp(frame.minY, room.minY, max(room.minY, room.maxY - frame.height)).rounded(), width: frame.width, height: frame.height)
     }
@@ -95,7 +95,11 @@ extension AgentAdding.Page {
     private var app: pid_t?
     /// The windows that were there before macOS's one for AirDrop.
     private var old: Set<Int> = []
-    private var isBeside = false, isOver = false
+    private(set) var isBeside = false
+    private var isOver = false
+    /// In the window of Settings, it goes back to where the user had it. Setup goes to the middle.
+    private let staysHere: Bool
+    private var home: CGRect?
     private var looking: Task<Void, Never>?
     /// Where it was put last. If it is somewhere else, the user has moved it, and then it stays there.
     private var put: CGRect?
@@ -109,8 +113,8 @@ extension AgentAdding.Page {
     /// no clock ticks for it.
     var isCalm = { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
 
-    init(_ host: HostWindow, _ flow: any SendsElsewhere) {
-        self.host = host; self.flow = flow
+    init(_ host: HostWindow, _ flow: any SendsElsewhere, staysHere: Bool = false) {
+        self.host = host; self.flow = flow; self.staysHere = staysHere
         super.init()
         watch()
         NotificationCenter.default.addObserver(self, selector: #selector(outOfTheDock), name: NSWindow.didDeminiaturizeNotification, object: host.window)
@@ -124,6 +128,26 @@ extension AgentAdding.Page {
         link = nil
         NSWorkspace.shared.notificationCenter.removeObserver(self)
         NotificationCenter.default.removeObserver(self)
+    }
+
+    /// Another size around the same middle.
+    func turn(to size: CGSize) { if size != host.window.frame.size { go(to: resized(host.window.frame, size)) } }
+
+    /// The steps are over, and the window is Settings again with this size.
+    func finish(as size: CGSize) {
+        let place = isBeside ? home ?? host.window.frame : link == nil ? host.window.frame : put ?? host.window.frame
+        if isBeside { stepAside() }
+        go(to: resized(place, size))
+        let moving = link
+        link = nil
+        stop()
+        link = moving       // it runs to the end
+    }
+
+    private func resized(_ frame: CGRect, _ size: CGSize) -> CGRect {
+        if frame.size == size { return frame }
+        let new = CGRect(x: (frame.midX - size.width / 2).rounded(), y: (frame.midY - size.height / 2).rounded(), width: size.width, height: size.height)
+        return (host.window.screen ?? NSScreen.main).map { Beside.inside($0.visibleFrame, new) } ?? new
     }
 
     /// The step may have gone to another app while the window was in the Dock.
@@ -153,6 +177,7 @@ extension AgentAdding.Page {
 
     private func goBeside() {
         isBeside = true
+        home = staysHere ? link == nil ? host.window.frame : put : nil
         app = nil
         put = nil
         isHeld = false
@@ -175,14 +200,20 @@ extension AgentAdding.Page {
     }
 
     private func comeBack() {
+        stepAside()
+        let window = host.window
+        if let home { go(to: home) } else if let room = (window.screen ?? NSScreen.main)?.visibleFrame { go(to: Beside.middle(SetupView.size, of: room)) }
+        if flow.endedQuietly, !host.front.isActive() { host.front.stepBack() } else { host.show() }
+    }
+
+    /// No longer in front of the other app.
+    private func stepAside() {
         isBeside = false
         looking?.cancel()
         NSWorkspace.shared.notificationCenter.removeObserver(self)
         let window = host.window
         host.front.level = .normal
         window.collectionBehavior = before
-        if let room = (window.screen ?? NSScreen.main)?.visibleFrame { go(to: Beside.middle(SetupView.size, of: room)) }
-        if flow.endedQuietly, !host.front.isActive() { host.front.stepBack() } else { host.show() }
     }
 
     /// The first app that comes to the front is the one the user was sent to. For Shortcuts the name is known.
@@ -250,6 +281,7 @@ struct SetupWindow: View {
 
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceMotion) private var still
+    @Environment(\.overSettings) private var over
 
     var body: some View {
         ZStack {
@@ -258,11 +290,11 @@ struct SetupWindow: View {
             } else if flow.sentTo == .cloud(.chatgpt) {
                 DotsGuideView(controller: flow.controller, stop: flow.stopAdding).onGeometryChange(for: CGSize.self) { $0.size } action: { fit($0) }.transition(.opacity)
             } else {
-                SmallSetup(flow: flow).onGeometryChange(for: CGSize.self) { $0.size } action: { fit($0) }.transition(.opacity)
+                SmallSetup(flow: flow).environment(\.overSettings, nil).onGeometryChange(for: CGSize.self) { $0.size } action: { fit($0) }.transition(.opacity)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Sky(scheme).back)
+        .background(over == nil ? Sky(scheme).back : .clear)
         .animation(still ? .easeOut(duration: 0.2) : .spring(response: 0.35, dampingFraction: 0.9), value: flow.sentTo == nil)
     }
 }
@@ -299,7 +331,7 @@ struct SmallSetup: View {
                 if case .remoteControl = flow.sentTo { Button("Back") { flow.comeBack() }.buttonStyle(QuietButton(size: 14)).fixedSize() } else if isCloud {
                     Button("Back", action: flow.stopAdding).buttonStyle(QuietButton(size: 14)).fixedSize()
                 } else {
-                    Button(flow.isPhoneAgain ? "Close" : "Not now") { flow.skip() }.buttonStyle(QuietButton(size: 14)).fixedSize()
+                    Button(flow.isPhoneAgain ? "Back" : "Not now") { flow.skip() }.buttonStyle(QuietButton(size: 14)).fixedSize()
                 }
             }
             .environment(\.textScale, 1)        // three of them have to fit

@@ -17,8 +17,6 @@ import YawnCore
 
     /// What the iPhone page asks for, one after the other.
     enum PhonePart: CaseIterable {
-        /// Only from Settings, if the iPhone is set up already. Nothing begins before the user presses a button.
-        case again
         /// On this Mac, in Shortcuts.
         case add
         /// Instead of `add`, if macOS can't make or send Wake Mac. Only with `hasPhoneCode`.
@@ -76,17 +74,19 @@ import YawnCore
     /// Progress stars that were earned.
     private(set) var stars: Set<Page> = []
     /// `isPhoneAgain`: only the iPhone page, opened from Settings, and the password before it if that is missing.
-    /// `mayMakeNewKey`: the iPhone is set up already, so the page begins with the part `again` and can make a new key.
-    let isPhoneAgain: Bool, mayMakeNewKey: Bool
-    /// Yawn asks first. While it makes the key, the question stays.
-    enum NewKey { case none, asking, wanted, made }
-    private(set) var newKey = NewKey.none
+    /// `hadPhone`: the iPhone was set up before that.
+    let isPhoneAgain: Bool
+    private let hadPhone: Bool
+    /// A new key shuts out whoever has a copy of the old one. Settings asks first.
+    enum NewKey { case none, wanted, made }
+    private(set) var newKey: NewKey
+    /// Wake Mac on the iPhone belongs to another Mac. Nothing begins before the user wants this one.
+    private var asksFirst = false
     /// The agents this is about. Another one may be left out on purpose.
     private let wanted: [SetupStep]
     /// Only the agents were asked for. What else is missing can wait, except for a helper that doesn't work at all.
     private let isConnectAgain: Bool
-    var asksAboutNewKey: Bool { (newKey == .asking || newKey == .wanted) && !movesOn }
-    /// Closes the window. For `isPhoneAgain`, which has no last page, and once Yawn was removed.
+    /// Closes the window, or leads back to Settings. For `isPhoneAgain`, which has no last page, and once Yawn was removed.
     @ObservationIgnored var end: () -> Void = {}
     /// The step goes on in another app, and the window stands small beside it.
     enum Elsewhere: Equatable {
@@ -107,7 +107,7 @@ import YawnCore
     /// one stays in front. "Open Yawn" in the browser and the menu still bring Yawn back.
     @ObservationIgnored private(set) var endedQuietly = false
     @ObservationIgnored private var wentBack = false
-    /// True while a click on "Close" ends it, not after the last tap on the iPhone.
+    /// True while a click on "Back" ends it, not after the last tap on the iPhone.
     @ObservationIgnored private(set) var endedByClick = false
     /// Told about changes that VoiceOver should read out.
     @ObservationIgnored var announce: (String) -> Void = { _ in }
@@ -158,11 +158,12 @@ import YawnCore
     /// `controller` waits for a new wake request, although the iPhone step was done before.
     @ObservationIgnored private var phoneIsOpen = false
 
-    init(controller: any YawnControlling, pace: Pace = Pace(), page: Page = .welcome, phoneAgain: Bool = false, only: [AgentKind]? = nil) {
+    init(controller: any YawnControlling, pace: Pace = Pace(), page: Page = .welcome, phoneAgain: Bool = false, newKey: Bool = false, only: [AgentKind]? = nil) {
         wanted = AgentKind.offered.filter { only?.contains($0) ?? true }.map { SetupStep($0) }
         isConnectAgain = only != nil
         isPhoneAgain = phoneAgain
-        mayMakeNewKey = phoneAgain && controller.phoneIsPaired
+        hadPhone = phoneAgain && controller.phoneIsPaired
+        self.newKey = newKey && hadPhone ? .wanted : .none
         self.controller = controller
         self.pace = pace
         self.page = page
@@ -254,7 +255,7 @@ import YawnCore
         case .send: PhoneWords.needs
         case .automate where showsList: PhoneWords.pressAgain
         case .find, .automate: PhoneWords.noSwitch
-        case .again, .add, .code: nil
+        case .add, .code: nil
         }
     }
 
@@ -282,7 +283,7 @@ import YawnCore
         case .add: if case .open(let mayReplace) = controller.phoneShortcut { mayReplace || openedAgain } else { false }
         case .code, .find: true
         case .send: isSlow      // macOS says when it's sent, but maybe not on every Mac
-        case .again, .press, .automate: false
+        case .press, .automate: false
         }
     }
 
@@ -379,8 +380,11 @@ import YawnCore
 
     func useThisMac() {
         controller.replaceOtherMac()
-        guard phonePart == .again else { return run() }     // from Settings nothing has begun yet
-        if controller.hasPhoneCode { showCode() } else { addShortcut() }
+        guard asksFirst else { return run() }
+        asksFirst = false
+        if controller.hasPhoneCode { return showCode() }
+        show(.add)
+        run()
     }
 
     func next() {
@@ -390,7 +394,7 @@ import YawnCore
         case .code: show(.press)
         case .send: sent(.sent)
         case .find: show(.automate)
-        case .again, .press, .automate: break
+        case .press, .automate: break
         }
     }
 
@@ -457,18 +461,6 @@ import YawnCore
             isSlow = true
             if let help { announce(help) }
         }
-    }
-
-    func askAboutNewKey(_ asks: Bool = true) {
-        guard mayMakeNewKey, newKey == (asks ? .none : .asking), !movesOn else { return }
-        newKey = asks ? .asking : .none
-    }
-
-    /// Shuts out whoever has a copy of the old one.
-    func makeNewKey() {
-        guard newKey == .asking, !movesOn else { return }
-        newKey = .wanted
-        run()
     }
 
     func skip() {
@@ -640,8 +632,9 @@ import YawnCore
         if page == .finish { controller.finishSetup() }
         if page == .phone {
             (usesCode, phoneBegan, openedAgain, addedAgain, hasOldWakeMac, showsList, airDrop) = (false, false, false, false, false, false, nil)
+            asksFirst = hadPhone && controller.phoneIsTaken
             // Added in an earlier visit, only the first tap is missing.
-            if mayMakeNewKey { phonePart = .again } else { show(controller.phoneShortcut == .added && !isDone(.phone) ? .press : .add) }
+            if !asksFirst { show(controller.phoneShortcut == .added && !isDone(.phone) && newKey == .none ? .press : .add) }
         }
         run()
     }
@@ -675,7 +668,7 @@ import YawnCore
             connect()
             waitForAgents()
         case .phone:
-            if phonePart == .again, newKey != .wanted { return }
+            if asksFirst { return }
             if isPhoneAgain { controller.setUpPhoneAgain(newKey: newKey == .wanted) }
             if usesCode { controller.useCodeForPhone() }
             phoneBegan = false
@@ -744,14 +737,14 @@ import YawnCore
 
     private func update() {
         if controller.removal.isOver { return end() }     // Yawn was removed from Settings, and has its last page there
-        guard !movesOn, asking == nil else { return }
+        guard !movesOn, asking == nil, page != .phone || !asksFirst else { return }
         if page == .agents, !begun.isEmpty { connect() }       // one may turn up while another waits for its approval
         if page == .agents, searches, request != nil {      // an agent is installed now and needs approval, and the user may still be in the browser
             searches = false
             sentTo = nil
             cameBack()
         }
-        if page == .phone, mayMakeNewKey, phoneBegan, case .open(mayReplace: true) = controller.phoneShortcut { hasOldWakeMac = true }
+        if page == .phone, hadPhone, phoneBegan, case .open(mayReplace: true) = controller.phoneShortcut { hasOldWakeMac = true }
         switch page {
         case .password where isDone(.keepAwake): finish(Self.allowed)
         case .sleep where !controller.sleepIsOffElsewhere:
@@ -766,12 +759,10 @@ import YawnCore
                 finish(PhoneWords.works)
             }
             else if showsList, !controller.phoneShowsList { showsList = false; show(.find) }       // there is a pop-up now instead of the list
-        case .phone where isDone(.phone) && phonePart != .again && controller.phoneShowsList && !saidNothing: showSwitch()
-        case .phone where isDone(.phone) && (phonePart != .again || newKey == .wanted): finish(works)
+        case .phone where isDone(.phone) && controller.phoneShowsList && !saidNothing: showSwitch()
+        case .phone where isDone(.phone): finish(works)
         case .phone where newKey == .wanted && phoneBegan && request != nil:
-            newKey = .made
-            show(.add)
-            if isOpenInShortcuts { sentTo = .shortcuts }
+            newKey = .made      // one is enough
             update()
         case .phone where phonePart == .add && phoneBegan && controller.phoneShortcut == .added:
             cameBack()
@@ -863,13 +854,12 @@ import YawnCore
     #if DEBUG
     /// Shows a moment without running anything.
     func showForPicture(looksAway: Bool = false, movesOn: Bool = false, stars: Set<Page> = [], part: PhonePart = .add, isSlow: Bool = false,
-                        usesCode: Bool = false, airDrop: PhoneSending? = nil, newKey: NewKey = .none, sentTo: Elsewhere? = nil, showsList: Bool = false,
+                        usesCode: Bool = false, airDrop: PhoneSending? = nil, sentTo: Elsewhere? = nil, showsList: Bool = false,
                         chosen: Set<WakePlatform> = [], current: WakePlatform? = nil, stopped: WakePlatform? = nil) {
         (self.chosen, self.current, self.stopped) = (chosen, current, stopped)
         self.showsList = showsList
         self.sentTo = sentTo
         self.airDrop = airDrop
-        self.newKey = newKey
         phonePart = part
         self.isSlow = isSlow
         self.usesCode = usesCode

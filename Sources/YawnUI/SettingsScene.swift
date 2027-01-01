@@ -11,6 +11,8 @@ struct SettingsScene: View {
     let holds: SettingsStage.Prop?
     /// Where the places above it end.
     let below: Double
+    /// The pillow is in the picture of the steps for the iPhone.
+    var isAway = false
 
     @Environment(\.moving) private var moving
     @Environment(\.accessibilityReduceMotion) private var still
@@ -35,11 +37,12 @@ struct SettingsScene: View {
                 }
                 .id(Moment(mood: mood, prop: stage.prop))
                 .transition(.opacity)
+                .opacity(isAway ? 0 : 1)
             } else {
-                TimelineView(.animation(minimumInterval: mood != .awake && mood != .off ? 1 / 60 : stage.isLively ? nil : stage.isPeeking ? 1 / 60 : 1 / 30, paused: !moving)) { time in
+                TimelineView(.animation(minimumInterval: mood != .awake && mood != .off ? 1 / 60 : stage.isLively ? nil : stage.isPeeking ? 1 / 60 : 1 / 30, paused: !moving || isAway && !stage.isLively)) { time in
                     let _ = stage.advance(to: time.date, mouse: pointer.place)
                     // Without the time in here, SwiftUI sees nothing new and doesn't draw again.
-                    Canvas { [now = time.date] context, size in _ = now; stage.draw(in: context, size) }
+                    Canvas { [now = time.date, isAway] context, size in _ = now; stage.draw(in: context, size, isAway: isAway) }
                 }
                 .overlay { GeometryReader { space in Color.clear.onChange(of: space.size, initial: true) { stage.room = space.size } } }
                 .tracked(by: pointer)
@@ -51,7 +54,7 @@ struct SettingsScene: View {
             stage.still = still
             stage.dark = scheme == .dark
             (stage.u, stage.below) = (u, below)
-            stage.holds = holds
+            (stage.holds, stage.isAway) = (holds, isAway)
             stage.mood = .off
             stage.settle()
             stage.mood = mood       // it wakes up as the window opens
@@ -61,6 +64,7 @@ struct SettingsScene: View {
         .onChange(of: scheme) { stage.dark = scheme == .dark }
         .onChange(of: mood) { stage.mood = mood }
         .onChange(of: holds) { stage.holds = holds }
+        .onChange(of: isAway) { stage.isAway = isAway }
         .onChange(of: settings) { old, new in stage.changed(from: old, to: new) }
         .task(id: stage.shows) {
             try? await Task.sleep(for: .seconds(2.6))
@@ -102,6 +106,14 @@ struct SettingsScene: View {
     @ObservationIgnored var holds: Prop? {
         didSet {
             guard holds != oldValue else { return }
+            shown = nil
+            update()
+        }
+    }
+    /// The pillow is somewhere else, so nobody holds anything.
+    @ObservationIgnored var isAway = false {
+        didSet {
+            guard isAway != oldValue else { return }
             shown = nil
             update()
         }
@@ -181,7 +193,7 @@ struct SettingsScene: View {
     }
 
     private func update() {
-        let new = isCrying ? nil : shown ?? holds
+        let new = isCrying || isAway ? nil : shown ?? holds
         guard new != prop else { return }
         prop = new
         peeks.startAgain()
@@ -213,7 +225,7 @@ struct SettingsScene: View {
     private func moodChanged(from old: Mood) {
         clock.cancel()
         shown = nil
-        prop = isCrying ? nil : holds
+        prop = isCrying || isAway ? nil : holds
         peeks.startAgain()
         if still { tears = isCrying ? .still(mood == .sad ? .drip : isWaiting ? .hold : .pour) : Tears() }
         for part in Self.quick {
@@ -321,13 +333,39 @@ struct SettingsScene: View {
     /// On a very small screen with large text there is only room for a tiny pillow.
     static func hasRoomForCloud(_ u: Double, height: Double, below: Double) -> Bool { growth(u, height: height, below: below) > 0.6 }
     /// Below the places, or in the middle once it is alone.
+    /// The pillow as it is now, from the top left corner of the window.
+    var pillowInWindow: Pillow { inWindow(pillow) }
+    /// The same once it stands still and holds nothing.
+    var home: Pillow {
+        func target(_ part: Part) -> Double { springs[part.rawValue].target }
+        return inWindow(Pillow(x: 2, y: 0, size: 318, tilt: target(.tilt), left: target(.left), right: target(.right), squash: target(.sunk)))
+    }
+    private func inWindow(_ pillow: Pillow) -> Pillow {
+        let middle = middle(of: room), scale = 0.634 * growth(in: room)
+        var new = pillow
+        (new.x, new.y, new.size) = (middle.x + scale * pillow.x, middle.y + scale * pillow.y, scale * pillow.size)
+        return new
+    }
+
+    /// It is back from the steps for the iPhone, and looks where it did on its way.
+    func land(_ pillow: Pillow) {
+        for (part, value) in [(Part.left, pillow.left), (.right, pillow.right), (.lookX, pillow.look.x), (.lookY, pillow.look.y)] { springs[part.rawValue].x = value }
+        breathing = 0
+        isLively = true
+    }
+    /// It comes up from below.
+    func rise() {
+        springs[Part.y.rawValue].x = 420
+        isLively = true
+    }
+
     private func middle(of size: CGSize) -> CGPoint { .init(x: size.width / 2, y: mix(size.height - 116 * growth(in: size), size.height / 2, self[.alone])) }
 
-    func draw(in context: GraphicsContext, _ size: CGSize) {
+    func draw(in context: GraphicsContext, _ size: CGSize, isAway: Bool = false) {
         let middle = middle(of: size), scale = mix(0.634 * growth(in: size), 0.76 * size.height / Self.height, self[.alone])
         let c = context.at(middle.x, middle.y, scale: scale), pillow = pillow, breath = breath
         drawBattery(in: c.at(-4, 122 + 300 * (1 - self[.battery])))
-        pillow.draw(in: c) { tears.draw(in: c, from: pillow) }
+        if !isAway { pillow.draw(in: c) { tears.draw(in: c, from: pillow) } }
 
         for (part, x, y, scale) in [(Part.drop1, -112.0, -80.0, 2.0), (.drop2, -66, -114, 1.6), (.drop3, -146, -30, 1.4)] where self[part] > 0.02 {
             Drop.draw(in: c.at(x, y + breath * 2, turn: -14, scale: scale * self[part]))

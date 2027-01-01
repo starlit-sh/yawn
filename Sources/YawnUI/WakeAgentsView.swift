@@ -40,6 +40,12 @@ enum WakeAgentWords {
         controller.wakeAgents.isEmpty ? nil : "You’ll have to add your agents again\(too ? " too" : "")."
     }
 
+    /// For a key that is made for this Mac right away. It says who is gone afterwards.
+    @MainActor static func disconnects(_ controller: any YawnControlling) -> String? {
+        let agents = Set(controller.wakeAgents.map(\.platform))
+        return agents.isEmpty ? nil : "This also disconnects \(WakePlatform.allCases.filter(agents.contains).map(\.agent).listed())."
+    }
+
     /// The names of the buttons come from the makers' guides. `again`: Yawn has sent the user there before.
     static func steps(_ agent: WakePlatform, again: Bool = false) -> [String] {
         switch agent {

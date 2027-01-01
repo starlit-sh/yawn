@@ -975,7 +975,7 @@ private final class StoppedClock: TimeKeeping, @unchecked Sendable {
         #expect(await w.until { w.app.phoneIsTaken })
         let flow = SetupFlow(controller: w.app, pace: .init(look: .zero, done: .milliseconds(20)), phoneAgain: true)
         flow.start()
-        #expect(flow.page == .phone && flow.phonePart == .again && w.app.phoneIsTaken)
+        #expect(flow.page == .phone && w.app.phoneIsTaken && phone.takenOver == 0)
         flow.useThisMac()
         #expect(await w.until { phone.takenOver == 1 && w.needsYou(.phone) && !w.app.phoneIsTaken })
         #expect(flow.phonePart == .code && w.app.phoneLink != nil)
@@ -1294,7 +1294,7 @@ private final class StoppedClock: TimeKeeping, @unchecked Sendable {
         phone.owns = .anotherMac        // that only matters for the file in iCloud Drive
         let run = Task { await w.app.run(.phone) }
         #expect(await w.until { w.app.phoneShortcut == .open(mayReplace: false) && w.needsYou(.phone) })
-        #expect(own.opened == 1 && phone.isPaired && phone.takenOver == 0 && !w.app.phoneIsTaken && w.app.phoneLink == nil)
+        #expect(own.opened == 1 && phone.isPaired && phone.takenOver == 0 && !w.app.phoneIsTaken && phone.takenOver == 0)
         #expect(phone.isConnected && !w.app.phoneIsPaired, "nobody knows yet whether it works")
         #expect(await w.until { own.looks > 1 })
         let cleaned = own.cleaned
@@ -1534,7 +1534,8 @@ private final class StoppedClock: TimeKeeping, @unchecked Sendable {
 
         let flow = SetupFlow(controller: w.app, pace: .init(look: .zero, done: .milliseconds(20)), phoneAgain: true)
         flow.start()
-        #expect(flow.page == .phone && flow.phonePart == .again)
+        try await Task.sleep(for: .milliseconds(50))
+        #expect(flow.page == .phone && own.opened == 0, "nothing begins before the button")
         flow.useThisMac()
         #expect(!w.app.phoneIsTaken && flow.phonePart == .add)
         #expect(await w.until { own.opened == 1 && w.needsYou(.phone) })

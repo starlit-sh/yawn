@@ -104,7 +104,7 @@ import YawnCore
         #expect(!said.contains { $0.contains("Turn on") || $0.contains("Automation") }, "\(said)")
     }
 
-    @Test(arguments: SetupFlow.PhonePart.allCases.filter { ![.again, .find, .automate].contains($0) })
+    @Test(arguments: SetupFlow.PhonePart.allCases.filter { ![.find, .automate].contains($0) })
     func aPressCountsWhateverThePageShows(part: SetupFlow.PhonePart) async throws {
         let (flow, fake) = try await start()
         switch part {
@@ -336,7 +336,8 @@ import YawnCore
         (fake.delay, fake.hasPhoneCode, fake.phoneIsPaired, fake.phoneIsTaken, fake.results[.phone]) = (.zero, false, true, true, [.needsYou("")])
         let flow = SetupFlow(controller: fake, pace: quick, phoneAgain: true)
         flow.start()
-        #expect(flow.phonePart == .again && words(flow).contains("Use this Mac") && fake.ran.isEmpty)
+        try await Task.sleep(for: .milliseconds(50))
+        #expect(words(flow).contains("Use this Mac") && fake.ran.isEmpty && fake.newKeys.isEmpty && !flow.movesOn, "nothing begins before a button")
         flow.useThisMac()
         #expect(flow.phonePart == .add && !flow.usesCode && fake.usedCode == 0 && words(flow).contains("Click Add Shortcut"))
         try await wait { fake.steps[.phone] == .needsYou("") && flow.sentTo == .shortcuts }
@@ -464,12 +465,13 @@ import YawnCore
 
     // MARK: From Settings
 
-    private func startAgain(paired: Bool = true) async throws -> (SetupFlow, FakeController, ended: () -> Int) {
+    private func startAgain(paired: Bool = true, newKey: Bool = false, results: [StepState] = [.needsYou("")], shortcut: PhoneShortcut? = nil) async throws -> (SetupFlow, FakeController, ended: () -> Int) {
         let fake = FakeController(steps: [.keepAwake: .done, .claude: .waiting, .codex: .done, .phone: .done])
         fake.phoneIsPaired = paired
         fake.delay = .zero
-        fake.results[.phone] = [.needsYou("")]
-        let flow = SetupFlow(controller: fake, pace: quick, phoneAgain: true)
+        fake.results[.phone] = results
+        if let shortcut { fake.shortcuts = [shortcut] }
+        let flow = SetupFlow(controller: fake, pace: quick, phoneAgain: true, newKey: newKey)
         var ended = 0
         flow.end = { [weak flow] in ended += 1; flow?.close() }
         flow.start()
@@ -479,11 +481,9 @@ import YawnCore
 
     /// The new one gets the name "Wake Mac 2", so the page would send everybody to the old one. Its tap counts too.
     @Test(arguments: [true, false]) func theOldOneHasToGoFirst(hasOld: Bool) async throws {
-        let (flow, fake, _) = try await startAgain()
-        fake.shortcuts = [.open(mayReplace: hasOld)]
+        let (flow, fake, _) = try await startAgain(shortcut: .open(mayReplace: hasOld))
         var said: [String] = []
         flow.announce = { said.append($0) }
-        flow.addShortcut()
         try await wait { fake.phoneShortcut == .open(mayReplace: hasOld) && flow.hasOldWakeMac == hasOld }
         #expect(!words(flow).contains(PhoneWords.deleteOld), "not before the new one is there")
         fake.shortcutWasAdded()
@@ -492,14 +492,12 @@ import YawnCore
         flow.close()
     }
 
-    /// Shortcuts would open over whatever the user is doing.
-    @Test func openedAgainNothingBeginsBeforeAButton() async throws {
+    /// The click in Settings was the decision, so the first step is there at once.
+    @Test func openedAgainItBeginsInShortcuts() async throws {
         let (flow, fake, ended) = try await startAgain()
-        try await Task.sleep(for: .milliseconds(100))
-        #expect(flow.phonePart == .again && fake.ran.isEmpty && !flow.movesOn && !flow.isSlow)
-        flow.addShortcut()
-        try await wait { fake.steps[.phone] == .needsYou("") }
-        #expect(fake.newKeys == [false] && flow.phonePart == .add)
+        #expect(flow.phonePart == .add && words(flow).contains(PhoneWords.long(.add, "")) && words(flow).contains("Back") && !flow.movesOn)
+        try await wait { fake.steps[.phone] == .needsYou("") && flow.sentTo == .shortcuts }
+        #expect(fake.newKeys == [false])
         fake.shortcutWasAdded()
         fake.steps[.phone] = .done
         try await wait { flow.phonePart == .automate }
@@ -521,23 +519,16 @@ import YawnCore
         flow.enterPassword()
         if enters {
             try await wait { flow.page == .phone }
-            #expect(ended == 0 && fake.ran == [.keepAwake] && flow.mayMakeNewKey)
+            #expect(ended == 0 && fake.ran == [.keepAwake])
             flow.skip()
         }
         try await wait { ended == 1 }
         #expect(!fake.finished && fake.ran == [.keepAwake])
     }
 
-    @Test func aNewKeyIsMadeOnlyWhenAsked() async throws {
-        let (flow, fake, ended) = try await startAgain()
-        flow.makeNewKey()
-        flow.askAboutNewKey()
-        flow.askAboutNewKey(false)
-        #expect(fake.newKeys.isEmpty && !flow.asksAboutNewKey, "Yawn asks first")
-        flow.askAboutNewKey()
-        flow.makeNewKey()
-        #expect(flow.newKey == .wanted && flow.asksAboutNewKey)
-        flow.makeNewKey()       // a second click
+    @Test func aNewKeyIsMadeOnce() async throws {
+        let (flow, fake, ended) = try await startAgain(newKey: true)
+        #expect(flow.newKey == .wanted && flow.phonePart == .add)
         try await wait { flow.newKey == .made }
         #expect(fake.newKeys == [true] && flow.phonePart == .add)
         flow.addShortcut()
@@ -548,9 +539,7 @@ import YawnCore
 
     /// The Wake Mac with the new key was never pressed either, so the iPhone opens its automations.
     @Test func afterANewKeyTheSwitchComesAtOnceToo() async throws {
-        let (flow, fake, _) = try await startAgain()
-        flow.askAboutNewKey()
-        flow.makeNewKey()
+        let (flow, fake, _) = try await startAgain(newKey: true)
         try await wait { flow.newKey == .made }
         fake.shortcutWasAdded()
         fake.steps[.phone] = .done
@@ -560,10 +549,7 @@ import YawnCore
     }
 
     @Test func aFailedNewKeyIsTriedAgain() async throws {
-        let (flow, fake, _) = try await startAgain()
-        fake.results[.phone] = [.failed("No."), .needsYou("")]
-        flow.askAboutNewKey()
-        flow.makeNewKey()
+        let (flow, fake, _) = try await startAgain(newKey: true, results: [.failed("No."), .needsYou("")])
         try await wait { flow.problem == "No." }
         #expect(flow.newKey == .wanted)
         flow.retry()
@@ -573,18 +559,9 @@ import YawnCore
     }
 
     @Test func withoutAKeyThereIsNoneToReplace() async throws {
-        let (flow, fake, _) = try await startAgain(paired: false)
-        #expect(flow.phonePart == .add, "there is nothing to ask")
-        flow.askAboutNewKey()
-        flow.makeNewKey()
-        #expect(fake.newKeys == [false] && flow.newKey == .none)
+        let (flow, fake, _) = try await startAgain(paired: false, newKey: true)
+        #expect(flow.phonePart == .add && fake.newKeys == [false] && flow.newKey == .none)
         flow.close()
-        let (setup, other) = try await start()
-        setup.askAboutNewKey()
-        setup.makeNewKey()
-        #expect(other.newKeys.isEmpty)
-        setup.close()
-        #expect(other.phoneStepsClosed == 0)
     }
 
     /// Set YAWN_PHONE_FILM to a folder to see the page move. No window is shown.
@@ -616,7 +593,7 @@ import YawnCore
     // MARK: Pictures
 
     static func view(_ part: SetupFlow.PhonePart, works: Bool = false, isSlow: Bool = false, code: Bool = false, sent: PhoneSending? = nil, mayReplace: Bool = false, taken: Bool = false,
-                     onlyCodex: Bool = false, failed: String? = nil, trouble: PhoneTrouble? = nil, again: Bool = false, newKey: SetupFlow.NewKey = .none,
+                     onlyCodex: Bool = false, failed: String? = nil, trouble: PhoneTrouble? = nil, again: Bool = false,
                      showsList: Bool = false, seen: Bool = true, scale: Double = 1) -> some View {
         let state: StepState = works ? .done : failed.map { .failed($0) } ?? .needsYou("")
         let fake = FakeController(steps: [.keepAwake: .done, .claude: onlyCodex ? .notNeeded : .done, .codex: .done, .phone: state], phoneLink: FakeController.link)
@@ -627,7 +604,7 @@ import YawnCore
         fake.phoneTrouble = trouble
         let flow = SetupFlow(controller: fake, page: .phone, phoneAgain: again)
         flow.showForPicture(movesOn: works, stars: works || part == .find || part == .automate ? [.password, .agents, .phone] : [.password, .agents],
-                            part: part, isSlow: isSlow, usesCode: code, airDrop: sent, newKey: newKey, showsList: showsList)
+                            part: part, isSlow: isSlow, usesCode: code, airDrop: sent, showsList: showsList)
         return SetupView(flow: flow, settled: true) {}.environment(\.textScale, scale)
     }
 
@@ -651,8 +628,7 @@ import YawnCore
             ("4d automation works", Self.view(.automate, works: true, scale: scale)),
             ("5 only if the iPhone doesn't open the automations", Self.view(.find, scale: scale)),
             ("6 backup without AirDrop", Self.view(.code, code: true, scale: scale)), ("6b backup, later", Self.view(.press, isSlow: true, code: true, scale: scale)),
-            ("7 from Settings", Self.view(.again, again: true, scale: scale)),
-            ("7b new key", Self.view(.again, again: true, newKey: .asking, scale: scale)),
+            ("7 from Settings", Self.view(.add, again: true, scale: scale)),
             ("8 another Mac", Self.view(.code, code: true, taken: true, scale: scale)),
             ("9 failed", Self.view(.code, code: true, failed: "Turn on iCloud Drive in System Settings, open the Shortcuts app once, then try again.", scale: scale)),
             ("9b can't sign, no link", Self.view(.add, failed: "Check that you're signed in to your Apple Account in System Settings, then try again.", scale: scale)),

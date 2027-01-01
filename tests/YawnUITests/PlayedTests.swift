@@ -1,5 +1,4 @@
 import AppKit
-import SwiftUI
 import Testing
 import YawnCore
 @testable import YawnUI
@@ -31,10 +30,10 @@ import YawnCore
         let fake: FakeController, flow: SetupFlow, window = Pretend(), host: HostWindow
         var mover: BesideMover?
 
-        init(_ fake: FakeController, _ pace: SetupFlow.Pace, phoneAgain: Bool = false) {
+        init(_ fake: FakeController, _ pace: SetupFlow.Pace, phoneAgain: Bool = false, newKey: Bool = false) {
             self.fake = fake
             fake.delay = .milliseconds(1)
-            flow = SetupFlow(controller: fake, pace: pace, phoneAgain: phoneAgain)
+            flow = SetupFlow(controller: fake, pace: pace, phoneAgain: phoneAgain, newKey: newKey)
             var fit: (CGSize) -> Void = { _ in }
             host = HostWindow(title: "Test", resizes: true, window: window) { [flow] close in SetupWindow(flow: flow, fit: { fit($0) }, onClose: close) }
             mover = BesideMover(host, flow)
@@ -297,10 +296,8 @@ import YawnCore
         let fake = atThePhone()
         fake.steps[.phone] = .done
         fake.phoneIsPaired = true
-        let play = Play(fake, quick, phoneAgain: true)
+        let play = Play(fake, quick, phoneAgain: true, newKey: true)
         play.flow.start()
-        play.flow.askAboutNewKey()
-        play.flow.makeNewKey()
         try await wait("Shortcuts opened", play) { play.flow.newKey == .made && play.flow.phonePart == .add }
         try await wait("small", play) { play.isSmall }
         fake.shortcutWasAdded()
@@ -434,26 +431,6 @@ import YawnCore
         other.flow.start()
         #expect(other.flow.page == .phone && !YawnWindows.isInTheWay(other.flow, phoneAgain: true) && !YawnWindows.isInTheWay(nil, phoneAgain: true))
         other.window.close()
-    }
-
-    /// Shortcuts lies on Settings after the steps for the iPhone. Yawn isn't the active app, because the last thing was a tap on the iPhone.
-    @Test(arguments: [(false, false), (true, false), (true, true)]) func settingsIsInFrontAfterTheSteps(clicks: Bool, closes: Bool) {
-        let window = Pretend(), below = Pretend(), steps = HostWindow(title: "Test", window: window) { _ in EmptyView() }, settings = HostWindow(title: "Test", window: below) { _ in EmptyView() }
-        var clicked = false, flow: SetupFlow? = SetupFlow(controller: FakeController(steps: [.keepAwake: .done]), phoneAgain: true)
-        for front in [steps.front, settings.front] { (front.isActive, front.holdsKey, front.pressed) = ({ false }, { false }, { _ in clicked }) }
-        flow.map { YawnWindows.leadBack($0, from: steps) { settings } }
-        flow?.start()
-        settings.show()
-        steps.show()
-        let came = below.came
-        clicked = clicks
-        if closes { flow?.skip() } else { flow?.end() }
-        #expect(!window.isVisible && below.came == came + (clicks && !closes ? 0 : 1))
-        weak let left = flow
-        flow?.close()
-        flow = nil
-        #expect(left == nil)
-        below.close()
     }
 
     /// Whatever happens while it is open.

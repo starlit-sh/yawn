@@ -18,6 +18,7 @@ struct SettingsView: View {
     }
 
     let controller: any YawnControlling
+    var phoneSteps = PhoneSteps()
 
     static let counting = "Once a day, Yawn sends its version, so we know how many people use it."
     /// Only true for a helper before version 6. A test says when this can go.
@@ -43,6 +44,8 @@ struct SettingsView: View {
     var room = NSScreen.main?.visibleFrame.insetBy(dx: 5, dy: 5).size ?? .init(width: 1430, height: 800)
     /// For pictures and tests: the question about an agent is there for longer than a second.
     var mayAllowAgent = false
+    /// The question before Wake Mac gets a new key is open.
+    @State var asksAboutNewKey = false
     /// The page for the user's own server is open.
     @State var opensServer = false
     /// What is in the field, if that isn't the server in use.
@@ -105,7 +108,7 @@ struct SettingsView: View {
             .frame(height: height, alignment: .top)
             .opacity(isAsking ? 0 : 1)
             .disabled(isAsking)
-            .background { SettingsScene(stage: stage, mood: mood, settings: controller.settings, holds: holds, below: pillowTop) }
+            .background { SettingsScene(stage: stage, mood: mood, settings: controller.settings, holds: holds, below: pillowTop, isAway: phoneSteps.flow != nil) }
             // An opacity of 0 hides something from VoiceOver too. `accessibilityHidden(false)` would bring back what is hidden inside.
             ZStack(alignment: .topLeading) {
                 settings
@@ -116,7 +119,9 @@ struct SettingsView: View {
                     serverPage(server).transition(comesIn)
                 } else if page == .agent {
                     agentPage.transition(comesIn)
-                } else if page != .settings {
+                } else if page == .newKey {
+                    newKeyPage.transition(comesIn)
+                } else if ![.settings, .phone].contains(page) {
                     question.transition(comesIn)
                 }
             }
@@ -126,7 +131,8 @@ struct SettingsView: View {
         .frame(width: width, alignment: .leading)
         .background(Sky(scheme).back)
         .foregroundStyle(Sky(scheme).text)
-        .animation(still ? .easeOut(duration: 0.2) : .spring(response: 0.4, dampingFraction: 0.8), value: page)
+        .animation(still ? .easeOut(duration: 0.2) : page == .phone ? .easeOut(duration: 0.18) : .spring(response: 0.4, dampingFraction: 0.8).delay(phoneSteps.isLeaving ? 0.16 : 0), value: page)
+        .overlay { steps }
         .onAppear { menuFocused = true }
         // Also when a browser brings the question.
         .onChange(of: controller.agentAdding, initial: true) { if controller.agentAdding != .closed { place = .cloud } }
@@ -136,27 +142,44 @@ struct SettingsView: View {
 
     private var comesIn: AnyTransition { still ? .opacity : .offset(x: 34).combined(with: .opacity) }
 
-    private enum Page: Equatable { case settings, server, agent, question, removing, over(String, [String]) }
+    /// The iPhone's steps lie over Settings, which has made room for them.
+    private var steps: some View {
+        ZStack {
+            if let flow = phoneSteps.flow {
+                SetupWindow(flow: flow, fit: phoneSteps.fit, onClose: {})
+                    .environment(\.overSettings, .init(stage: phoneSteps.stage, isLeaving: phoneSteps.isLeaving, margin: max(0, PhoneSteps.corner(in: size).x)))
+                    .allowsHitTesting(!phoneSteps.isLeaving)
+                    // The pillow comes from Settings and goes back there. Only the small window has no way for it.
+                    .transition(still || flow.sentTo != nil ? .opacity : .identity)
+            }
+        }
+        .animation(.easeOut(duration: 0.2), value: phoneSteps.flow == nil)
+    }
+    private var size: CGSize { .init(width: width, height: height) }
+
+    private enum Page: Equatable { case settings, server, agent, newKey, phone, question, removing, over(String, [String]) }
     private var page: Page {
-        switch controller.removal {
-        case .no: isRemoving ? .removing : open == .cloud && controller.agentAdding != .closed ? .agent : asking ? .question : opensServer && offersServer && open == .phone ? .server : .settings
+        if phoneSteps.isOpen { return .phone }
+        return switch controller.removal {
+        case .no: isRemoving ? .removing : open == .cloud && controller.agentAdding != .closed ? .agent : asking ? .question : open != .phone ? .settings : asksAboutNewKey && phoneIsOurs ? .newKey : opensServer && offersServer ? .server : .settings
         case .running: .removing
         case .done(let sentence): .over("Yawn is removed", [sentence])
         case .left(let left): .over("Almost done", left)
         }
     }
 
-    private var isAsking: Bool { ![.settings, .server, .agent].contains(page) }
+    private var isAsking: Bool { ![.settings, .server, .agent, .newKey].contains(page) }
 
     private func go(_ new: Place) {
         // The open place leads back from the page for the server.
         if new == open { closeServer() }
+        asksAboutNewKey = false
         place = new
     }
 
     private var mood: SettingsStage.Mood {
         switch page {
-        case .settings, .server, .agent: on ? .awake : .off
+        case .settings, .server, .agent, .newKey, .phone: on ? .awake : .off
         case .question: .sad
         case .removing: Self.moodWhileRemoving(needsPassword, answersBefore)
         case .over: .crying
@@ -233,7 +256,7 @@ struct SettingsView: View {
             } else {
                 HStack(spacing: 10) {
                     RowTitle(Self.wakes).frame(maxWidth: .infinity, alignment: .leading).accessibilityHidden(true)
-                    PillButton(words: "Set up", action: setUpPhone).accessibilityLabel("Set up iPhone")
+                    PillButton(words: "Set up") { setUpPhone() }.accessibilityLabel("Set up iPhone")
                 }
             }
         }
@@ -289,8 +312,9 @@ struct SettingsView: View {
         switch open {
         case .phone:
             if phoneIsOurs || controller.phoneIsLost {
-                Button(phoneIsOurs ? "Set up again" : "Set up", action: setUpPhone).accessibilityLabel(phoneIsOurs ? "Set up iPhone again" : "Set up iPhone")
+                Button(phoneIsOurs ? "Set up again" : "Set up") { setUpPhone() }.accessibilityLabel(phoneIsOurs ? "Set up iPhone again" : "Set up iPhone")
             }
+            if phoneIsOurs { Button("Lost your iPhone?") { asksAboutNewKey = true } }
             if offersServer, controller.ownServer?.isEmpty == true { Button("Use your own server…") { opensServer = true } }
         case .yawn: Button("Remove Yawn…") { needsPassword = controller.removingNeedsPassword; asking = true }
         case .agents, .cloud, .limits: EmptyView()
@@ -302,7 +326,26 @@ struct SettingsView: View {
         HStack(spacing: 16, content: links).buttonStyle(QuietButton(size: 14)).padding(EdgeInsets(top: 0, leading: -4, bottom: 18, trailing: 0))
     }
 
-    private func setUpPhone() { YawnWindows.showSetup(controller, phoneAgain: true) }
+    private func setUpPhone(newKey: Bool = false) {
+        guard !YawnWindows.goesOnInSetup() else { return }
+        asksAboutNewKey = false
+        phoneSteps.open(controller, newKey: newKey, from: stage, size: size)
+    }
+
+    private var newKeyPage: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            asked("Replace Wake Mac?")
+            paragraphs([PhoneWords.newKey, WakeAgentWords.disconnects(controller)].compactMap { $0 })
+            HStack(spacing: 16) {
+                Button("Replace it") { setUpPhone(newKey: true) }.buttonStyle(FatButton(fill: Brand.pink, text: .black))
+                Button("Cancel") { asksAboutNewKey = false }.buttonStyle(QuietButton()).keyboardShortcut(.cancelAction)
+            }
+            .padding(.top, 24)
+        }
+        .padding(.top, titleTop)
+        .frame(width: column, height: height, alignment: .topLeading)
+        .onAppear { titleFocused = true }
+    }
 
     // MARK: - The server
 
@@ -366,7 +409,7 @@ struct SettingsView: View {
             triesServer = false
             if let serverProblem { return VoiceOver.say(serverProblem.text) }
             (newServer, opensServer) = (nil, false)
-            if controller.ownServer != before { YawnWindows.showSetup(controller, phoneAgain: true) }
+            if controller.ownServer != before { setUpPhone() }
         }
     }
 

@@ -74,7 +74,7 @@ import YawnCore
         let fake = Self.full(true)
         #expect(Self.places(fake) == ["Agents", "iPhone"] + (WakePlatform.offered.isEmpty ? [] : ["Cloud agents"]) + ["Battery and heat", "Yawn"])
         #expect(Self.read(fake, .agents) == ["Keep my Mac awake while agents work", "After an agent stops, stay awake for", "Show when an agent needs you"])
-        #expect(Self.read(fake, .phone) == [SettingsView.wakes, PhoneTrouble.vpnOrCable.text, "Stay awake after", Wait.tap.spoken, Wait.open.spoken, "Set up iPhone again", "Use your own server…"])
+        #expect(Self.read(fake, .phone) == [SettingsView.wakes, PhoneTrouble.vpnOrCable.text, "Stay awake after", Wait.tap.spoken, Wait.open.spoken, "Set up iPhone again", "Lost your iPhone?", "Use your own server…"])
         #expect(Self.read(fake, .limits) == ["Let it sleep anyway when", "Battery drops to", "The Mac gets"])
         #expect(Self.read(fake, .yawn) == ["Open Yawn when your Mac starts", "Theme", "Update Yawn automatically", "Count this Mac", SettingsView.counting, "Remove Yawn…"])
         fake.offeredAgents = WakePlatform.allCases
@@ -178,6 +178,8 @@ import YawnCore
             ("bare", SettingsView(controller: FakeController())),
             ("off", view(.agents) { $0.settings.enabled = false }),
             ("only Antigravity", view(.agents) { $0.steps[.antigravity] = .done }),
+            ("a new key", SettingsView(controller: full(false), place: .phone, asksAboutNewKey: true)),
+            ("a new key with agents", { let view = SettingsView(controller: full(true), place: .phone, asksAboutNewKey: true); (view.controller as! FakeController).wakeAgents = WakePlatform.allCases.map { WakeAgentViewTests.agent($0) }; return view }()),
             ("phone off", view(.phone) { $0.settings.wakesFromPhone = false }),
             ("limits off", view(.limits) { ($0.settings.enabled, $0.settings.wakesFromPhone) = (false, false) }),
             ("no iPhone", view(.phone) { ($0.phoneIsPaired, $0.steps[.phone]) = (false, .waiting) }),

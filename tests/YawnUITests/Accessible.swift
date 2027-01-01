@@ -32,14 +32,14 @@ import SwiftUI
     }
 
     /// The same for a window that a test keeps.
-    static func press(_ label: String, in window: NSWindow) {
+    static func press(_ label: String, in window: NSWindow, settles: Bool = true) {
         turnOn()
         var button: NSObject?
         if let view = window.contentView {
             find(in: view) { if name($0) == label, flag($0, "isAccessibilityEnabled"), $0.responds(to: NSSelectorFromString("accessibilityPerformPress")) { button = button ?? $0 } }
         }
         _ = button?.perform(NSSelectorFromString("accessibilityPerformPress"))
-        Shots.settle()
+        if settles { Shots.settle() }
     }
 
     static func elements(in window: NSWindow) -> [Element] {

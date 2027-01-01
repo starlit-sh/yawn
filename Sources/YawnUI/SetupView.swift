@@ -19,6 +19,7 @@ struct SetupView: View {
     @Environment(\.textScale) private var textScale
     @Environment(\.colorScheme) private var scheme
     @Environment(\.moving) private var seen
+    @Environment(\.overSettings) private var over
     @State private var peek = false
     /// The pointer is on its card.
     @State private var picked: AgentKind?
@@ -41,14 +42,17 @@ struct SetupView: View {
                 }
                 .frame(width: Self.column, height: 452, alignment: .leading)
                 .padding(.leading, 44)
+                .offset(x: over?.isLeaving == true ? 34 : 0)
+                .opacity(over?.isLeaving == true ? 0 : 1)
+                .animation(.easeOut(duration: 0.18), value: over?.isLeaving)
                 if picture == .noAgents { offers.transition(.identity) }
                 if flow.page == .alwaysOn { rows.transition(.identity) }
             }
         }
         .frame(width: Self.size.width, height: Self.size.height)
-        .background(Sky(scheme).back)
+        .background(over == nil ? Sky(scheme).back : .clear)
         .foregroundStyle(Sky(scheme).text)
-        .clipped()
+        .clipShape(Rectangle().inset(by: -(over?.margin ?? 0)))
         .animation(.easeIn(duration: 0.16), value: screen)
         .onAppear {
             flow.announce = VoiceOver.say
@@ -85,7 +89,7 @@ struct SetupView: View {
             case .press: .press
             case .send: .send
             case .code where flow.problem != nil: .phoneTaken       // without the code, the laptop's screen is empty
-            case .again, .code, .find, .automate: .phone
+            case .code, .find, .automate: .phone
             }
         case .alwaysOn: return .alwaysOn(flow.controller.offeredAgents.map { .init(platform: $0, state: state($0)) })
         case .finish:
@@ -107,7 +111,7 @@ struct SetupView: View {
     private var screen: String {
         switch flow.page {
         case .agents: "agents \(flow.agents) \(flow.problem != nil)"
-        case .phone: "phone \(flow.controller.phoneIsTaken) \(flow.problem != nil) \(flow.asksAboutNewKey) \(flow.phonePart) \(flow.movesOn && !isAboutSwitch)"
+        case .phone: "phone \(flow.controller.phoneIsTaken) \(flow.problem != nil) \(flow.phonePart) \(flow.movesOn && !isAboutSwitch)"
         // While Yawn looks away its old words stay.
         case .password: "password \(flow.problem != nil && !flow.movesOn)"
         case .sleep: "sleep \(flow.controller.sleepTrouble as Any)"
@@ -233,21 +237,11 @@ struct SetupView: View {
             Screen {
                 title("Use your iPhone with this Mac?")
                 text(["It already wakes another Mac, or was set up with an earlier Yawn on this one. It can only wake one.",
-                      WakeAgentWords.addAgain(flow.controller, too: false)].compactMap { $0 }.joined(separator: " "))
+                      WakeAgentWords.disconnects(flow.controller)].compactMap { $0 }.joined(separator: " "))
                 buttons {
                     main("Use this Mac") { flow.useThisMac() }
                     notNow
                 }
-            }
-        } else if flow.asksAboutNewKey {
-            Screen {
-                title("Replace Wake Mac?", width: 296)
-                text([PhoneWords.newKey, WakeAgentWords.addAgain(flow.controller)].compactMap { $0 }.joined(separator: " "))
-                buttons {
-                    main("Replace it") { flow.makeNewKey() }
-                    Button("Back") { flow.askAboutNewKey(false) }.buttonStyle(QuietButton())
-                }
-                .disabled(flow.newKey == .wanted)
             }
         } else {
             Screen {
@@ -261,7 +255,6 @@ struct SetupView: View {
                     Lines(help, 14, 600, line: 18, width: Self.column).padding(.top, 12).transition(.opacity)
                 }
                 HStack(spacing: 16) {
-                    if flow.phonePart == .again { main(PhoneWords.add) { flow.addShortcut() } }
                     if flow.hasNext { main("Next") { flow.next() }.transition(.opacity) }
                     if flow.canSend {
                         let (words, act) = flow.addsAgain ? (PhoneWords.addAgain, flow.addAgain) : (PhoneWords.notThere, flow.sendShortcut)
@@ -275,19 +268,13 @@ struct SetupView: View {
                     }
                 }
                 .environment(\.textScale, min(textScale, 1.06))      // three of them have to fit
-                .padding(.leading, flow.phonePart == .again || flow.hasNext || sendsNow ? 0 : -4)
+                .padding(.leading, flow.hasNext || sendsNow ? 0 : -4)
                 .opacity(flow.movesOn ? 0 : 1)
                 .disabled(flow.movesOn)
                 .accessibilityHidden(flow.movesOn)
                 .frame(height: 50, alignment: .leading)
-                .padding(.top, flow.phonePart == .again || flow.hasNext || flow.canSend ? 22 : 14)
+                .padding(.top, flow.hasNext || flow.canSend ? 22 : 14)
                 .modifier(Arriving(2))
-                if flow.phonePart == .again {
-                    Button("Replace Wake Mac") { flow.askAboutNewKey() }.buttonStyle(QuietButton(size: 14)).fixedSize()
-                        .environment(\.textScale, min(textScale, 1.12))
-                        .padding(.leading, -4).padding(.top, 14)
-                        .modifier(Arriving(3))
-                }
             }
             .animation(still ? .easeInOut(duration: 0.2) : .spring(duration: 0.45, bounce: 0.25), value: flow.isSlow)
             .animation(still ? .easeInOut(duration: 0.2) : .spring(duration: 0.45, bounce: 0.25), value: flow.hasNext)
@@ -305,7 +292,7 @@ struct SetupView: View {
         return switch flow.phonePart {
         case .add: (PhoneWords.openAgain, flow.addShortcut)
         case .press where flow.usesCode: (PhoneWords.scanAgain, flow.showCode)
-        case .press, .send, .again, .code, .find, .automate: nil
+        case .press, .send, .code, .find, .automate: nil
         }
     }
 
@@ -572,8 +559,9 @@ struct SetupView: View {
     }
 
     private var notNow: some View {
-        Button(flow.isPhoneAgain ? "Close" : "Not now") { flow.skip() }
+        Button(flow.isPhoneAgain ? "Back" : "Not now") { flow.skip() }
             .buttonStyle(QuietButton())
+            .keyboardShortcut(flow.isPhoneAgain ? .cancelAction : nil)
             .fixedSize()
             .opacity(flow.movesOn ? 0 : 1)
             .disabled(flow.looksAway || flow.movesOn)
@@ -599,7 +587,7 @@ enum PhoneWords {
     static let pressAgain = "Can’t find the switch? Tap Wake Mac again."
     static let nothing = "Nothing has arrived yet. If your iPhone asks, tap Allow. It needs this Mac’s Apple Account and iCloud Drive on."
 
-    static let add = "Add Wake Mac", openAgain = "Open it again", addAgain = "Add it again", scanAgain = "Scan again", notThere = "I don’t see it"
+    static let openAgain = "Open it again", addAgain = "Add it again", scanAgain = "Scan again", notThere = "I don’t see it"
     /// Without the same Apple Account, the iPhone may not open what this Mac made.
     static let needs = "Your iPhone needs this Mac’s Apple Account, and Wi-Fi and Bluetooth on."
     static let noAirDrop = "AirDrop didn’t work. Your iPhone needs this Mac’s Apple Account, and both need iCloud Sync on in Shortcuts."
@@ -611,7 +599,6 @@ enum PhoneWords {
 
     static func long(_ part: SetupFlow.PhonePart, _ app: String) -> String {
         switch part {
-        case .again: "Wake your Mac from your iPhone"
         case .add: "Click Add Shortcut"
         case .code: "Scan this with your iPhone and tap Add Shortcut"
         case .press: "Open Shortcuts on your iPhone, tap Wake Mac, then Allow"
@@ -626,7 +613,7 @@ enum PhoneWords {
         switch part {
         case .automate: "\(long(part, app)). The switch is next to Wake Mac on your iPhone. \(automation(agents))"
         case .add, .code: "\(long(part, app)). \(reason)"
-        case .again, .press, .send, .find: long(part, app)
+        case .press, .send, .find: long(part, app)
         }
     }
 }

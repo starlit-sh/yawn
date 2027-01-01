@@ -75,16 +75,18 @@ struct SetupScene: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorScheme) private var scheme
     @Environment(\.textScale) private var textScale
-    @State private var stage = Stage()
+    @Environment(\.overSettings) private var over
+    @State private var own = Stage()
     @State private var pointer = Pointer()
 
     private struct Moment: Hashable { var picture: SetupPicture, step: Int?, done: Set<Int>, link: URL? }
     private var moment: Moment { .init(picture: picture, step: step, done: done, link: link) }
     private var still: Bool { reduceMotion || settled }
+    private var stage: Stage { over?.stage ?? own }
 
     var body: some View {
         ZStack(alignment: .topLeading) {
-            Sky(scheme).back
+            if over == nil { Sky(scheme).back }
             if still {
                 // A stage of its own for each picture, so the old and the new one can fade into each other.
                 let stage = fill(Stage(), at: picture, atOnce: true)
@@ -94,7 +96,7 @@ struct SetupScene: View {
                 TimelineView(.animation(minimumInterval: stage.isLively ? nil : 1 / 30, paused: !moving)) { time in
                     let _ = stage.advance(to: time.date, mouse: pointer.place)
                     // Without the time in here, SwiftUI sees nothing new and doesn't draw again.
-                    Canvas { [now = time.date] context, _ in _ = now; stage.draw(in: context) }
+                    Canvas { [now = time.date] context, _ in _ = now; stage.draw(in: context.at(margin, margin)) }.padding(-margin)
                 }
                 .tracked(by: pointer)
             }
@@ -122,7 +124,7 @@ struct SetupScene: View {
         .animation(reduceMotion ? .easeOut(duration: 0.2) : nil, value: moment)
         // The last page comes up from below even if it is the first one.
         .onAppear {
-            fill(stage, at: picture, atOnce: !picture.isReady)
+            fill(stage, at: picture, atOnce: !picture.isReady && !stage.isComing)
             Stage.inWindow = stage
         }
         .onChange(of: scheme) { stage.dark = scheme == .dark }
@@ -142,6 +144,8 @@ struct SetupScene: View {
             }
         }
     }
+
+    private var margin: Double { over?.margin ?? 0 }
 
     private func move() {
         let new = done.subtracting(stage.progress.done).max()
@@ -279,6 +283,8 @@ struct SetupScene: View {
         }
         springs = usual
         show(.welcome, atOnce: true)
+        // Below the window, or they would pass through it on their way there.
+        for agent in AgentKind.allCases { change(Self.parts(agent).y) { $0.target = 700; $0.settle() } }
     }
 
     private subscript(_ part: Part) -> Double { springs[part.rawValue].x }
@@ -377,9 +383,55 @@ struct SetupScene: View {
 
     private static func isAgents(_ scene: SetupPicture) -> Bool { if case .agents = scene { true } else { scene == .noAgents || scene == .notConnected } }
 
+    /// The pillow is where it was in Settings, and everything else is still to come.
+    private(set) var isComing = false
+    /// The pillow goes back there, and no picture follows.
+    private var isLeaving = false
+
+    func start(from pillow: Pillow) {
+        place(pillow)
+        for part in Self.pillowParts { change(part) { $0.settle() } }
+        isComing = true
+    }
+
+    func leave(to pillow: Pillow) {
+        isLeaving = true
+        clock.cancel()
+        // It falls out of the window before the words of Settings are there.
+        for part in [Part.laptop, .phoneY, .bigPhone, .boxY] {
+            change(part) { ($0.stiffness, $0.damping, $0.target) = (160, 20, Self.rest[part]!); if $0.x < 700 { $0.speed = 1500 } }
+        }
+        place(pillow)
+        travel()
+        isLively = true
+    }
+
+    private static let pillowParts = [Part.x, .y, .size, .tilt, .left, .right, .squash, .lookX, .lookY]
+    private func place(_ pillow: Pillow) {
+        for (part, value) in zip(Self.pillowParts, [pillow.x, pillow.y, pillow.size, pillow.tilt, pillow.left, pillow.right, pillow.squash, pillow.look.x, pillow.look.y]) {
+            change(part) { $0.target = value }
+        }
+    }
+
+    /// The long way between Settings and a picture, in a small arc.
+    private func travel() {
+        change(.x, .y, .size, .tilt) { ($0.stiffness, $0.damping) = (210, 24) }
+        change(.y) { $0.speed = -420 }
+        change(.squash) { $0.speed = -2 }
+    }
+
+    /// Only once the laptop is up, or it would stick out above the lid.
+    private func openSheet() {
+        guard scene == .addShortcut else { return }
+        change(.shortcut) { $0.target = 0 }
+        clock.after(0.36) { [weak self] in self?.change(.shortcut) { $0.target = 1 } }
+    }
+
     func show(_ new: SetupPicture, atOnce: Bool = false) {
-        let old = scene
-        guard new != old || atOnce else { return }
+        let old = scene, comes = isComing
+        guard new != old || atOnce, !isLeaving else { return }
+        isComing = false
+        defer { if comes, !atOnce, !still { change(.left, .right) { $0.speed = 0 }; travel(); openSheet() } }
         if let screen = new.bigPhone, screen != bigScreen {
             (oldScreen, bigScreen) = (bigScreen, screen)
             if self[.bigPhone] < 700 { change(.bigScreen) { $0.x = 0; $0.speed = 0 } }     // the new one pushes the old one out

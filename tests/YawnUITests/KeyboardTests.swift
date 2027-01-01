@@ -134,7 +134,7 @@ import YawnCore
                 return Typed(SettingsView(controller: fake, place: place)).way.filter { !SettingsView.Place.allCases.map(\.title).contains($0) }
             }
             #expect(way(.agents) == ["Keep my Mac awake while agents work", "After an agent stops, stay awake for", "Show when an agent needs you"])
-            #expect(way(.phone) == [SettingsView.wakes, Wait.tap.spoken, Wait.open.spoken, "Set up iPhone again", "Use your own server…"])
+            #expect(way(.phone) == [SettingsView.wakes, Wait.tap.spoken, Wait.open.spoken, "Set up iPhone again", "Lost your iPhone?", "Use your own server…"])
             #expect(way(.cloud) == WakePlatform.allCases.map { "Connect \($0.agent)" })
             #expect(way(.limits) == ["Battery drops to", "The Mac gets"])
             #expect(way(.yawn) == ["Open Yawn when your Mac starts", "Theme", "Update Yawn automatically", "Count this Mac", "Remove Yawn…"])

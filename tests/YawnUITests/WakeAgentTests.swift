@@ -249,7 +249,7 @@ import YawnCore
             let flow = SetupFlow(controller: fake, page: .phone)
             flow.showForPicture(looksAway: false, movesOn: false, stars: [], part: .code, usesCode: true)
             let said = Accessible.elements(SetupView(flow: flow, settled: true) {}).map(\.label)
-            #expect(said.contains { $0.contains("wakes another Mac") } && said.contains { $0.contains("add your agents again") } == hasAgent, "\(said)")
+            #expect(said.contains { $0.contains("wakes another Mac") } && said.contains { $0.contains("This also disconnects Duet.") } == hasAgent, "\(said)")
         }
     }
 }

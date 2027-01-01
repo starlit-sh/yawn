@@ -46,6 +46,7 @@ public struct YawnKeys: Scene {
     private static var setup: HostWindow?
     private static weak var flow: SetupFlow?
     private static var settings: HostWindow?
+    private static var phoneSteps: PhoneSteps?
     private static var mover: BesideMover?
     private static var guide: DotsGuideWindow?
 
@@ -55,17 +56,18 @@ public struct YawnKeys: Scene {
     /// Whether setup is open and something is left to do. On the last page, that is only so if the password is missing
     /// or no agent is connected. Yawn has no icon in the Dock, and Command-Tab leaves it out. So if another window covers
     /// setup, the menu and opening Yawn again bring it back.
-    public static var setupIsOpen: Bool { setup != nil && flow.map(isUnfinished) ?? false }
+    /// The steps for the iPhone in Settings count too.
+    public static var setupIsOpen: Bool { setup != nil && flow.map(isUnfinished) ?? false || phoneSteps?.isOpen == true }
     static func isUnfinished(_ flow: SetupFlow) -> Bool { flow.page != .finish || flow.ending != .ready }
 
     /// `only`: the agents to connect, while the others stay as they are. `again`: the user was through setup before
     /// and doesn't need the welcome.
     public static func showSetup(_ controller: any YawnControlling, only: [AgentKind]? = nil, again: Bool = false) {
-        showSetup(controller, phoneAgain: false, only: only, again: again)
+        showSetup(controller, lastPage: false, only: only, again: again)
     }
 
     /// Only the demo uses this. Otherwise the user gets there through setup.
-    public static func showLastPage(_ controller: any YawnControlling) { showSetup(controller, phoneAgain: false, lastPage: true) }
+    public static func showLastPage(_ controller: any YawnControlling) { showSetup(controller, lastPage: true) }
 
     /// Whether the open setup window can't show what is wanted now, so that a new one has to replace it. The last page
     /// is in the way if nothing is left to do there, or if the user wants to set up the iPhone from Settings. So is the page about
@@ -77,14 +79,24 @@ public struct YawnKeys: Scene {
         return flow.page == .finish ? phoneAgain || !isUnfinished(flow) : only.map { !flow.connects($0) } ?? false
     }
 
-    /// `phoneAgain` opens only the iPhone's page. One setup window is enough, so the one that is already open stays, unless it
-    /// `isInTheWay`.
-    static func showSetup(_ controller: any YawnControlling, phoneAgain: Bool, lastPage: Bool = false, only: [AgentKind]? = nil, again: Bool = false) {
-        if isInTheWay(flow, phoneAgain: phoneAgain, only: only) { setup?.window.close() }
+    /// "Set up" beside the iPhone in Settings. True if an open setup window is enough for that. Otherwise Settings shows the steps itself.
+    static func goesOnInSetup() -> Bool {
+        if isInTheWay(flow, phoneAgain: true) { setup?.window.close() }
+        setup?.show()
+        return setup != nil
+    }
+
+    /// One setup window is enough, so the one that is already open stays, unless it `isInTheWay`. The same goes for the steps in Settings.
+    private static func showSetup(_ controller: any YawnControlling, lastPage: Bool, only: [AgentKind]? = nil, again: Bool = false) {
+        if let phoneSteps, phoneSteps.isOpen {
+            if !isInTheWay(phoneSteps.flow, phoneAgain: false, only: only) { return settings?.show() ?? () }
+            phoneSteps.end(comes: false)
+        }
+        if isInTheWay(flow, phoneAgain: false, only: only) { setup?.window.close() }
         if setup == nil {
-            let flow = SetupFlow(controller: controller, phoneAgain: phoneAgain, only: only)
+            let flow = SetupFlow(controller: controller, only: only)
             // Coming back to finish: the welcome was already read.
-            if lastPage { flow.start(at: .finish) } else if phoneAgain || again || controller.steps.values.contains(.done) { flow.start() }
+            if lastPage { flow.start(at: .finish) } else if again || controller.steps.values.contains(.done) { flow.start() }
             let window = HostWindow(title: "Set up Yawn", resizes: true) { close in
                 SetupWindow(flow: flow, fit: { mover?.fit($0) }, onClose: { flyOut(flow, close) })
             }
@@ -94,22 +106,12 @@ public struct YawnKeys: Scene {
             window.window.collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary]
             flow.cameBack = { [weak window] in window?.show() }
             flow.whileLookingAway = { await YawnPopUp.whileLookingAway(inWindow: $0, for: $1, worked: { $0 }, $2) }
-            leadBack(flow, from: window) { settings }
+            flow.end = { [weak window] in window?.window.close() }
             window.onClose = { mover?.stop(); mover = nil; flow.close(); setup = nil }
             setup = window
             self.flow = flow
         }
         setup?.show()
-    }
-
-    /// The steps for the iPhone end, and the user is back in Settings. macOS only closes the window, and Settings may lie behind Shortcuts.
-    static func leadBack(_ flow: SetupFlow, from steps: HostWindow, to settings: @escaping () -> HostWindow?) {
-        flow.end = { [weak steps, weak flow] in
-            guard let steps, let flow else { return }
-            let comes = flow.isPhoneAgain && (flow.endedByClick || !steps.front.isLeft)     // macOS may not know yet that the click was in Yawn
-            steps.window.close()
-            if comes { settings()?.show() }
-        }
     }
 
     enum Goodbye { case close, menu, flight }
@@ -151,7 +153,9 @@ public struct YawnKeys: Scene {
 
     /// Where an agent in the cloud is being added. Call this when it has a question.
     public static func showAgent(_ controller: any YawnControlling) {
-        if let setup, flow?.page == .alwaysOn { setup.show() } else { showSettings(controller) }
+        if let setup, flow?.page == .alwaysOn { return setup.show() }
+        phoneSteps?.end(comes: false)       // the question is in Settings
+        showSettings(controller)
     }
 
     private static weak var followed: (any YawnControlling)?
@@ -177,10 +181,12 @@ public struct YawnKeys: Scene {
 
     public static func showSettings(_ controller: any YawnControlling) {
         if settings == nil {
-            let window = HostWindow(title: "Yawn Settings") { _ in SettingsView(controller: controller) }
+            let steps = PhoneSteps()
+            let window = HostWindow(title: "Yawn Settings", resizes: true) { _ in SettingsView(controller: controller, phoneSteps: steps) }
+            steps.host = window
             window.window.followTheme(of: controller)
-            window.onClose = { settings = nil; settingsClosed(controller) }
-            settings = window
+            window.onClose = { steps.close(); (settings, phoneSteps) = (nil, nil); settingsClosed(controller) }
+            (settings, phoneSteps) = (window, steps)
             followAgent(of: controller)
         }
         settings?.show()
