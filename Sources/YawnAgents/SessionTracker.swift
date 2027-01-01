@@ -186,6 +186,9 @@ struct SessionTracker {
             // No answer of the model takes half an hour, so the event for its end got lost.
             session.runningCommands += item.state.thinking.values.count { clock.age(of: $0) < 1800 }
             if item.state.open(clock).isEmpty, !item.state.questions.isEmpty, !approved { session.state = .working }
+            // A subagent asks something while the chat itself waits for the model. That counts as long as for a subagent.
+            if session.state != .working, session.runningCommands == 0, !item.state.questions.isEmpty, item.process != nil,
+               let request = item.state.request, clock.age(of: request) < 1800 { session.runningCommands = 1 }
             // If a network swallows everything, a turn of `/loop` fails so late that the next one begins at once, faster than the
             // user could write. After two such turns the session counts as waiting, until a request gets through. Without a loop
             // it was the user, who tried again at once or wrote the message while the last turn was still running.
@@ -287,6 +290,8 @@ struct SessionTracker {
         /// Since when each of Codex's subagents waits for the model. They outlast the chat's turn, and Codex sends no list of
         /// them.
         var thinking: [String: Moment] = [:]
+        /// The same for the chat itself. Whatever else it does ends it.
+        var request: Moment?
         /// When each subagent that is still there started or last finished a step, by its ID ("" for the chat itself).
         var steps: [String: TimeInterval] = [:]
 
@@ -371,6 +376,8 @@ struct SessionTracker {
             if e.by == nil { now.unannounced = false }
             let thought = now.thinking[by] != nil
             if e.by != nil { now.thinking[by] = e.event == "PreModelRequest" ? e.moment : nil }
+            let hadRequest = now.request != nil
+            if e.by == nil || e.event == "Interrupt" { now.request = e.event == "PreModelRequest" ? e.moment : nil }
             /// Whoever goes on has got an answer. A reminder doesn't say whose question it is about ("?"), so that one is
             /// answered as soon as anyone goes on.
             func answered() { now.questions[by] = nil; now.questions["?"] = nil; now.tools.remove(by); now.unsure.remove(by) }
@@ -441,6 +448,8 @@ struct SessionTracker {
                 if working == nil, !hasEnded, e.event != "CompactionDone" { set(true, e) }
                 if e.by == nil, e.event == "ModelRequestDone" { isAnswering = true }
                 if turnOver, working == true || thought { set(false, e) }
+                // A subagent's question was open meanwhile. The next step is about to come, so the wait begins now.
+                else if e.by == nil, hadRequest, working == false { now.since = e.moment }
             case "SessionEnd":
                 set(nil, e); hasEnded = true; now.later = nil; now.questions = [:]; now.tools = []; now.steps = [:]
             default: break

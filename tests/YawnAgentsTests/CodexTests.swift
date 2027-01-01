@@ -93,6 +93,41 @@ private struct Mac {
     }
 }
 
+/// A subagent asks for permission, and nobody answers, while the chat itself waits for a long answer.
+@Suite struct CodexQuestionBesideTheChatTests {
+    private let before = [event("UserPromptSubmit", 0), event("PreModelRequest", 1), event("ModelRequestDone", 9), event("PreModelRequest", 5, by: "s"),
+                          event("ModelRequestDone", 60, by: "s"), event("PreModelRequest", 20), event("PermissionRequest", 62, by: "s")]
+
+    @Test func theLongAnswerIsNotCutOff() {
+        var mac = Mac()
+        let after = [event("ModelRequestDone", 900), event("PreModelRequest", 1210), event("ModelRequestDone", 1300), event("Stop", 1301)]
+        mac.run(until: 1700, before + after) { command(from: 902, to: 1205, at: $0) }
+        #expect(mac.asleep.first == 1602, "5 minutes after the end")
+        #expect(mac.asking.contains(880), "the question stays")
+    }
+
+    @Test(arguments: [("ModelRequestDone", nil), ("ModelRequestFailed", nil), ("Interrupt", nil), ("Interrupt", "s"), ("Stop", nil), ("PermissionRequest", nil)] as [(String, String?)])
+    func itsEndBeginsTheWait(end: (event: String, by: String?)) {
+        var mac = Mac()
+        mac.run(until: 1000, before + [event(end.event, 600, by: end.by)])
+        #expect(mac.asleep.first.map { (900...902).contains($0) } == true, "\(mac.asleep.first ?? 0)")
+    }
+
+    /// Nothing told its end. That holds no longer than a subagent's request.
+    @Test func anEndThatGotLost() {
+        var mac = Mac()
+        mac.run(until: 4000, before)
+        #expect(mac.asleep.first == 1820 && mac.asleep.count == (4000 - 1820) / 2 + 1)
+    }
+
+    /// The question isn't always the last news.
+    @Test(arguments: ["SubagentStop", "ModelRequestFailed"]) func anotherSubagent(ends: String) {
+        var mac = Mac()
+        mac.run(until: 1500, before + [event("PreModelRequest", 30, by: "t"), event(ends, 100, by: "t")])
+        #expect(mac.asleep.isEmpty)
+    }
+}
+
 /// Without internet, Codex tries again after 5, 10, 20 and 40 seconds, and then every minute for as long as it runs.
 @Suite struct CodexOfflineTests {
     private let before = [event("UserPromptSubmit", 0), event("PreModelRequest", 1), event("ModelRequestDone", 9)]
