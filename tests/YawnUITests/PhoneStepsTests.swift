@@ -181,6 +181,21 @@ import YawnCore
         room.window.close()
     }
 
+    /// Whoever has to shut somebody out follows SECURITY.md. "Set up again" keeps the key.
+    @Test func theSecurityPageNamesTheButtonsForANewKey() async throws {
+        let page = URL(filePath: #filePath).deletingLastPathComponent().appending(path: "../../SECURITY.md")
+        let way = try #require(String(contentsOf: page, encoding: .utf8).split(separator: "\n").first { $0.hasPrefix("If someone else might have it") })
+        let buttons = way.split(separator: "\"", omittingEmptySubsequences: false).enumerated().filter { $0.offset % 2 == 1 }.map { String($0.element) }
+        #expect(buttons.count == 2)
+        let room = Room()
+        for button in buttons {
+            #expect(room.said.contains(button), "\(button)")
+            room.press(button)
+        }
+        try await wait("a new key", room) { room.fake.newKeys == [true] }
+        room.window.close()
+    }
+
     @Test(arguments: [false, true]) func onlyAnIPhoneThatIsSetUpCanBeLost(isLost: Bool) {
         let room = Room { ($0.phoneIsPaired, $0.phoneIsLost, $0.steps[.phone]) = (false, isLost, .waiting) }
         #expect(room.said.contains("Set up iPhone") && !room.said.contains("Lost your iPhone?"))

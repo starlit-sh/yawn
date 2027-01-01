@@ -29,7 +29,7 @@ They can't unlock your Mac, open or run anything on it, or read your files or ch
 
 If setup sends Wake Mac with AirDrop, pick your own iPhone. Whoever accepts it has the key.
 
-If someone else might have it, go to Settings > iPhone > "Set up again" in Yawn, then click "Replace Wake Mac". The old one stops working right away. Delete it and add the new one. If you lost the iPhone, remove it from your Apple Account first.
+If someone else might have it, go to Settings > iPhone > "Lost your iPhone?" in Yawn, then click "Replace it". The old one stops working right away. Delete it and add the new one. This also disconnects your cloud agents, so connect them again. If you lost the iPhone, remove it from your Apple Account first.
 
 ## Agents that can wake your Mac
 
