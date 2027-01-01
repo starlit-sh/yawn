@@ -433,6 +433,15 @@ import YawnCore
         other.window.close()
     }
 
+    /// Setup still waits for Codex, and in Settings the user clicks "Replace it". Setup would keep the old key and say nothing.
+    @Test func setupMakesRoomForANewKey() async throws {
+        let play = Play(FakeController(steps: [.keepAwake: .done, .claude: .done, .codex: .needsYou("Trust all"), .phone: .done]), quick)
+        play.flow.start()
+        #expect(play.flow.page == .agents)
+        #expect(YawnWindows.isInTheWay(play.flow, phoneAgain: true, newKey: true) && !YawnWindows.isInTheWay(play.flow, phoneAgain: true))
+        play.window.close()
+    }
+
     /// Whatever happens while it is open.
     @Test func settingsNeverChangesItsSize() async throws {
         let fake = SettingsTests.full(false)

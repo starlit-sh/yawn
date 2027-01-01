@@ -327,7 +327,7 @@ struct SettingsView: View {
     }
 
     private func setUpPhone(newKey: Bool = false) {
-        guard !YawnWindows.goesOnInSetup() else { return }
+        guard !YawnWindows.goesOnInSetup(newKey: newKey) else { return }
         asksAboutNewKey = false
         phoneSteps.open(controller, newKey: newKey, from: stage, size: size)
     }

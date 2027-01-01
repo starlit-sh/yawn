@@ -71,17 +71,18 @@ public struct YawnKeys: Scene {
 
     /// Whether the open setup window can't show what is wanted now, so that a new one has to replace it. The last page
     /// is in the way if nothing is left to do there, or if the user wants to set up the iPhone from Settings. So is the page about
-    /// agents in the cloud then, because it comes after the iPhone. Any other page is in the way if this setup doesn't come to the
+    /// agents in the cloud then, because it comes after the iPhone. And every page if the iPhone gets a new key, because setup only
+    /// makes one if there is none. Any other page is in the way if this setup doesn't come to the
     /// agents in `only` any more.
-    static func isInTheWay(_ flow: SetupFlow?, phoneAgain: Bool, only: [AgentKind]? = nil) -> Bool {
+    static func isInTheWay(_ flow: SetupFlow?, phoneAgain: Bool, newKey: Bool = false, only: [AgentKind]? = nil) -> Bool {
         guard let flow else { return false }
-        if phoneAgain, flow.page == .alwaysOn { return true }
+        if newKey || phoneAgain && flow.page == .alwaysOn { return true }
         return flow.page == .finish ? phoneAgain || !isUnfinished(flow) : only.map { !flow.connects($0) } ?? false
     }
 
     /// "Set up" beside the iPhone in Settings. True if an open setup window is enough for that. Otherwise Settings shows the steps itself.
-    static func goesOnInSetup() -> Bool {
-        if isInTheWay(flow, phoneAgain: true) { setup?.window.close() }
+    static func goesOnInSetup(newKey: Bool) -> Bool {
+        if isInTheWay(flow, phoneAgain: true, newKey: newKey) { setup?.window.close() }
         setup?.show()
         return setup != nil
     }
