@@ -548,7 +548,7 @@ import YawnCore
 
     func setUpPhone() {
         guard page == .finish else { return }
-        if isDone(.phone) {
+        if isDone(.phone) || !controller.settings.wakesFromPhone {       // off again if they change their mind
             phoneIsOpen = true
             controller.setUpPhoneAgain(newKey: false)
         }
@@ -580,7 +580,8 @@ import YawnCore
     private func isNeeded(_ page: Page) -> Bool { isMissing(page) && (![.phone, .sleep, .alwaysOn].contains(page) || isDone(.keepAwake)) && !canWait(page) }
 
     private func canWait(_ page: Page) -> Bool {
-        isConnectAgain && isMissing(page) && ([.phone, .sleep, .alwaysOn].contains(page) || page == .password && controller.oldHelperWorks)
+        page == .phone && isMissing(page) && !controller.settings.wakesFromPhone     // the user turned it off, and the last page still offers it
+            || isConnectAgain && isMissing(page) && ([.phone, .sleep, .alwaysOn].contains(page) || page == .password && controller.oldHelperWorks)
     }
 
     private func isMissing(_ page: Page) -> Bool {

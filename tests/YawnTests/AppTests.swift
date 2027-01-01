@@ -2084,6 +2084,43 @@ private final class StoppedClock: TimeKeeping, @unchecked Sendable {
         await w.end()
     }
 
+    /// The user turned it off on the old Mac. Setup on the new one leaves it off, and the last page still offers it.
+    @Test func setupLeavesASwitchedOffIPhoneAlone() async throws {
+        let (w, phone, _) = World.own()
+        try FileManager.default.createDirectory(at: w.folder, withIntermediateDirectories: true)
+        try Data(#"{"settings":{"wakesFromPhone":false},"heardFromPhone":true,"setupWasFinished":true,"stepsThatWorked":["keepAwake","claude","phone"]}"#.utf8).write(to: w.folder.appending(path: "state.json"))
+        await w.app.start()
+        await w.app.run(.keepAwake); await w.app.run(.claude)
+        let flow = SetupFlow(controller: w.app, pace: .init(look: .zero, done: .milliseconds(20)))
+        flow.start()
+        #expect(flow.page != .phone && !flow.pages.contains(.phone))
+        if flow.page == .alwaysOn { flow.skip() }
+        #expect(flow.page == .finish && flow.phone == .notYet && !w.app.settings.wakesFromPhone && !phone.isPaired)
+        // They look at it there and change their mind.
+        flow.setUpPhone()
+        #expect(flow.page == .phone)
+        #expect(await w.until { w.needsYou(.phone) })
+        flow.skip()
+        #expect(flow.page == .finish && !w.app.settings.wakesFromPhone && !w.app.needsSetup)
+        flow.setUpPhone()
+        #expect(await w.until { w.needsYou(.phone) })
+        #expect(await w.until { phone.press(byHand: true); return w.app.steps[.phone] == .done })
+        flow.close()
+        #expect(w.app.phoneIsPaired && w.app.settings.wakesFromPhone)
+        await w.end()
+    }
+
+    @Test func theFirstSetupComesToTheIPhone() async {
+        let (w, _, _) = World.own()
+        await w.app.start()
+        await w.app.run(.keepAwake); await w.app.run(.claude)
+        let flow = SetupFlow(controller: w.app, pace: .init(look: .zero, done: .milliseconds(20)))
+        flow.start()
+        #expect(flow.page == .phone && flow.pages.contains(.phone))
+        flow.close()
+        await w.end()
+    }
+
     /// Without one, or with one that another Mac took over, nothing asks.
     @Test func anIPhoneNobodySetUpIsNotLost() async {
         let w = World(), phone = Phone()
