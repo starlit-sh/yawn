@@ -207,7 +207,7 @@ footer p { max-width: 48em }
 }
 @media (max-width: 600px) {
   /* 72 between the parts of the page, much less inside them */
-  .first { --words: calc(1.88 * clamp(30px, 9.3vw, 64px) + var(--more, 0px) + 408px) }
+  .first { --words: calc(1.88 * clamp(30px, 9.3vw, 64px) + var(--more, 0px) + 420px) }
   .said h2 { font-size: clamp(18px, 5.4vw, 22px) }
   .words p { margin: 14px 0 20px }
   .sheet { margin: 72px -8px; padding: 28px 24px 32px }
@@ -239,7 +239,7 @@ footer p { max-width: 48em }
 /* There is nothing to install or download on a phone or an iPad. A narrow window on a Mac keeps both. */
 @media (max-width: 400px), (hover: none) and (pointer: coarse) {
   .install, .links .download { display: none }
-  .first { --words: calc(1.88 * clamp(30px, 9.3vw, 64px) + var(--more, 0px) + 310px) }
+  .first { --words: calc(1.88 * clamp(30px, 9.3vw, 64px) + var(--more, 0px) + 322px) }
   .links { margin-top: 0 }
   .links a {
     height: 42px;
@@ -266,10 +266,10 @@ footer p { max-width: 48em }
   .links.sends a { background: var(--quiet); color: var(--ink) }
 }
 /* A small iPhone: the texts need more lines, or there is little height */
-@media (max-width: 372px) { .first { --more: 23px } }
+@media (max-width: 372px), (max-width: 386px) and (min-height: 601px) { .first { --more: 24px } }
 @media (max-width: 344px) { .first { --more: 40px } }
 @media (max-width: 600px) and (max-height: 600px) {
-  .first { --words: calc(1.88 * clamp(30px, 9.3vw, 64px) + var(--more, 0px) + 278px) }
+  .first { --words: calc(1.88 * clamp(30px, 9.3vw, 64px) + var(--more, 0px) + 290px) }
   .words { padding-top: 58px }
   .words p { margin: 10px 0 14px; font-size: 16px; line-height: 1.3 }
 }

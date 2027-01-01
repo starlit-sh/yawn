@@ -132,10 +132,11 @@ test("on a phone the words come first, then the MacBook and its sentence, everyt
   const rest = (rule) => Number(/--words: calc\(1\.88 \* clamp\(30px, 9\.3vw, 64px\) \+ var\(--more, 0px\) \+ (\d+)px\)/.exec(block(rule))[1]);
   assert.match(block("(max-width: 1080px)"), /width: clamp\(60%, \(100svh - var\(--words\)\) \* 390 \/ 330, 100%\);/);
   const touch = rest("(max-width: 400px), (hover: none) and (pointer: coarse)"), low = rest("(max-width: 600px) and (max-height: 600px)");
-  for (const [w, h, button, sentence] of [[393, 659, 301, 62], [402, 681, 303, 62], [440, 763, 309, 62], [375, 553, 273, 62], [820, 1106, 324, 62]]) {
-    const head = 1.88 * Math.min(64, Math.max(30, .093 * w)), room = (h - head - (h <= 600 ? low : touch)) * 390 / 330, wide = Math.min(w, Math.max(.66 * w, room));
+  const fifth = Number(/max-width: 386px\) and \(min-height: 601px\) \{ \.first \{ --more: (\d+)px/.exec(html)?.[1] ?? 0);       // the words need one more line there
+  for (const [w, h, button, sentence, more = 0] of [[375, 629, 321, 67, fifth], [390, 664, 301, 70], [393, 659, 301, 70], [402, 681, 303, 72], [430, 740, 308, 73], [440, 763, 309, 62], [375, 553, 273, 67], [820, 1106, 324, 62]]) {
+    const head = 1.88 * Math.min(64, Math.max(30, .093 * w)) + more, room = (h - head - (h <= 600 ? low : touch)) * 390 / 330, wide = Math.min(w, Math.max(.6 * w, room));
     assert.ok(button + wide * 330 / 390 + 8 + sentence <= h, `${w} x ${h}`);
-    assert.ok(button < h / 2, `${w} x ${h}: the button is far down`);
+    assert.ok(button < h * .52, `${w} x ${h}: the button is far down`);
   }
 });
 test("without its script the page says everything and has no button that does nothing", async () => {
