@@ -117,6 +117,9 @@ public final class PhoneLink: PhoneLinking {
         }
     }
 
+    /// Whether there are surely no secrets. `isPaired` is also false while they can't be read.
+    public var hasNoKeys: Bool { !isPaired && state.withLock { $0.isPaired == false } }
+
     /// Writes the pairing file, which the shared Wake Mac shortcut reads, and makes the secrets first if there are none.
     ///
     /// `replacing` makes new secrets. The user's own iPhone goes on working if it has the shared shortcut, because that

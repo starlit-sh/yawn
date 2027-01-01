@@ -89,6 +89,25 @@ private struct Shortcut: ShortcutMaking {
         await end(last)
     }
 
+    @Test func knowsWhetherKeysAreMissingOrUnreadable() async throws {
+        let (app, _) = try await open([])
+        await app.stop()
+        let keys = support.appending(path: FileStore.name), data = try Data(contentsOf: keys)
+        func link() throws -> PhoneLink { try PhoneLink(relay: Self.relay, pairingFolder: folder.appending(path: "Shortcuts"), supportFolder: support) }
+        #expect(try !link().hasNoKeys)
+        try FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: keys.path)
+        let blind = try link()
+        #expect(!blind.isPaired && !blind.hasNoKeys)
+        try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: keys.path)
+        #expect(blind.isPaired && !blind.hasNoKeys)
+        // Another Mac's.
+        var other = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
+        other["mac"] = "another"
+        try JSONSerialization.data(withJSONObject: other).write(to: keys)
+        #expect(try link().hasNoKeys)
+        try FileManager.default.removeItem(at: folder)
+    }
+
     @Test func removingAnAgentLosesNobody() async throws {
         let (app, link) = try await open([.claude, .grok])
         app.removeAgent(Self.id(.claude))

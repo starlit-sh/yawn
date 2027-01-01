@@ -89,6 +89,8 @@ protocol RemovableBlocking: SleepBlocking {
 
 protocol PhonePairing: PhoneLinking {
     var isPaired: Bool { get }
+    /// There are surely none. `isPaired` is also false while they can't be read.
+    var hasNoKeys: Bool { get }
     /// Throws `PhoneIsTaken` if the pairing file has another Mac's key, unless `replacing`. `newKey` makes new keys.
     func pairIfNeeded(replacing: Bool, newKey: Bool) async throws
     /// Makes the keys for the Wake Mac shortcut that Yawn makes. If the QR code was used before, there may be a pairing
@@ -99,6 +101,10 @@ protocol PhonePairing: PhoneLinking {
     /// Returns whether the keys are gone. They stay if a wake request was accepted.
     func unpairIfUnused() async throws -> Bool
     func owner() async -> ButtonOwner
+}
+
+extension PhonePairing {
+    var hasNoKeys: Bool { !isPaired }
 }
 
 struct PhoneIsTaken: Error {}
@@ -1198,7 +1204,11 @@ struct NoPhone: PhoneLinking {
     /// Saved before the keys are made, in case Yawn stops in between.
     private func makesAgentKeys() async {
         await forgettingAgentKeys?.value
-        if pieces.phone?.link.isPaired == false { coordinator.keysAreForAgents = true }
+        guard pieces.phone?.link.hasNoKeys == true else { return }
+        coordinator.keysAreForAgents = true
+        // Settings from an old Mac may say otherwise, but no iPhone has the new keys.
+        coordinator.madePhoneKeys = false
+        coordinator.forgetPhone()
     }
 
     private func agentsChanged(_ first: [WakeAgent]?) {

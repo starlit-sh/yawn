@@ -87,6 +87,9 @@ private final class Login: LoginItem {
 /// Its button wakes another Mac at first, unless it `isFree`.
 private final class Phone: PhonePairing, @unchecked Sendable {
     var isPaired = false, isFree = false, takenOver = 0, isConnected = false
+    /// The file with the keys.
+    var cannotRead = false
+    var hasNoKeys: Bool { !isPaired && !cannotRead }
     var error: (any Error)?
     private let stream: AsyncStream<PhoneEvent>, input: AsyncStream<PhoneEvent>.Continuation
     init() { (stream, input) = AsyncStream.makeStream() }
@@ -2033,6 +2036,51 @@ private final class StoppedClock: TimeKeeping, @unchecked Sendable {
         #expect(await w.until { phone.press(); return w.app.steps[.phone] == .done })       // one before the new keys doesn't count
         run.cancel(); await run.value
         #expect(!w.app.phoneIsLost && !w.app.needsSetup)
+        await w.end()
+    }
+
+    /// A new Mac with the settings of the old one. An agent in the cloud gets new keys, and Wake Mac still has the old ones.
+    @Test func anAgentInTheCloudDoesNotBringBackALostIPhone() async throws {
+        let (w, phone, _) = World.own(), cloud = Cloud(phone)
+        (w.cloud, w.outside) = (cloud, Outside())
+        try FileManager.default.createDirectory(at: w.folder, withIntermediateDirectories: true)
+        try Data(#"{"settings":{"wakesFromPhone":true},"heardFromPhone":true,"madePhoneKeys":true,"setupWasFinished":true,"stepsThatWorked":["keepAwake","claude","phone"]}"#.utf8).write(to: w.folder.appending(path: "state.json"))
+        await w.app.start()
+        await w.app.run(.keepAwake); await w.app.run(.claude)
+        #expect(w.app.phoneIsLost && w.app.needsSetup)
+        w.app.addAgent(.grok)
+        #expect(await w.until { if case .steps = w.app.agentAdding { true } else { false } })
+        w.app.setUpPhoneAgain(newKey: false); w.app.closePhoneStep()        // looks at every step again
+        try? await Task.sleep(for: .milliseconds(100))
+        #expect(!w.app.phoneIsPaired && w.app.phoneIsLost && w.app.needsSetup && w.app.steps[.phone] == .waiting)
+        #expect(phone.isPaired && phone.unpaired == 0, "the agent needs them")
+        // Setting up the iPhone afterwards works as usual.
+        let run = Task { await w.app.run(.phone) }
+        #expect(await w.until { w.needsYou(.phone) })
+        phone.press(byHand: true)
+        await run.value
+        #expect(w.app.phoneIsPaired && !w.app.needsSetup && phone.newKeys == 0)
+        await w.end()
+    }
+
+    /// The keys may be there although they can't be read for a moment.
+    @Test(arguments: [false, true]) func anAgentInTheCloudKeepsAnIPhoneThatWorks(cannotRead: Bool) async {
+        let (w, phone, _) = World.own(), cloud = Cloud(phone)
+        (w.cloud, w.outside) = (cloud, Outside())
+        await w.app.start()
+        await w.app.run(.keepAwake); await w.app.run(.claude)
+        let run = Task { await w.app.run(.phone) }
+        #expect(await w.until { w.needsYou(.phone) })
+        phone.press(byHand: true)
+        await run.value
+        #expect(w.app.phoneIsPaired)
+        if cannotRead { (phone.isPaired, phone.cannotRead) = (false, true) }
+        w.app.addAgent(.grok)
+        #expect(await w.until { if case .steps = w.app.agentAdding { true } else { false } })
+        phone.cannotRead = false
+        w.app.setUpPhoneAgain(newKey: false); w.app.closePhoneStep()        // looks at every step again
+        #expect(await w.until { w.app.steps[.phone] == .done })
+        #expect(phone.isPaired && w.app.phoneIsPaired && w.app.steps[.phone] == .done && !w.app.needsSetup)
         await w.end()
     }
 
