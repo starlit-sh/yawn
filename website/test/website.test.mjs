@@ -139,6 +139,13 @@ test("on a phone the words come first, then the MacBook and its sentence, everyt
     assert.ok(button < h * .52, `${w} x ${h}: the button is far down`);
   }
 });
+test("on a large screen the MacBook and its sentence stop growing with the first screen, or they meet", async () => {
+  const html = await page(), most = Number(/\n\.first \{[^}]*max-height: (\d+)px/.exec(html)[1]);
+  for (const at of [/\n\.scene \{[^}]*width: min\(57vw, (\d+)svh(?:, (\d+)px)?\)/, /\n\.said \{[^}]*width: min\(30\.5vw, (\d+)svh(?:, (\d+)px)?\)/]) {
+    const [, share, width] = at.exec(html);
+    assert.equal(Number(width), Math.round(most * share / 100));
+  }
+});
 test("without its script the page says everything and has no button that does nothing", async () => {
   const html = await page(), without = /<noscript><style>([^]*?)<\/style><\/noscript>/.exec(html)[1];
   assert.match(without, /\.copy \{ display: none \}/);

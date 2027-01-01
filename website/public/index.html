@@ -102,7 +102,7 @@ h1 { font-size: clamp(48px, 5.7vw, 108px); letter-spacing: -.045em; line-height:
   position: absolute;
   right: 0;
   top: 45%;
-  width: min(57vw, 92svh);
+  width: min(57vw, 92svh, 1086px);
   aspect-ratio: 820/900;
   transform: translateY(-50%);
   overflow: visible;
@@ -141,7 +141,7 @@ rect.edge, rect.shade { stroke: none }
 .ok { transform: scale(0) }
 .paper { fill: #faf9f5 }
 /* What is happening in the picture */
-.said { position: absolute; right: 5vw; bottom: 24px; width: min(30.5vw, 50svh) }
+.said { position: absolute; right: min(5vw, 128px); bottom: 24px; width: min(30.5vw, 50svh, 590px) }
 .said ol { list-style: none; padding: 0; display: grid }
 .said li { grid-area: 1/1; opacity: 0 }
 .said li:first-child { opacity: 1 }
