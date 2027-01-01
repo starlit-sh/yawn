@@ -104,7 +104,7 @@ test("an agent has a sticker, a logo and a name, or none of them", async () => {
   assert.deepEqual([...html.matchAll(/<symbol id="(\w+)"/g)].map(([, id]) => id).sort(), [...Object.keys(names), "chatgpt"].sort());     // ChatGPT is on the iPhone
   const rest = html.replace(/<li><svg [^\n]*<\/li>/g, "");
   for (const name of ["Dots", "Grok Bot", "Duet", "Codex", "Grok Build", "Antigravity", "OpenCode", "T3 Code", "Orca"]) assert.ok(!rest.includes(name), `${name} is named outside "Works with"`);
-  const waker = /const WAKER = "(\w*)"/.exec(html)[1];
+  const waker = /"ring (\w+)": \[\[8,/.exec(html)?.[1];       // the cloud agent that wakes the Mac
   assert.equal(Boolean(waker), ["dots", "grokbot", "duet"].some((id) => names[id]));
   if (waker) assert.ok(names[waker]);
   assert.equal(html.includes("or when your agents need it"), Boolean(waker));
@@ -314,15 +314,21 @@ test("opening an app on the iPhone wakes the MacBook", async () => {
   assert.match(await page(), /\n\.finger, \.open, \.lock \{ pointer-events: none \}/, "something invisible lies on top of the apps");
   for (const app of b.$$(".app")) { b.play(.3); app.click(); b.play(1.6); assert.equal(b.$(".dark").style.opacity, "0"); }
 });
-test("the sticker that works belongs to the app that was opened, and then only agents on the Mac work", async () => {
+test("the sticker that works belongs to the app that was opened, a cloud agent wakes the Mac, and then only agents on the Mac work", async () => {
   const b = browser(await page()), busy = () => b.$$(".sticker").filter((s) => Number(s.querySelector(".ring")?.style.opacity) > .5).map((s) => s.dataset.name), seen = [];
   b.play(40, () => { const now = busy().sort().join(); if (now !== seen.at(-1)) seen.push(now); });
   const both = ["grokbuild", "claude,grokbuild", "claude,codex,grokbuild", "claude,codex", "codex"];
-  assert.deepEqual(seen, ["", "claude", "", ...both, "", "codex", "", ...both, ""]);
+  assert.deepEqual(seen, ["", "claude", "", "grokbot", "", ...both, "", "codex", "", "grokbot", "", ...both, ""]);
   for (const [i, sticker] of ["claude", "codex", "claude"].entries()) {
     const one = browser(await page()); one.play(.3); one.$$(".app")[i].click(); one.play(3.3);
     assert.equal(Number(one.$$(".sticker").find((s) => s.dataset.name === sticker).querySelector(".ring").style.opacity), 1, `app ${i + 1}`);
   }
+});
+test("only Yawn moves by itself, stickers stay where they are", async () => {
+  const b = browser(await page()), bodies = b.$$(".sticker").filter((s) => s.dataset.name !== "yawn").map((s) => s.querySelector(".body")), seen = new Set();
+  assert.ok(bodies.length >= 10);
+  b.play(41, () => bodies.forEach((e) => seen.add(e.style.transform)));
+  assert.deepEqual([...seen], ["translate(0px, 0px) rotate(0deg) scale(1)"]);
 });
 test("the install line gets the whole script, with and without -L", () => {
   for (const flags of ["-fsSL", "-fsS"]) {

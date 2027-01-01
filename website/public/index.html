@@ -458,6 +458,7 @@ footer p { max-width: 48em }
           <g class="body"><g transform="rotate(-6)">
             <rect class="edge" x="-73" y="-73" width="146" height="146" rx="37.9"/>
             <use href="#grokbot" x="-65" y="-65" width="130" height="130"/>
+            <rect class="ring" x="-69" y="-69" width="138" height="138" rx="33.9" pathLength="100"/>
           </g></g>
         </g>
         <g class="sticker" data-name="t3code" data-x="96" data-y="228" transform="translate(96 228)">
@@ -646,7 +647,7 @@ $(".copy").addEventListener("click", async e => {
 });
 
 // A spring from 0 to 1: [how long one swing takes, how much it's held back]
-const MOVE = [.42, .82], SOFT = [.6, 1], OUT = [.26, 1], POP = [.34, .6], EYE = [.26, .7], RAM = [.3, .75];
+const MOVE = [.42, .82], SOFT = [.6, 1], OUT = [.26, 1], POP = [.34, .6], EYE = [.26, .7];
 const spring = ([r, z], t) => {
   if (t <= 0) return 0;
   if (t > 3) return 1;
@@ -657,8 +658,7 @@ const spring = ([r, z], t) => {
 };
 
 // The story, one loop. 1: somebody opens Claude (the next time ChatGPT) on the iPhone, the Mac wakes up, that app's agent does its work, the Mac sleeps again.
-// 2: an agent bumps into Yawn and wakes it up. 3: three agents on the Mac work, it stays awake. 4: they're done, it sleeps.
-const WAKER = "grokbot";  // the agent in 2
+// 2: an agent in the cloud wakes it up. 3: three agents on the Mac work, it stays awake. 4: they're done, it sleeps.
 const LOOP = 20, WAKE = [1.75, 9.35], SLEEP = [7.2, 15.8], START = [.9, 8, 11, 15.3], REST = [6.4, 10.4, 12.6, 18];
 const TEXT = [[-.5, 7.65], [7.9, 10.75], [11, 15.1], [15.35, 19.25]];
 const WORK = { grokbuild: [[11.1, 12.9]], claude: [[11.3, 13.9]], codex: [[11.5, 14.8]] };
@@ -671,20 +671,17 @@ const story = {
   star: WAKE.flatMap(w => [[w, -6, [.2, .8]], [w + .16, 0, [.44, .3]]]).concat(SLEEP.map(s => [s + .05, 4, [.5, .5]])),
   lookX: [[WAKE[0], -1, MOVE], [3.8, first === "codex" ? -.4 : -.9, MOVE], [5.4, -1, MOVE], [WAKE[1], 1, MOVE], [11.3, -.9, MOVE], [12.7, -.4, MOVE], [13.7, -1, MOVE], [14.6, -.4, MOVE], [15.3, 0, MOVE], [19, -1, MOVE]],
   lookY: [[WAKE[0], .6, MOVE], [3.8, first === "codex" ? -1 : -.8, MOVE], [5.4, .6, MOVE], [WAKE[1], .1, MOVE], [11.3, -.7, MOVE], [12.7, 1, MOVE], [13.7, -.7, MOVE], [14.6, -1, MOVE], [15.3, .3, MOVE], [19, .6, MOVE]],
-  nudge: [[WAKE[1] - .02, 1, [.18, .8]], [WAKE[1] + .16, 0, [.5, .45]]],
   finger: [[.75, 1, OUT], [1.55, 0, OUT]], press: [[1.15, 1, [.2, 1]], [1.36, 0, MOVE]],
   open: [[1.4, 1, [.44, .9]], [7.7, 0, OUT]], mine: [[2.4, 1, MOVE], [7.7, 0, OUT]], reply: [[3, 1, MOVE], [7.7, 0, OUT]],
   step: [[3.6, 1, MOVE], [7.7, 0, OUT]], ok: [[5.2, 1, POP], [7.7, 0, OUT]], fixed: [[5.5, 1, MOVE], [7.7, 0, OUT]],
   // the iPhone gets locked, its screen dims, and at the end somebody takes it up again
   lock: [[7, 1, OUT], [19.9, 0, OUT]], dim: [[8.2, 1, SOFT], [19, 0, OUT]], slide: [[6.2, 0, OUT], [19.35, 1, [.7, 1]]],
-  // the agent: up, a step back, against Yawn, home again
-  ["lift " + WAKER]: [[8.2, 1, MOVE], [10.1, 0, POP]], ram: [[8.6, -.34, MOVE], [9.2, 1, RAM], [9.6, 0, [.6, .8]]],
+  "ring grokbot": [[8, 1, OUT], [WAKE[1] + .05, 0, OUT]],
 };
 for (const [n, times] of Object.entries({ ...WORK, [first]: [[3.6, 5.2], ...WORK[first]] })) for (const [from, to] of times) {
   const add = (name, ...steps) => (story[name + " " + n] ??= []).push(...steps);
   add("ring", [from, 1, OUT], [to, 0, OUT]);
   add("tick", [to, 1, POP], [(to < 8 ? SLEEP[0] : SLEEP[1]) + .3, 0, OUT]);
-  add("lift", [from, .55, MOVE], [to, 0, POP]);
 }
 TEXT.forEach(([from, to], i) => story["text" + i] = [[(from + LOOP) % LOOP, 1, MOVE], [to, 0, OUT]]);
 for (const steps of Object.values(story)) steps.sort((a, b) => a[0] - b[0]);
@@ -714,7 +711,6 @@ const eye = o => {
 const stickers = $$(".sticker").map(g => ({ g, name: g.dataset.name, x: +g.dataset.x, y: +g.dataset.y,
   under: g.querySelector(".under"), body: g.querySelector(".body"), ring: g.querySelector(".ring"), tick: g.querySelector(".tick"),
   dx: 0, dy: 0, up: 0, hop: -9 }));
-const yawn = stickers.find(s => s.name === "yawn"), waker = stickers.find(s => s.name === WAKER);
 const el = { dark: $(".dark"), face: $(".face"), eyes: $$(".eye"), star: $$(".star"), time: $(".time"), lock: $(".lock"),
   slide: $(".slide"), dim: $(".dim"), step: $(".step"), fixed: $(".fixed"), ok: $(".ok"), wheel: $(".wheel"), texts: $$(".said li"),
   dots: $$(".dots button"), open: $(".open"), mine: $(".mine"), reply: $(".reply"), finger: $(".finger"),
@@ -736,37 +732,25 @@ function draw() {
   }
 
   for (const s of stickers) {
-    let x = s.dx, y = s.dy, lift = 0, turn = 0;
-    // the wake-up runs through the other stickers like a bump through the lid
-    const far = Math.hypot(s.x - yawn.x, s.y - yawn.y);
-    if (s !== yawn) for (const w of WAKE) {
-      const t = now - w - .06 - far / 2600;
-      if (t > 0 && t < 1.4) {
-        const b = Math.exp(-6.5 * t) * Math.sin(12 * t);
-        lift += Math.max(0, b) * 1.5;
-        turn += b * (s.x > yawn.x ? 7 : -7)
-      }
-    }
+    let lift = 0, turn = 0;
     const h = clock - s.hop;
     if (h > 0 && h < 1.4) { const b = Math.exp(-6 * h) * Math.sin(12 * h); lift += Math.max(0, b) * 1.4; turn += b * 9 }
-    if (stories[app]["lift " + s.name]) lift += value("lift " + s.name);
-    if (s === waker) { const r = value("ram"); x += r * -76; turn += r * -10 }
-    if (s === yawn) { const p = value("nudge"); x -= p * 15; turn -= p * 4 }
-    if (WORK[s.name]) {
+    if (s.ring) {
       const on = held(value("ring " + s.name)), t = now;
-      turn += on * 3.5 * Math.sin(t * 7);
       css(s.ring, "opacity", String(n(on)));
       const k = Math.floor(t / .7);
       css(s.ring, "strokeDashoffset", String(n(-50 * (k + spring([.55, .85], t - k * .7)))));
-      css(s.tick, "opacity", "1");
-      css(s.tick, "transform", `scale(${n(Math.max(0, value("tick " + s.name)))})`);
+      if (s.tick) {
+        css(s.tick, "opacity", "1");
+        css(s.tick, "transform", `scale(${n(Math.max(0, value("tick " + s.name)))})`)
+      }
     }
     s.up += ((s.held ? 1 : 0) - s.up) * .25;
     lift += s.up;
     css(s.body, "transform",
-      `translate(${n(x)}px, ${n(y - 5 * lift)}px) rotate(${n(turn)}deg) scale(${n(100 * (1 + .07 * lift)) / 100})`);
+      `translate(${n(s.dx)}px, ${n(s.dy - 5 * lift)}px) rotate(${n(turn)}deg) scale(${n(100 * (1 + .07 * lift)) / 100})`);
     css(s.under, "transform",
-      `translate(${n(x + 3 + 7 * lift)}px, ${n(y + 5 + 13 * lift)}px) rotate(${n(turn)}deg) scale(${n(100 * (1 + .03 * lift)) / 100})`);
+      `translate(${n(s.dx + 3 + 7 * lift)}px, ${n(s.dy + 5 + 13 * lift)}px) rotate(${n(turn)}deg) scale(${n(100 * (1 + .03 * lift)) / 100})`);
   }
 
   // the iPhone
@@ -843,7 +827,7 @@ new IntersectionObserver(([e]) => { seen = e.isIntersecting; if (seen) run() }).
 // Tap an app on the iPhone: the Mac wakes up
 el.apps.forEach((a, i) => a.addEventListener("click", () => { jump(going ? 1.12 : REST[0], i); run() }));
 el.dots.forEach((d, i) => d.addEventListener("click", () => { jump(going ? START[i] : REST[i], 0); run() }));
-// The stickers can be moved with the mouse. A tap only makes them hop, so that a finger can still scroll.
+// Stickers stay where they are, only Yawn moves. But they can be moved with the mouse. A tap only makes them hop, so that a finger can still scroll.
 for (const s of stickers) s.g.addEventListener("pointerdown", e => {
   const back = s.g.parentNode.getScreenCTM().inverse(), x = e.clientX, y = e.clientY, dx = s.dx, dy = s.dy;
   if (e.pointerType !== "mouse") {
