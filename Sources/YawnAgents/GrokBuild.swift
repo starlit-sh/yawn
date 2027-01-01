@@ -135,13 +135,14 @@ public struct GrokBuild: GrokPart {
             func runs(since: TimeInterval) -> Bool { last.pid.map { runsCommand($0, since, age >= AgentLimits.longest) } ?? false }
             let works = switch last.event {
             case _ where isGone: false
-            // What still runs after a reply. Grok Build doesn't say what it is, and it may have begun long ago.
-            case "Waits" where goesOn: age < AgentLimits.longest || runs(since: 0)
+            // What still runs after a reply. Grok Build doesn't say what it is, and it may have begun some turns ago. What was
+            // there before those is no command but a helper.
+            case "Waits" where goesOn: age < AgentLimits.longest || runs(since: last.goesOnSince ?? 0)
             case "Waits" where hasWorkflow: age < AgentLimits.patience || runs(since: last.awake)
             case "Works": age < AgentLimits.patience || runs(since: last.began ?? last.awake)
             // Nothing says that the user has allowed a command, but then it runs. Or a subagent goes on meanwhile, or what an
             // earlier turn left running.
-            case "Asks": news > last.awake && age < AgentLimits.patience || runs(since: last.goesOn == true ? 0 : last.began ?? last.awake)
+            case "Asks": news > last.awake && age < AgentLimits.patience || runs(since: last.goesOn == true ? last.goesOnSince ?? 0 : last.began ?? last.awake)
             default: false
             }
             // The time of the last event would look like news every time, so it's only there once the work is over.

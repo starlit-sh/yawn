@@ -74,7 +74,8 @@ struct AgentEvent: Codable, Equatable {
     /// Set when a turn ended: whether the next one may begin without the user, because a run is planned (for example with
     /// `/loop`) or something still runs in the background. Not for Codex and OpenCode.
     var goesOn: Bool?
-    /// Since when that has been so without a break, in seconds awake. Only for Antigravity.
+    /// Since when that has been so without a break, in seconds awake. For Grok Build, when the turn began that may have
+    /// left the first of it running. Only for these two.
     var goesOnSince: TimeInterval?
     /// Since when, in seconds awake, a command that runs was started by this turn, or answers its question. Only for Grok Build.
     var began: TimeInterval?

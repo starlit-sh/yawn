@@ -415,6 +415,10 @@ if isGrokBuild, subagent == nil {
     guard at <= awake else { exit(0) }      // this one was held up, and a later one is there already
     /// The program that a command belongs to may have begun before the last event.
     let began = rests ? nil : last?["began"] as? Double
+    // The first prompt since Grok Build last said that nothing runs. 0 if nobody knows, as after an event from an earlier Yawn.
+    let isFree = last == nil || was == "Ended" || rests && last?["goesOn"] as? Bool == false
+    saved["goesOnSince"] = last?["goesOnSince"] as? Double
+        ?? (isFree ? event == "Begins" ? awake : 0 : last?["goesOn"] as? Bool == true ? 0 : began ?? 0)
     switch event {
     case "Begins":
         event = "Works"
@@ -436,9 +440,11 @@ if isGrokBuild, subagent == nil {
         if was == "Ended" || !rests && asked != nil && grokTurn != nil && asked != grokTurn { exit(0) }
         // Only Stop lists what still runs. After Ctrl+C or an error it is what ran before.
         saved["goesOn"] = args[2].lowercased() == "stop" ? stillRuns : last?["goesOn"]
+        if args[2].lowercased() == "stop", !stillRuns { saved["goesOnSince"] = nil }
         saved["over"] = grokTurn ?? asked; saved["turn"] = nil
     default:
         guard let last else { exit(0) }     // only opened and closed
+        saved["goesOnSince"] = nil
         // Closing it starts no new wait.
         if was != "Works", last["goesOn"] as? Bool != true { for key in ["time", "total", "awake"] { saved[key] = last[key] } }
     }

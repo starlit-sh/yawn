@@ -66,7 +66,7 @@ private struct Box {
     func pass(_ seconds: Double) throws {
         for (file, _) in AgentEvent.read(from: paths.events) {
             var all = try JSONSerialization.jsonObject(with: Data(contentsOf: file)) as! [String: Any]
-            for key in ["time", "total", "awake", "began"] { all[key] = (all[key] as? Double).map { $0 - seconds } }
+            for key in ["time", "total", "awake", "began", "goesOnSince"] { all[key] = (all[key] as? Double).map { $0 - seconds } }
             try JSONSerialization.data(withJSONObject: all).write(to: file)
         }
     }
@@ -338,6 +338,38 @@ private struct Box {
             let sessions = GrokBuild.sessions(events, .read(), isRunning: { _, _ in true }, runsCommand: { _, since, hard in command > since && !hard })
             #expect(sessions.map(\.state) == [expected], "\(wait)")
         }
+    }
+
+    /// Each case is when something started that still runs, in seconds after the first prompt. Helpers start before that one,
+    /// and the tests may be from any turn since. `isOld` is for what an earlier Yawn saved, which doesn't know the turn.
+    @Test(arguments: [("a helper", -5.0, false), ("the first turn", 50, false), ("the second turn", 250, false), ("an earlier Yawn", -5, true)], [false, true])
+    func whatRunsSinceBeforeTheFirstPromptIsAHelper(one: (name: String, started: Double, isOld: Bool), isStopped: Bool) throws {
+        let box = try Box.connected(); defer { box.remove() }
+        try box.fire("UserPromptSubmit", turn: "0"); try box.fire("Stop", Self.stop(), turn: "0"); try box.pass(1000)
+        try box.fire("UserPromptSubmit"); try box.pass(100)
+        // Ctrl+C gives no list, so only the next Stop tells that something has run since the first turn.
+        if isStopped { try box.fire("StopCancelled", Self.cancelled) } else { try box.fire("Stop", Self.stop(Self.server)) }
+        try box.pass(100)
+        try box.fire("UserPromptSubmit", turn: "2"); try box.pass(100)
+        try box.fire("Stop", Self.stop(Self.server), turn: "2"); try box.pass(100)
+        if one.isOld {
+            let file = try #require(AgentEvent.read(from: box.paths.events).first).file
+            var all = try JSONSerialization.jsonObject(with: Data(contentsOf: file)) as! [String: Any]
+            all["goesOnSince"] = nil
+            try JSONSerialization.data(withJSONObject: all).write(to: file)
+        }
+        func state(_ passed: Double) throws -> AgentSession.State? {
+            let events = AgentEvent.read(from: box.paths.events).map { var event = $0.event; event.pid = 7; event.started = 5; return event }
+            let started = Clock.read().now.awake - passed + one.started
+            return GrokBuild.sessions(events, .read(), isRunning: { _, _ in true }, runsCommand: { _, since, _ in started > since }).first?.state
+        }
+        let expected = one.started > 0 || one.isOld ? AgentSession.State.working : .waitingForUser
+        try box.pass(3600); #expect(try state(4000) == expected, "after the reply")
+        try box.fire("UserPromptSubmit", turn: "3"); try box.fire("PreToolUse", Self.tool, turn: "3")
+        try box.fire("Notification", Self.notice("permission_prompt"), turn: "3"); try box.pass(400)
+        #expect(try state(4400) == expected, "while it asks something")
+        try box.fire("PostToolUse", Self.tool, turn: "3"); try box.fire("Stop", Self.stop(), turn: "3")
+        #expect(try state(4400) == .waitingForUser, "nothing runs any more")
     }
 
     @Test func workThatOutlivesTheReply() throws {
